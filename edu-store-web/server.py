@@ -1,0 +1,565 @@
+#!/usr/bin/env python3
+"""Edu Store Web — Lightweight standalone App Store & Desktop Preview Server.
+
+Designed for Intel i3-7100 / 4GB RAM / 1TB HDD: zero third-party Python dependencies,
+minimal RAM footprint, single compact state.json to avoid HDD file fragmentation.
+"""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+from typing import Any
+from urllib.parse import urlparse
+import urllib.request
+import webbrowser
+
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent
+
+
+@dataclass
+class StorePaths:
+    repo_root: Path
+    catalog_path: Path
+    public_dir: Path
+    desktop_preview_path: Path
+    hw_profile_path: Path
+    policy_path: Path
+    sample_exe: Path
+    runtime_dir: Path
+    state_path: Path
+    focus_state_dir: Path
+    prefix_root: Path
+    desktop_dir: Path
+
+
+def default_paths() -> StorePaths:
+    runtime_dir = SCRIPT_DIR / ".runtime"
+    return StorePaths(
+        repo_root=REPO_ROOT,
+        catalog_path=SCRIPT_DIR / "data" / "catalog.json",
+        public_dir=SCRIPT_DIR / "public",
+        desktop_preview_path=REPO_ROOT / "desktop-winlike" / "desktop-shell" / "eduos_desktop_preview.html",
+        hw_profile_path=REPO_ROOT / "desktop-winlike" / "profiles" / "hardware_i3_4gb_hdd.toml",
+        policy_path=REPO_ROOT / "config" / "focus_policy.toml",
+        sample_exe=REPO_ROOT / "demo-kit" / "assets" / "sample_app" / "GeoGebra_VN_Setup.exe",
+        runtime_dir=runtime_dir,
+        state_path=runtime_dir / "state.json",
+        focus_state_dir=runtime_dir / "focus_state",
+        prefix_root=runtime_dir / "prefixes",
+        desktop_dir=runtime_dir / "applications",
+    )
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def find_rust_binary(name: str, repo_root: Path = REPO_ROOT) -> Path:
+    env_key = "EDUOS_FOCUS_BIN" if name == "focus-guard" else "EDUOS_RUNNER_BIN"
+    if os.environ.get(env_key):
+        cand = Path(os.environ[env_key])
+        if cand.exists():
+            return cand
+
+    exe_suffix = ".exe" if os.name == "nt" else ""
+    for profile in ("release", "debug"):
+        cand = repo_root / "target" / profile / f"{name}{exe_suffix}"
+        if cand.exists():
+            return cand
+
+    for sys_cand in (Path("/usr/local/bin") / name, Path("/usr/bin") / name):
+        if sys_cand.exists():
+            return sys_cand
+
+    found = shutil.which(name) or shutil.which(f"{name}{exe_suffix}")
+    if found:
+        return Path(found)
+    raise FileNotFoundError(f"Khong tim thay binary '{name}'. Hay chay 'cargo build --workspace'.")
+
+
+def run_rust_json(argv: list[str]) -> tuple[int, Any]:
+    proc = subprocess.run(
+        argv,
+        shell=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    text = proc.stdout.strip() or proc.stderr.strip()
+    try:
+        return proc.returncode, json.loads(text)
+    except json.JSONDecodeError:
+        return proc.returncode, {"raw": text, "exit_code": proc.returncode}
+
+
+def load_catalog(paths: StorePaths) -> dict[str, Any]:
+    return json.loads(paths.catalog_path.read_text(encoding="utf-8"))
+
+
+def load_state(paths: StorePaths) -> dict[str, Any]:
+    if not paths.state_path.exists():
+        return {"selected_ids": [], "installed": {}, "history": []}
+    return json.loads(paths.state_path.read_text(encoding="utf-8"))
+
+
+def save_state(paths: StorePaths, state: dict[str, Any]) -> None:
+    paths.state_path.parent.mkdir(parents=True, exist_ok=True)
+    paths.state_path.write_text(
+        json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def ensure_sample_exe(exe_path: Path) -> None:
+    if exe_path.exists():
+        return
+    exe_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = b"MZ\x90\x00EduOS Harmless Test Fixture (Not Executable Code)\r\n"
+    exe_path.write_bytes(payload.ljust(128, b"\x00"))
+
+
+def install_app(paths: StorePaths, app_id: str, allow_live_apt: bool = False) -> dict[str, Any]:
+    catalog = load_catalog(paths)
+    app = next((a for a in catalog.get("apps", []) if a["id"] == app_id), None)
+    if app is None:
+        raise ValueError(f"Khong tim thay ung dung co ma '{app_id}'")
+
+    install_type = app["install_type"]
+    pkg_or_exe = app["package_or_exe"]
+
+    if install_type == "wine_exe":
+        bundled = paths.repo_root / "demo-kit" / "assets" / "sample_app" / Path(pkg_or_exe).name
+        if bundled.exists():
+            exe_target = bundled
+        else:
+            exe_target = paths.runtime_dir / "staged_exes" / Path(pkg_or_exe).name
+            ensure_sample_exe(exe_target)
+
+        runner_bin = str(find_rust_binary("edu-exe-runner", paths.repo_root))
+        argv = [
+            runner_bin,
+            str(exe_target),
+            "--low-ram",
+            "--prefix-root",
+            str(paths.prefix_root),
+            "--desktop-dir",
+            str(paths.desktop_dir),
+            "--json",
+        ]
+        if exe_target.stat().st_size <= 1024 or not shutil.which("wine64"):
+            argv.append("--dry-run")
+        code, detail = run_rust_json(argv)
+        if code != 0:
+            raise RuntimeError(f"edu-exe-runner failed: {detail}")
+    elif install_type == "apt":
+        if allow_live_apt and os.name == "posix" and shutil.which("apt-get"):
+            cmd = ["apt-get", "install", "-y", "--no-install-recommends", pkg_or_exe]
+            if hasattr(os, "geteuid") and os.geteuid() != 0:
+                cmd = ["sudo", "-n"] + cmd
+            proc = subprocess.run(cmd, shell=False, capture_output=True, text=True, check=False)
+            detail = {
+                "mode": "live_apt",
+                "command": " ".join(cmd),
+                "exit_code": proc.returncode,
+                "stdout": proc.stdout[-600:],
+                "stderr": proc.stderr[-600:],
+            }
+            if proc.returncode != 0:
+                raise RuntimeError(f"apt-get that bai: {proc.stderr[-300:]}")
+        else:
+            detail = {
+                "mode": "dry_run_apt",
+                "command": f"sudo apt-get install -y --no-install-recommends {pkg_or_exe}",
+                "note": "Che do mo phong an toan; khong thay doi he thong chu.",
+            }
+    else:
+        detail = {"mode": "web", "target": pkg_or_exe}
+
+    state = load_state(paths)
+    state.setdefault("installed", {})[app_id] = {
+        "version": app["version"],
+        "installed_at": now_iso(),
+    }
+    hist = state.setdefault("history", [])
+    hist.append(
+        {
+            "timestamp": now_iso(),
+            "id": app_id,
+            "name": app["name"],
+            "version": app["version"],
+            "install_type": install_type,
+        }
+    )
+    state["history"] = hist[-25:]
+    save_state(paths, state)
+
+    return {
+        "ok": True,
+        "id": app_id,
+        "version": app["version"],
+        "installed": state["installed"],
+        "detail": detail,
+    }
+
+
+def create_handler(paths: StorePaths, allow_live_apt: bool = False):
+    class StoreHandler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+        def _send_json(self, code: int, payload: Any) -> None:
+            body = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _send_file(self, path: Path, content_type: str) -> None:
+            if not path.is_file():
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+                return
+            data = path.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _read_json(self) -> dict[str, Any]:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            return json.loads(raw.decode("utf-8"))
+
+        def do_GET(self) -> None:
+            parsed = urlparse(self.path)
+            p = parsed.path
+
+            if p in ("/", "/index.html"):
+                self._send_file(paths.public_dir / "index.html", "text/html; charset=utf-8")
+                return
+            if p == "/styles.css":
+                self._send_file(paths.public_dir / "styles.css", "text/css; charset=utf-8")
+                return
+            if p == "/app.js":
+                self._send_file(
+                    paths.public_dir / "app.js", "application/javascript; charset=utf-8"
+                )
+                return
+            if p == "/store.js":
+                self._send_file(
+                    paths.public_dir / "store.js", "application/javascript; charset=utf-8"
+                )
+                return
+            if p == "/styles/tokens.css":
+                self._send_file(
+                    paths.public_dir / "styles" / "tokens.css", "text/css; charset=utf-8"
+                )
+                return
+            if p == "/styles/store.css":
+                self._send_file(
+                    paths.public_dir / "styles" / "store.css", "text/css; charset=utf-8"
+                )
+                return
+            if p == "/data/catalog.json":
+                self._send_file(paths.catalog_path, "application/json; charset=utf-8")
+                return
+            if p in ("/desktop", "/desktop/"):
+                self._send_file(paths.desktop_preview_path, "text/html; charset=utf-8")
+                return
+
+            if p == "/api/catalog":
+                cat = load_catalog(paths)
+                st = load_state(paths)
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        **cat,
+                        "selected_ids": st.get("selected_ids", []),
+                        "installed": st.get("installed", {}),
+                        "history": st.get("history", []),
+                    },
+                )
+                return
+
+            if p.startswith("/api/app/"):
+                app_id = p[len("/api/app/") :]
+                cat = load_catalog(paths)
+                app = next((a for a in cat.get("apps", []) if a["id"] == app_id), None)
+                if app is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "App not found"})
+                else:
+                    self._send_json(HTTPStatus.OK, app)
+                return
+
+            if p == "/api/focus/status":
+                focus_bin = str(find_rust_binary("focus-guard", paths.repo_root))
+                _, status = run_rust_json(
+                    [focus_bin, "status", "--state-dir", str(paths.focus_state_dir), "--json"]
+                )
+                _, logs = run_rust_json(
+                    [
+                        focus_bin,
+                        "logs",
+                        "--state-dir",
+                        str(paths.focus_state_dir),
+                        "--limit",
+                        "12",
+                        "--json",
+                    ]
+                )
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"status": status, "logs": logs if isinstance(logs, list) else []},
+                )
+                return
+
+            if p == "/api/hardware-profile":
+                if paths.hw_profile_path.exists():
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "path": str(paths.hw_profile_path),
+                            "toml": paths.hw_profile_path.read_text(encoding="utf-8"),
+                        },
+                    )
+                else:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Profile missing"})
+                return
+
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
+        def do_POST(self) -> None:
+            parsed = urlparse(self.path)
+            p = parsed.path
+            try:
+                payload = self._read_json()
+
+                if p == "/api/selected":
+                    action = str(payload.get("action", "toggle"))
+                    app_id = str(payload.get("id", "")).strip()
+                    cat_ids = {a["id"] for a in load_catalog(paths).get("apps", [])}
+                    st = load_state(paths)
+                    sel = list(st.get("selected_ids", []))
+                    if action == "clear":
+                        sel = []
+                    elif app_id in cat_ids:
+                        if action == "add" and app_id not in sel:
+                            sel.append(app_id)
+                        elif action == "remove" and app_id in sel:
+                            sel.remove(app_id)
+                        elif action == "toggle":
+                            if app_id in sel:
+                                sel.remove(app_id)
+                            else:
+                                sel.append(app_id)
+                    st["selected_ids"] = sel
+                    save_state(paths, st)
+                    self._send_json(HTTPStatus.OK, {"ok": True, "selected_ids": sel})
+                    return
+
+                if p == "/api/install":
+                    app_id = str(payload.get("id", ""))
+                    res = install_app(paths, app_id, allow_live_apt=allow_live_apt)
+                    self._send_json(HTTPStatus.OK, res)
+                    return
+
+                if p == "/api/focus/start":
+                    focus_bin = str(find_rust_binary("focus-guard", paths.repo_root))
+                    subject = str(payload.get("subject", "Toán 12"))
+                    minutes = str(int(payload.get("minutes", 45)))
+                    _, data = run_rust_json(
+                        [
+                            focus_bin,
+                            "start",
+                            "--subject",
+                            subject,
+                            "--minutes",
+                            minutes,
+                            "--state-dir",
+                            str(paths.focus_state_dir),
+                            "--dry-run",
+                            "--json",
+                        ]
+                    )
+                    self._send_json(HTTPStatus.OK, data)
+                    return
+
+                if p == "/api/focus/stop":
+                    focus_bin = str(find_rust_binary("focus-guard", paths.repo_root))
+                    _, data = run_rust_json(
+                        [
+                            focus_bin,
+                            "stop",
+                            "--state-dir",
+                            str(paths.focus_state_dir),
+                            "--dry-run",
+                            "--json",
+                        ]
+                    )
+                    self._send_json(HTTPStatus.OK, data)
+                    return
+
+                if p == "/api/focus/check":
+                    focus_bin = str(find_rust_binary("focus-guard", paths.repo_root))
+                    target = str(payload.get("target", "tiktok.com"))
+                    _, data = run_rust_json(
+                        [
+                            focus_bin,
+                            "check-target",
+                            target,
+                            "--config",
+                            str(paths.policy_path),
+                            "--state-dir",
+                            str(paths.focus_state_dir),
+                            "--dry-run",
+                            "--json",
+                        ]
+                    )
+                    self._send_json(HTTPStatus.OK, data)
+                    return
+
+                if p == "/api/runner/run":
+                    runner_bin = str(find_rust_binary("edu-exe-runner", paths.repo_root))
+                    req_exe = str(payload.get("exe", "GeoGebra_VN_Setup.exe"))
+                    if ".." in req_exe or "/" in req_exe or "\\" in req_exe:
+                        exe_arg = req_exe
+                    else:
+                        cand = paths.repo_root / "demo-kit" / "assets" / "sample_app" / req_exe
+                        exe_arg = str(cand if cand.exists() else paths.sample_exe)
+                    code, data = run_rust_json(
+                        [
+                            runner_bin,
+                            exe_arg,
+                            "--low-ram",
+                            "--dry-run",
+                            "--prefix-root",
+                            str(paths.prefix_root),
+                            "--desktop-dir",
+                            str(paths.desktop_dir),
+                            "--json",
+                        ]
+                    )
+                    self._send_json(HTTPStatus.OK if code == 0 else HTTPStatus.BAD_REQUEST, data)
+                    return
+
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+
+    return StoreHandler
+
+
+def run_self_check() -> int:
+    real = default_paths()
+    with tempfile.TemporaryDirectory() as tmp:
+        rt = Path(tmp)
+        paths = StorePaths(
+            repo_root=real.repo_root,
+            catalog_path=real.catalog_path,
+            public_dir=real.public_dir,
+            desktop_preview_path=real.desktop_preview_path,
+            hw_profile_path=real.hw_profile_path,
+            policy_path=real.policy_path,
+            sample_exe=real.sample_exe,
+            runtime_dir=rt,
+            state_path=rt / "state.json",
+            focus_state_dir=rt / "focus_state",
+            prefix_root=rt / "prefixes",
+            desktop_dir=rt / "applications",
+        )
+        server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(paths))
+        port = server.server_address[1]
+        t = threading.Thread(target=server.serve_forever, daemon=True)
+        t.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            with urllib.request.urlopen(f"{base}/", timeout=5) as r:
+                assert r.status == 200 and "Edu Store" in r.read().decode("utf-8")
+            with urllib.request.urlopen(f"{base}/api/catalog", timeout=5) as r:
+                cat = json.loads(r.read().decode("utf-8"))
+                assert len(cat["apps"]) >= 16
+            with urllib.request.urlopen(f"{base}/api/app/geogebra-vn-exe", timeout=5) as r:
+                detail = json.loads(r.read().decode("utf-8"))
+                assert detail["id"] == "geogebra-vn-exe"
+
+            def post(path: str, data: dict[str, Any]) -> dict[str, Any]:
+                req = urllib.request.Request(
+                    f"{base}{path}",
+                    data=json.dumps(data).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    assert r.status == 200
+                    return json.loads(r.read().decode("utf-8"))
+
+            sel = post("/api/selected", {"action": "add", "id": "geogebra-vn-exe"})
+            assert "geogebra-vn-exe" in sel["selected_ids"]
+
+            inst = post("/api/install", {"id": "geogebra-vn-exe"})
+            assert inst["ok"] is True and inst["detail"]["low_ram_mode"] is True
+
+            fg = post("/api/focus/start", {"subject": "Toán 12", "minutes": 45})
+            assert fg["active"] is True
+            chk = post("/api/focus/check", {"target": "tiktok.com"})
+            assert chk["verdict"] == "BLOCK" and chk["log_written"] is True
+
+            if real.desktop_preview_path.exists():
+                with urllib.request.urlopen(f"{base}/desktop", timeout=5) as r:
+                    assert r.status == 200 and "EduOS Desktop" in r.read().decode("utf-8")
+
+            print(f"[edu-store-web Check] OK (HTTP 200 tren tat ca endpoint, port={port})")
+            return 0
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Edu Store Web Server")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8090)
+    parser.add_argument("--open", action="store_true")
+    parser.add_argument("--allow-live-apt", action="store_true")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+
+    if args.check:
+        sys.exit(run_self_check())
+
+    paths = default_paths()
+    paths.runtime_dir.mkdir(parents=True, exist_ok=True)
+    server = ThreadingHTTPServer(
+        (args.host, args.port),
+        create_handler(paths, allow_live_apt=args.allow_live_apt),
+    )
+    url = f"http://{args.host}:{args.port}/"
+    print(f"Edu Store Web dang chay tai: {url} (Desktop Preview: {url}desktop)")
+    if args.open:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nDa dung Edu Store Web.")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

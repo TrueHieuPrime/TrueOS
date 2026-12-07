@@ -1,0 +1,154 @@
+/* ===== EduOS gtk.css — Global GTK3 Override =====
+ * Fluent 2 Solid (Zero-Blur)
+ * Target: XFCE 4.18 · GTK3 · Intel i3-7100 · 4GB RAM
+ * Tokens mirror edu-store-web/styles/tokens.css as @define-color.
+ */
+@define-color bg-mica-solid #F3F3F3;
+@define-color bg-canvas #FAFAFA;
+@define-color surface-card #FFFFFF;
+@define-color surface-card-hover #F5F5F5;
+@define-color surface-elevated #FFFFFF;
+@define-color surface-sidebar #F7F7F7;
+@define-color border-subtle #E5E5E5;
+@define-color border-strong #C8C8C8;
+@define-color text-primary #1A1A1A;
+@define-color text-secondary #5C5C5C;
+@define-color text-disabled #9E9E9E;
+@define-color accent #0067C0;
+@define-color accent-hover #005BA8;
+@define-color accent-pressed #004E8F;
+@define-color on-accent #FFFFFF;
+@define-color success #0F7B0F;
+@define-color warning #9D5D00;
+@define-color danger #C42B1C;
+
+/* Dark mode — applied via .theme-dark or GTK prefers-color-scheme */
+@define-color dark-bg-mica-solid #202020;
+@define-color dark-bg-canvas #1A1A1A;
+@define-color dark-surface-card #2B2B2B;
+@define-color dark-surface-card-hover #333333;
+@define-color dark-surface-elevated #2D2D2D;
+@define-color dark-surface-sidebar #242424;
+@define-color dark-border-subtle #3A3A3A;
+@define-color dark-border-strong #565656;
+@define-color dark-text-primary #F5F5F5;
+@define-color dark-text-secondary #B0B0B0;
+@define-color dark-accent #4CC2FF;
+@define-color dark-accent-hover #6FD0FF;
+@define-color dark-on-accent #0A0A0A;
+@define-color dark-success #6CCB5F;
+@define-color dark-danger #FF99A4;
+
+/* === Panel === */
+.xfce4-panel {
+  border-top: 1px solid @border-subtle;
+  background: @bg-mica-solid;
+}
+.xfce4-panel button {
+  border-radius: 6px;
+}
+
+/* === Whisker Menu === */
+#whisker-menu {
+  background: @surface-elevated;
+  border: 1px solid @border-subtle;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.16);
+  padding: 12px;
+}
+#whisker-menu entry {
+  border-radius: 999px;
+  border: 1px solid @border-strong;
+  padding: 8px 14px;
+  background: @surface-card;
+}
+#whisker-menu button:hover {
+  background: @surface-card-hover;
+  border-radius: 6px;
+}
+
+/* === Start Button (plugin-1) === */
+#start-button {
+  background: @accent;
+  border-radius: 6px;
+  color: @on-accent;
+}
+#start-button:hover {
+  background: @accent-hover;
+}
+
+/* === Taskbar Pinned Icons === */
+.xfce4-panel .launcher button {
+  border-radius: 6px;
+  padding: 7px;
+}
+.xfce4-panel .launcher button:hover {
+  background: @surface-card-hover;
+}
+
+/* === Thunar === */
+.thunar .sidebar {
+  background: @surface-sidebar;
+  border-right: 1px solid @border-subtle;
+}
+.thunar .sidebar row:selected {
+  background: @accent;
+  color: @on-accent;
+  border-radius: 6px;
+}
+.thunar .view {
+  background: @bg-canvas;
+}
+.thunar .view column:selected {
+  background: @accent;
+  color: @on-accent;
+}
+
+/* === LightDM Greeter — styles don't apply directly via gtk.css,
+   they are set in lightdm-gtk-greeter.conf, but these help
+   if the greeter theme is overridden. === */
+
+/* === General === */
+tooltip {
+  background: @surface-elevated;
+  border: 1px solid @border-subtle;
+  border-radius: 6px;
+  color: @text-primary;
+}
+
+menu {
+  background: @surface-elevated;
+  border: 1px solid @border-subtle;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,.12);
+}
+menu menuitem:hover {
+  background: @surface-card-hover;
+  border-radius: 6px;
+}
+
+scrollbar slider {
+  background: @border-strong;
+  border-radius: 999px;
+  min-width: 6px;
+}
+scrollbar slider:hover {
+  background: @text-disabled;
+}
+
+/* === Dark mode overrides via theme variant === */
+.theme-dark .xfce4-panel {
+  background: @dark-bg-mica-solid;
+  border-top-color: @dark-border-subtle;
+}
+.theme-dark #whisker-menu {
+  background: @dark-surface-elevated;
+  border-color: @dark-border-subtle;
+}
+.theme-dark #whisker-menu entry {
+  border-color: @dark-border-strong;
+  background: @dark-surface-card;
+}
+.theme-dark #whisker-menu button:hover {
+  background: @dark-surface-card-hover;
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <!-- §2.3: no compositor (zero blur) -->
+    <property name="use_compositing" type="bool" value="false"/>
+    <!-- §2.3: Aero Snap -->
+    <property name="tile_on_move" type="bool" value="true"/>
+    <property name="snap_to_border" type="bool" value="true"/>
+    <property name="snap_to_windows" type="bool" value="true"/>
+    <property name="snap_width" type="int" value="12"/>
+    <!-- §2.3: Window buttons: O|HMC (right side) -->
+    <property name="button_layout" type="string" value="O|HMC"/>
+    <!-- §2.3: Center-aligned title text -->
+    <property name="title_alignment" type="string" value="center"/>
+    <property name="title_font" type="string" value="Roboto Medium 10"/>
+    <!-- §2.3: Fluent-solid (built with --tweaks solid round) -->
+    <property name="theme" type="string" value="Fluent-round-Light-compact"/>
+    <!-- §2.3: Double-click to maximize -->
+    <property name="double_click_action" type="string" value="maximize"/>
+    <!-- §2.3: Single workspace (lab PC) -->
+    <property name="workspace_count" type="int" value="1"/>
+    <!-- Opacity: 100% solid (no transparency) -->
+    <property name="frame_opacity" type="int" value="100"/>
+    <property name="inactive_opacity" type="int" value="100"/>
+    <property name="move_opacity" type="int" value="100"/>
+    <property name="resize_opacity" type="int" value="100"/>
+    <property name="popup_opacity" type="int" value="100"/>
+    <property name="box_move" type="bool" value="false"/>
+    <property name="box_resize" type="bool" value="false"/>
+  </property>
+</channel>

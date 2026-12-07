@@ -5,14 +5,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 cd "$REPO_ROOT"
-echo "=== [1/3] Building TrueEdu Linux Release Binaries ==="
+echo "=== [1/3] Building EduOS Linux Release Binaries ==="
 cargo test --workspace
 cargo build --release --workspace
 
 mkdir -p iso-builder/prebuilt iso-builder/out
-cp target/release/trueedu-exe-runner iso-builder/prebuilt/
-cp target/release/trueedu-focus-guard iso-builder/prebuilt/
-chmod +x iso-builder/prebuilt/trueedu-exe-runner iso-builder/prebuilt/trueedu-focus-guard
+cp target/release/edu-exe-runner iso-builder/prebuilt/
+cp target/release/focus-guard iso-builder/prebuilt/
+chmod +x iso-builder/prebuilt/edu-exe-runner iso-builder/prebuilt/focus-guard
 
 echo "=== [2/3] Running Debian Bookworm Live-Build Inside Docker ==="
 docker run --privileged --rm \
@@ -22,4 +22,4 @@ docker run --privileged --rm \
 
 echo "=== [3/3] Build Summary ==="
 ls -lh iso-builder/out/
-cat iso-builder/out/TrueEdu-OS-v1.0-amd64.iso.sha256
+cat iso-builder/out/EduOS-v1.0-amd64.iso.sha256

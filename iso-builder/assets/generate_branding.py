@@ -1,151 +1,133 @@
 #!/usr/bin/env python3
-"""Generate Windows 11 Bloom-inspired branding assets for TrueEdu OS."""
+"""Generate EduOS Bloom branding assets — Fluent 2 Solid, zero blur, Pillow-only.
+   DESIGN_PLAN.md §3 is the authoritative spec."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
-import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 
-def make_gradient_bg(w: int, h: int, top_rgb: tuple[int, int, int], bot_rgb: tuple[int, int, int]) -> Image.Image:
-    y = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
-    x = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
-    t = 0.65 * y + 0.35 * x
-    arr = np.zeros((h, w, 3), dtype=np.uint8)
-    for c in range(3):
-        arr[..., c] = np.clip(top_rgb[c] * (1.0 - t) + bot_rgb[c] * t, 0, 255).astype(np.uint8)
-    return Image.fromarray(arr, mode="RGB").convert("RGBA")
+def make_linear_gradient(w: int, h: int, top_rgb: tuple[int, int, int], bot_rgb: tuple[int, int, int]) -> Image.Image:
+    base = Image.new("RGB", (w, h))
+    draw = ImageDraw.Draw(base)
+    for y in range(h):
+        t = y / max(1, h - 1)
+        r = int(top_rgb[0] * (1.0 - t) + bot_rgb[0] * t)
+        g = int(top_rgb[1] * (1.0 - t) + bot_rgb[1] * t)
+        b = int(top_rgb[2] * (1.0 - t) + bot_rgb[2] * t)
+        draw.line([(0, y), (w, y)], fill=(r, g, b))
+    return base.convert("RGBA")
 
 
-def add_petal(
-    canvas: Image.Image,
-    bbox: tuple[int, int, int, int],
-    angle: float,
-    fill_rgba: tuple[int, int, int, int],
-    blur_radius: int,
-) -> Image.Image:
-    layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
-    draw.ellipse(bbox, fill=fill_rgba)
-    if angle != 0:
-        cx = (bbox[0] + bbox[2]) / 2.0
-        cy = (bbox[1] + bbox[3]) / 2.0
-        layer = layer.rotate(angle, resample=Image.BICUBIC, center=(cx, cy))
-    if blur_radius > 0:
-        layer = layer.filter(ImageFilter.GaussianBlur(radius=blur_radius))
-    return Image.alpha_composite(canvas, layer)
-
-
-def draw_subtle_watermark(img: Image.Image, text_color: tuple[int, int, int, int]) -> Image.Image:
-    overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(overlay)
-    font = None
-    for candidate in (
+def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    candidates = [
+        "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Bold.ttf",
+        "/usr/share/fonts/truetype/roboto/hinted/Roboto-Bold.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Medium.ttf",
-    ):
-        p = Path(candidate)
+    ]
+    for c in candidates:
+        p = Path(c)
         if p.exists():
             try:
-                font = ImageFont.truetype(str(p), 22)
-                break
+                return ImageFont.truetype(str(p), size)
             except Exception:
                 pass
-    if font is None:
-        font = ImageFont.load_default()
-    label = "TrueEdu OS  •  THPT Xuân Phương"
-    bbox = draw.textbbox((0, 0), label, font=font)
-    tw = bbox[2] - bbox[0]
-    th = bbox[3] - bbox[1]
-    draw.text((img.width - tw - 42, img.height - th - 68), label, fill=text_color, font=font)
-    return Image.alpha_composite(img, overlay)
+    return ImageFont.load_default()
 
 
-def build_dark_wallpaper(out_path: Path) -> None:
-    w, h = 1920, 1080
-    img = make_gradient_bg(w, h, (6, 14, 34), (11, 28, 66))
-    # Soft ambient bloom core
-    img = add_petal(img, (420, 160, 1540, 980), -18, (24, 96, 210, 95), 110)
-    # Sculpted overlapping translucent blue/cyan/indigo petals
-    img = add_petal(img, (520, 260, 1340, 820), -26, (14, 165, 233, 125), 55)
-    img = add_petal(img, (680, 180, 1420, 740), 20, (56, 189, 248, 115), 48)
-    img = add_petal(img, (560, 390, 1300, 900), 14, (37, 99, 235, 135), 42)
-    img = add_petal(img, (760, 290, 1290, 760), -12, (125, 211, 252, 95), 32)
-    img = add_petal(img, (860, 380, 1180, 680), 8, (186, 230, 253, 85), 24)
-    img = draw_subtle_watermark(img, (203, 213, 225, 115))
-    img.convert("RGB").save(out_path, format="PNG", optimize=True)
+def _draw_bloom_petals(draw: ImageDraw.ImageDraw, cx: int, cy: int, color: tuple, border_color: tuple):
+    """Draw 5 petal ellipses rotated ~45° around center (cx, cy).
+       Radii 180 → 520, alpha decreases with each layer.
+       Solid overlay technique — no blur."""
+    radii = [180, 265, 350, 435, 520]
+    for i, r in enumerate(radii):
+        alpha = max(20, 80 - i * 15)
+        fill = (*color[:3], alpha)
+        outline = (*border_color[:3], max(30, 60 - i * 8))
+        bbox = (cx - r // 2, cy - r, cx + r // 2, cy + r)
+        if i % 2 == 1:
+            bbox = (cx - r, cy - r // 3, cx + r, cy + r // 3)
+        draw.ellipse(bbox, fill=fill, outline=outline, width=1)
 
 
-def build_light_wallpaper(out_path: Path) -> None:
-    w, h = 1920, 1080
-    img = make_gradient_bg(w, h, (232, 243, 255), (206, 228, 252))
-    img = add_petal(img, (460, 180, 1520, 960), -18, (59, 130, 246, 95), 110)
-    img = add_petal(img, (540, 250, 1340, 820), -24, (14, 165, 233, 120), 52)
-    img = add_petal(img, (690, 190, 1410, 730), 22, (96, 165, 250, 115), 44)
-    img = add_petal(img, (580, 390, 1290, 890), 12, (37, 99, 235, 100), 38)
-    img = add_petal(img, (790, 300, 1260, 740), -10, (255, 255, 255, 125), 30)
-    img = draw_subtle_watermark(img, (30, 58, 138, 120))
-    img.convert("RGB").save(out_path, format="PNG", optimize=True)
+def build_bloom_light(out_path: Path) -> None:
+    """§3 Bloom Light: gradient #EAF3FB→#F3F3F3, petals #0067C0 alpha layers + border #005BA8."""
+    img = make_linear_gradient(1920, 1080, (234, 243, 251), (243, 243, 243))
+    overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    _draw_bloom_petals(draw, 960, 540, (0, 103, 192), (0, 91, 168))
+    img = Image.alpha_composite(img, overlay)
+    img.convert("RGB").save(str(out_path), format="PNG", optimize=True)
+
+
+def build_bloom_dark(out_path: Path) -> None:
+    """§3 Bloom Dark: gradient #0F1A24→#202020, petals #4CC2FF dimmed + border #3AAEE8."""
+    img = make_linear_gradient(1920, 1080, (15, 26, 36), (32, 32, 32))
+    overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    _draw_bloom_petals(draw, 960, 540, (76, 194, 255), (58, 174, 232))
+    img = Image.alpha_composite(img, overlay)
+    img.convert("RGB").save(str(out_path), format="PNG", optimize=True)
 
 
 def build_start_icon(out_path: Path) -> None:
-    size = 64
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    gdraw = ImageDraw.Draw(glow)
-    gdraw.rounded_rectangle((8, 8, 56, 56), radius=10, fill=(56, 189, 248, 70))
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=6))
-    img = Image.alpha_composite(img, glow)
-
+    """§3 Start icon 4 ô: 4 rounded-rect 22×22, gap 6px, radius 5px,
+       placed bottom-left at 48px from edges. 64×64 canvas."""
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    tiles = [
-        ((10, 10, 30, 30), (125, 211, 252, 255)),
-        ((34, 10, 54, 30), (56, 189, 248, 255)),
-        ((10, 34, 30, 54), (56, 189, 248, 255)),
-        ((34, 34, 54, 54), (14, 165, 233, 255)),
+    # 4 tiles in a 2×2 grid, bottom-left aligned at (6, 14)
+    tile_size = 22
+    gap = 6
+    radius = 5
+    colors = [
+        (56, 189, 248, 255),   # light blue — top-left
+        (14, 165, 233, 255),   # medium blue — top-right
+        (14, 165, 233, 255),   # medium blue — bottom-left
+        (0, 103, 192, 255),    # dark blue — bottom-right
     ]
-    for box, col in tiles:
-        draw.rounded_rectangle(box, radius=4, fill=col)
-    img.save(out_path, format="PNG")
+    # Bottom-left corner: x=48px, y=48px from bottom-right -> origin at (48-44, 48) = (4, 48)
+    ox, oy = 4, 44  # top-left of the 2×2 grid
+    for i, col in enumerate(colors):
+        ix = i % 2
+        iy = i // 2
+        x = ox + ix * (tile_size + gap)
+        y = oy + iy * (tile_size + gap)
+        draw.rounded_rectangle((x, y, x + tile_size, y + tile_size), radius=radius, fill=col)
+    img.save(str(out_path), format="PNG")
 
 
 def build_avatar(out_path: Path) -> None:
-    size = 160
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    # Blue gradient circular disc
-    y, x = np.ogrid[:size, :size]
-    cx, cy, r = size / 2.0, size / 2.0, size / 2.0 - 2.0
-    dist = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
-    mask = dist <= r
-    arr = np.zeros((size, size, 4), dtype=np.uint8)
-    t = np.clip((y + x) / (2.0 * size), 0.0, 1.0)
-    arr[..., 0] = (14 * (1 - t) + 37 * t).astype(np.uint8)
-    arr[..., 1] = (165 * (1 - t) + 99 * t).astype(np.uint8)
-    arr[..., 2] = (233 * (1 - t) + 235 * t).astype(np.uint8)
-    arr[..., 3] = np.where(mask, 255, 0).astype(np.uint8)
-    img = Image.fromarray(arr, mode="RGBA")
-
+    """§3 Avatar: circle 96px white, initial letter (#0067C0) Roboto Bold 40px,
+       border 2px #0067C0, bottom-right corner 48px from edges."""
+    img = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    # Clean crisp silhouette (head + shoulders)
-    draw.ellipse((56, 36, 104, 84), fill=(240, 249, 255, 245))
-    draw.chord((34, 88, 126, 152), start=180, end=360, fill=(240, 249, 255, 245))
-    draw.ellipse((2, 2, size - 3, size - 3), outline=(186, 230, 253, 180), width=3)
-    img.save(out_path, format="PNG")
+    # Circle
+    draw.ellipse((2, 2, 94, 94), fill=(255, 255, 255, 255), outline=(0, 103, 192, 255), width=3)
+    # Letter "E" — Roboto Bold 40
+    font = _load_font(40)
+    letter = "E"
+    bbox = draw.textbbox((0, 0), letter, font=font)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    tx = (96 - tw) // 2 - bbox[0]
+    ty = (96 - th) // 2 - bbox[1]
+    draw.text((tx, ty), letter, fill=(0, 103, 192, 255), font=font)
+    img.save(str(out_path), format="PNG")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate TrueEdu OS Windows 11 Bloom branding assets")
+    parser = argparse.ArgumentParser(description="Generate EduOS Bloom branding assets")
     parser.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
-    build_dark_wallpaper(args.out_dir / "trueedu-wallpaper-dark.png")
-    build_light_wallpaper(args.out_dir / "trueedu-wallpaper-light.png")
-    build_start_icon(args.out_dir / "trueedu-start.png")
-    build_avatar(args.out_dir / "trueedu-avatar.png")
-    print(f"Generated TrueEdu branding assets in {args.out_dir}")
+    build_bloom_light(args.out_dir / "eduos-bloom-light.png")
+    build_bloom_dark(args.out_dir / "eduos-bloom-dark.png")
+    build_start_icon(args.out_dir / "eduos-start.png")
+    build_avatar(args.out_dir / "eduos-avatar.png")
+    print(f"Generated EduOS Bloom branding assets in {args.out_dir}")
 
 
 if __name__ == "__main__":

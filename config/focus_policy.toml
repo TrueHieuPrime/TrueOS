@@ -1,17 +1,20 @@
-policy_name = "TrueEdu Default Study Policy (THPT Xuan Phuong)"
+policy_name = "EduOS Default Study Policy (i3-7100 / 4GB RAM / 1TB HDD)"
 strict_mode = false
+log_cooldown_secs = 30
+log_only_blocked = false
+max_log_bytes = 262144
 
 whitelist_processes = [
   "geogebra", "geogebra.exe", "libreoffice", "soffice.bin",
   "code", "code.exe", "anki", "obsidian", "okular", "evince",
-  "trueedu-exe-runner", "trueedu-exe-runner.exe",
+  "edu-exe-runner", "edu-exe-runner.exe",
   "thonny", "stellarium", "python", "python3"
 ]
 
 whitelist_domains = [
   "olm.vn", "hocmai.vn", "vio.edu.vn", "khanacademy.org",
   "desmos.com", "geogebra.org", "wikipedia.org", "vi.wikipedia.org",
-  "docs.python.org", "rust-lang.org", "kaggle.com",
+  "docs.python.org", "rust-lang.org",
   "classroom.google.com", "edu.youtube.com"
 ]
 

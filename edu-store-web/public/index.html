@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Edu Store — Kho Phần Mềm Học Tập EduOS</title>
+  <link rel="stylesheet" href="/styles/tokens.css" />
+  <link rel="stylesheet" href="/styles/store.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='0' y='0' width='6' height='6' fill='%230067c0' rx='1'/%3E%3Crect x='9' y='0' width='6' height='6' fill='%230067c0' rx='1'/%3E%3Crect x='0' y='9' width='6' height='6' fill='%230067c0' rx='1'/%3E%3Crect x='9' y='9' width='6' height='6' fill='%230067c0' rx='1'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <!-- ===== LAYOUT (§4.1) ===== -->
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark"><i></i><i></i><i></i><i></i></span>
+        <div>
+          <h1>Edu Store</h1>
+          <small>Kho phần mềm EduOS</small>
+        </div>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-label">Khám phá theo môn</div>
+        <div id="subjectNav" role="listbox"></div>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-label">Quản lý phòng máy</div>
+        <button class="nav-btn" id="navSelected" onclick="switchView('selected')" role="tab">
+          <span>Danh sách đã chọn</span>
+          <span class="count-pill" id="selectedCount">0</span>
+        </button>
+        <button class="nav-btn" id="navInstalled" onclick="switchView('installed')" role="tab">
+          <span>Đã cài đặt</span>
+          <span class="count-pill" id="installedCount">0</span>
+        </button>
+      </div>
+
+      <div class="hw-box">
+        <strong>Tối ưu phòng tin học</strong>
+        Intel i3-7100 · 4GB RAM · 1TB HDD<br />
+        Không blur nặng · Giảm ghi log HDD<br />
+        <a href="/desktop">Mở EduOS Desktop Preview →</a>
+      </div>
+    </aside>
+
+    <!-- Main canvas (§4.2) -->
+    <main class="main">
+      <!-- Hero spotlight (accent surface, 180px) -->
+      <section class="hero" id="hero">
+        <h2 id="viewTitle">Kho Phần Mềm Học Tập EduOS</h2>
+        <p id="viewSubtitle">Chọn ứng dụng học tập phù hợp cho phòng tin. Hỗ trợ chạy .exe cô lập trong sandbox nhẹ RAM.</p>
+        <div class="hero-actions" id="heroActions">
+          <button class="btn btn-on-accent" onclick="document.getElementById('searchInput').focus()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Tìm ứng dụng
+          </button>
+        </div>
+      </section>
+
+      <!-- Search pill + filter chips -->
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="search-input" id="searchInput" type="search" placeholder="Tìm GeoGebra, Casio, Python, Anki, Pascal…" oninput="renderMain()" />
+        </div>
+      </div>
+
+      <div class="chip-group" id="typeFilter" role="radiogroup" aria-label="Loại phần mềm">
+        <button class="chip" data-value="all" aria-pressed="true" onclick="setTypeFilter('all')">Tất cả</button>
+        <button class="chip" data-value="wine_exe" aria-pressed="false" onclick="setTypeFilter('wine_exe')">Windows (.exe)</button>
+        <button class="chip" data-value="apt" aria-pressed="false" onclick="setTypeFilter('apt')">Linux APT</button>
+      </div>
+
+      <!-- View actions row (hidden by default; shown for "selected" and "installed") -->
+      <div class="view-head" id="viewHead" style="display:none">
+        <div>
+          <h2 id="viewHeadTitle"></h2>
+          <p id="viewHeadSub"></p>
+        </div>
+        <div class="view-actions" id="viewHeadActions"></div>
+      </div>
+
+      <!-- Card grid or empty state -->
+      <div id="contentArea"></div>
+
+      <!-- Cart bar (§4.2): 56px, elevated, appears when items selected -->
+      <div class="cartbar" id="cartbar" style="display:none">
+        <div class="cartbar-info">
+          <strong id="cartCount">0 ứng dụng đã chọn</strong>
+          <span class="dot"></span>
+          <span id="cartDisk">0 MB HDD</span>
+          <span class="dot"></span>
+          <span>RAM đỉnh ~<span id="cartRam">0</span> MB</span>
+        </div>
+        <div class="cartbar-actions">
+          <button class="btn" id="cartClearBtn" onclick="updateSelected('clear','')">Xóa danh sách</button>
+          <button class="btn" onclick="downloadLabScript()">Xuất script cài</button>
+          <button class="btn btn-primary" onclick="installAllSelected()">Cài đặt toàn bộ</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===== Drawer detail (§4.2): 400px, slide-in ===== -->
+  <div class="drawer-scrim" id="drawerScrim" onclick="closeDetail()"></div>
+  <div class="drawer" id="drawerDetail" role="dialog" aria-modal="true" aria-label="Chi tiết ứng dụng">
+    <div class="drawer-header">
+      <div class="drawer-heading">
+        <div class="app-icon" id="dIcon"></div>
+        <div>
+          <h2 id="dTitle"></h2>
+          <div class="app-meta" id="dMeta"></div>
+        </div>
+      </div>
+      <button class="icon-btn" onclick="closeDetail()" aria-label="Đóng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-body" id="dBody"></div>
+
+    <div class="drawer-footer" id="dFooter"></div>
+  </div>
+
+  <!-- Toast anchor -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="/store.js"></script>
+</body>
+</html>

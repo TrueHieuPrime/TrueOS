@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=EduOS Focus Guard
+Comment=Chong xao nhang theo mon hoc va giam ghi log HDD
+Exec=xdg-open http://127.0.0.1:8090/desktop
+Icon=security-high
+Terminal=false
+Categories=Education;Utility;
+StartupNotify=true

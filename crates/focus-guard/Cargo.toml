@@ -1,0 +1,16 @@
+[package]
+name = "focus-guard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "EduOS study session manager and distraction guard CLI optimized for HDD/4GB RAM"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

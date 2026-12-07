@@ -1,0 +1,42 @@
+# EduOS Hardware Optimization Profile — School Computer Lab
+# Target workstation: Intel Core i3-7100 (2C/4T, 3.9GHz, HD 630), 4GB DDR4 RAM, 1TB SATA HDD
+
+[hardware]
+profile_name = "school-lab-i3-7100-4gb-hdd"
+cpu = "Intel Core i3-7100 (2 cores / 4 threads, Kaby Lake)"
+ram_mb = 4096
+storage = "1TB SATA HDD (7200/5400 RPM)"
+gpu = "Intel HD Graphics 630"
+
+[memory_budget]
+os_desktop_idle_target_mb = 520
+study_browser_max_mb = 1200
+wine_prefix_low_ram_mb = 768
+zram_fraction = 0.50
+zram_algorithm = "zstd"
+vm_swappiness = 15
+
+[graphics_and_ui]
+theme_light = "Fluent-round-Light-compact"
+theme_dark = "Fluent-round-Dark-compact"
+icon_theme = "Papirus"
+cursor_theme = "Bibata-Modern-Classic"
+font_ui = "Roboto 10"
+xfwm4_compositor = false
+blur_effects = "disabled"
+animations = "minimal"
+panel_position = "bottom"
+panel_height_px = 44
+
+[hdd_protection]
+# Reduce small scattered writes and excessive seek storms on 1TB SATA HDD
+noatime_mount_recommended = true
+journald_storage = "volatile"
+journald_runtime_max_mb = 32
+dirty_ratio = 15
+dirty_background_ratio = 5
+dirty_writeback_centisecs = 1500
+focus_guard_log_cooldown_secs = 30
+focus_guard_max_log_bytes = 262144
+focus_guard_log_blocks_only = true
+wine_low_ram_env = ["WINEDEBUG=-all", "MESA_GLSL_CACHE_DISABLE=1", "WINE_LARGE_ADDRESS_AWARE=0", "EDUOS_LOW_RAM=1", "EDUOS_HDD_OPTIMIZED=1"]

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="configver" type="int" value="2"/>
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <property name="dark-mode" type="bool" value="false"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=6;x=0;y=0"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="icon-size" type="uint" value="24"/>
+      <property name="size" type="uint" value="46"/>           <!-- §2.1: 46px height -->
+      <property name="background-style" type="uint" value="0"/> <!-- §2.1: solid, not image -->
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.952941"/>  <!-- #F3F3F3 -->
+        <value type="double" value="0.952941"/>
+        <value type="double" value="0.952941"/>
+        <value type="double" value="1.000000"/>
+      </property>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="1"/>
+        <value type="int" value="2"/>
+        <value type="int" value="3"/>
+        <value type="int" value="4"/>
+        <value type="int" value="5"/>
+        <value type="int" value="6"/>
+        <value type="int" value="7"/>
+        <value type="int" value="8"/>
+        <value type="int" value="9"/>
+        <value type="int" value="10"/>
+        <value type="int" value="11"/>
+      </property>
+      <property name="disable-struts" type="bool" value="false"/>
+      <property name="nrows" type="uint" value="1"/>
+    </property>
+  </property>
+  <property name="plugins" type="empty">
+    <!-- §2.1: plugin-1 Start Button -->
+    <property name="plugin-1" type="string" value="whiskermenu"/>
+    <!-- §2.1: plugin-2 Edu Store -->
+    <property name="plugin-2" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="edu-store.desktop"/>
+      </property>
+      <property name="show-label" type="bool" value="false"/>
+    </property>
+    <!-- §2.1: plugin-3 Thunar -->
+    <property name="plugin-3" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="thunar.desktop"/>
+      </property>
+      <property name="show-label" type="bool" value="false"/>
+    </property>
+    <!-- §2.1: plugin-4 Firefox -->
+    <property name="plugin-4" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="firefox-esr.desktop"/>
+      </property>
+      <property name="show-label" type="bool" value="false"/>
+    </property>
+    <!-- §2.1: plugin-5 Focus Guard -->
+    <property name="plugin-5" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="eduos-focus-guard.desktop"/>
+      </property>
+      <property name="show-label" type="bool" value="false"/>
+    </property>
+    <!-- §2.1: plugin-6 Tasklist -->
+    <property name="plugin-6" type="string" value="tasklist">
+      <property name="show-labels" type="bool" value="true"/>
+      <property name="grouping" type="uint" value="1"/>
+      <property name="flat-buttons" type="bool" value="true"/>
+      <property name="show-handle" type="bool" value="false"/>
+      <property name="middle-click" type="uint" value="1"/>
+    </property>
+    <!-- §2.1: plugin-7 Separator (expand) -->
+    <property name="plugin-7" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
+    <!-- §2.1: plugin-8 Systray -->
+    <property name="plugin-8" type="string" value="systray">
+      <property name="square-icons" type="bool" value="true"/>
+      <property name="icon-size" type="int" value="18"/>
+      <property name="single-row" type="bool" value="true"/>
+    </property>
+    <!-- §2.1: plugin-9 Audio -->
+    <property name="plugin-9" type="string" value="pulseaudio">
+      <property name="enable-keyboard-shortcuts" type="bool" value="true"/>
+    </property>
+    <!-- §2.1: plugin-10 Clock (2-line: %H:%M / %d/%m/%Y) -->
+    <property name="plugin-10" type="string" value="clock">
+      <property name="mode" type="uint" value="2"/>
+      <property name="digital-layout" type="uint" value="1"/>
+      <property name="digital-time-format" type="string" value="%H:%M"/>
+      <property name="digital-date-format" type="string" value="%d/%m/%Y"/>
+      <property name="digital-time-font" type="string" value="Roboto Semibold 14"/>
+      <property name="digital-date-font" type="string" value="Roboto 11"/>
+    </property>
+    <!-- §2.1: plugin-11 Show Desktop (8px strip, right edge) -->
+    <property name="plugin-11" type="string" value="showdesktop"/>
+  </property>
+</channel>

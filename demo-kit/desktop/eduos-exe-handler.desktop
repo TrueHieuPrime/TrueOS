@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=EduOS .EXE App Runner
+Comment=Mo ung dung Windows (.exe) trong sandbox Wine Low-RAM (Zero-Terminal)
+Exec=edu-exe-runner --low-ram %f
+Icon=application-x-ms-dos-executable
+Terminal=false
+MimeType=application/x-ms-dos-executable;application/x-dosexec;
+Categories=Education;Utility;
+NoDisplay=false

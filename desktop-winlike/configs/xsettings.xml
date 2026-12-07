@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="Fluent-round-Light-compact"/>
+    <property name="IconThemeName" type="string" value="Papirus"/>
+    <property name="EnableEventSounds" type="bool" value="false"/>
+    <property name="EnableInputFeedbackSounds" type="bool" value="false"/>
+    <property name="CursorThemeName" type="string" value="Bibata-Modern-Classic"/>
+    <property name="CursorThemeSize" type="int" value="24"/>
+  </property>
+  <property name="Gtk" type="empty">
+    <property name="FontName" type="string" value="Roboto 10"/>
+    <property name="MonospaceFontName" type="string" value="JetBrains Mono 10"/>
+    <property name="DecorationLayout" type="string" value=":minimize,maximize,close"/>
+    <property name="DialogsUseHeader" type="bool" value="true"/>
+    <property name="CursorThemeName" type="string" value="Bibata-Modern-Classic"/>
+    <property name="CursorThemeSize" type="int" value="24"/>
+    <property name="EnableAnimations" type="bool" value="false"/>
+    <!-- Apply EduOS gtk.css override -->
+    <property name="GtkCustomCSSFile" type="string" value="/opt/eduos/desktop-winlike/configs/gtk.css"/>
+  </property>
+  <property name="Xft" type="empty">
+    <property name="DPI" type="int" value="96"/>
+    <property name="Antialias" type="int" value="1"/>
+    <property name="Hinting" type="int" value="1"/>
+    <property name="HintStyle" type="string" value="hintslight"/>
+    <property name="RGBA" type="string" value="rgb"/>
+  </property>
+</channel>

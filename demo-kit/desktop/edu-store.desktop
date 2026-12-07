@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Edu Store
+Comment=Kho phan mem hoc tap & bo cong cu mon hoc (Zero-Terminal)
+Exec=edu-store-launch
+Icon=system-software-install
+Terminal=false
+Categories=Education;System;Network;
+StartupNotify=true

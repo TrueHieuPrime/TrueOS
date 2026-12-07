@@ -1,0 +1,388 @@
+{
+  "catalog_version": "2026.12.2",
+  "target_hardware": "Intel Core i3-7100 | 4GB RAM DDR4 | 1TB HDD",
+  "apps": [
+    {
+      "id": "geogebra-vn-exe",
+      "name": "GeoGebra Classic VN (.exe)",
+      "subject": "Toán học",
+      "category": "Toán học",
+      "install_type": "wine_exe",
+      "package_or_exe": "GeoGebra_VN_Setup.exe",
+      "version": "6.0.820",
+      "size_mb": 86,
+      "est_ram_mb": 260,
+      "i3_4gb_rating": "Mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "math",
+      "summary": "Vẽ đồ thị hàm số, hình học phẳng và hình học không gian Oxyz tiếng Việt.",
+      "description": "Phiên bản Windows quen thuộc với giáo viên và học sinh THPT Việt Nam. Được EduOS tự động cô lập trong Wine prefix riêng, cấu hình locale vi_VN.UTF-8 và tắt cache shader để bảo vệ ổ HDD 1TB.",
+      "features": [
+        "Vẽ đồ thị 2D/3D, khảo sát hàm số lớp 10–12",
+        "Hỗ trợ giao diện và gõ công thức Tiếng Việt đầy đủ",
+        "Tạo shortcut 1 chạm ngay trên Desktop EduOS"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' trên Edu Store.",
+        "edu-exe-runner tự tạo sandbox riêng tại ~/.local/share/eduos/prefixes/geogebra-vn-setup/.",
+        "Lần sau mở trực tiếp bằng biểu tượng ngoài màn hình, không cần gõ lệnh."
+      ]
+    },
+    {
+      "id": "casio-fx580vnx-exe",
+      "name": "Giả lập Casio fx-580VN X (.exe)",
+      "subject": "Toán học",
+      "category": "Toán học",
+      "install_type": "wine_exe",
+      "package_or_exe": "Casio_fx580VNX_Emulator.exe",
+      "version": "2.1.0",
+      "size_mb": 32,
+      "est_ram_mb": 95,
+      "i3_4gb_rating": "Rất mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "calc",
+      "summary": "Máy tính bỏ túi giả lập dùng dạy học và giải nhanh trắc nghiệm THPT.",
+      "description": "Công cụ trình chiếu và thực hành bấm máy tính Casio fx-580VN X cho phòng máy trường THPT. Dung lượng gọn nhẹ, khởi động nhanh trên CPU i3-7100 và RAM 4GB.",
+      "features": [
+        "Đầy đủ tính năng giải phương trình, số phức, ma trận, thống kê",
+        "Hiển thị màn hình lớn phù hợp máy chiếu lớp học",
+        "Tiêu thụ dưới 100 MB RAM khi hoạt động"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để khởi tạo sandbox và lối tắt.",
+        "Chạy trực tiếp trên bàn phím chuột như trên Windows."
+      ]
+    },
+    {
+      "id": "wxmaxima-apt",
+      "name": "wxMaxima Giải Tích & Đại Số",
+      "subject": "Toán học",
+      "category": "Toán học",
+      "install_type": "apt",
+      "package_or_exe": "wxmaxima",
+      "version": "22.12.0",
+      "size_mb": 68,
+      "est_ram_mb": 110,
+      "i3_4gb_rating": "Rất mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "math",
+      "summary": "Hệ thống đại số máy tính tính đạo hàm, tích phân và phương trình vi phân.",
+      "description": "Phần mềm mã nguồn mở chạy native trên Linux cho học sinh chuyên Toán và đội tuyển học sinh giỏi, tính toán biểu thức ký hiệu chính xác.",
+      "features": [
+        "Tính giới hạn, đạo hàm, nguyên hàm từng bước",
+        "Vẽ đồ thị 2D/3D với Gnuplot tích hợp",
+        "Chạy native siêu nhẹ trên Debian + 4GB RAM"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' hoặc thêm vào danh sách phòng máy.",
+        "Hệ thống cài qua gói chuẩn Debian Bookworm (sudo apt-get install -y wxmaxima)."
+      ]
+    },
+    {
+      "id": "kalgebra-apt",
+      "name": "KAlgebra",
+      "subject": "Toán học",
+      "category": "Toán học",
+      "install_type": "apt",
+      "package_or_exe": "kalgebra",
+      "version": "23.08.5",
+      "size_mb": 34,
+      "est_ram_mb": 75,
+      "i3_4gb_rating": "Rất mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "calc",
+      "summary": "Máy tính đại số và vẽ đồ thị hàm số 2D/3D nhanh nhẹn.",
+      "description": "Ứng dụng Toán học gọn nhẹ, khởi động tức thì trên ổ cứng HDD 1TB, phù hợp cho học sinh kiểm tra nghiệm và đồ thị hàm số.",
+      "features": [
+        "Từ điển hàm toán học tích hợp sẵn",
+        "Vẽ đồ thị tham số 2D/3D mượt mà",
+        "Không yêu cầu phần cứng đồ họa rời"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để cài gói kalgebra từ kho Debian."
+      ]
+    },
+    {
+      "id": "phet-offline-vn-exe",
+      "name": "PhET Thí Nghiệm Ảo VN (.exe)",
+      "subject": "Vật lý & Hóa học",
+      "category": "Vật lý & Hóa học",
+      "install_type": "wine_exe",
+      "package_or_exe": "PhET_Offline_VN.exe",
+      "version": "2026.2",
+      "size_mb": 185,
+      "est_ram_mb": 280,
+      "i3_4gb_rating": "Mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "science",
+      "summary": "Bộ thí nghiệm ảo Vật lý, Hóa học, Sinh học tiếng Việt chạy ngoại tuyến.",
+      "description": "Cho phép học sinh thực hành mạch điện xoay chiều, con lắc, sóng cơ, phản ứng axit-bazơ ngay cả khi phòng tin không có Internet.",
+      "features": [
+        "Hơn 90 mô phỏng tương tác đã Việt hóa",
+        "Hoạt động 100% offline trên máy phòng tin",
+        "Tối ưu bộ nhớ WINE_LARGE_ADDRESS_AWARE=0 cho RAM 4GB"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để tạo Wine prefix riêng và shortcut.",
+        "Mở từ Desktop mà không cần gõ bất kỳ lệnh terminal nào."
+      ]
+    },
+    {
+      "id": "chemdraw-edu-exe",
+      "name": "ChemDraw Edu (.exe)",
+      "subject": "Vật lý & Hóa học",
+      "category": "Vật lý & Hóa học",
+      "install_type": "wine_exe",
+      "package_or_exe": "ChemDraw_Edu.exe",
+      "version": "22.2.0",
+      "size_mb": 124,
+      "est_ram_mb": 240,
+      "i3_4gb_rating": "Mượt",
+      "grades": "11, 12",
+      "icon_key": "science",
+      "summary": "Vẽ công thức cấu tạo hữu cơ, đồng phân và phương trình phản ứng Hóa học.",
+      "description": "Công cụ chuẩn phục vụ vẽ cấu trúc phân tử este, amino axit, polime và xuất hình ảnh sắc nét vào báo cáo LibreOffice Writer.",
+      "features": [
+        "Thư viện vòng benzen, nhóm chức và dụng cụ thí nghiệm",
+        "Kiểm tra hóa trị tự động khi vẽ công thức",
+        "Chạy ổn định trong sandbox Win10 của edu-exe-runner"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để thiết lập prefix cô lập.",
+        "Khởi chạy một chạm từ menu Start hoặc Desktop."
+      ]
+    },
+    {
+      "id": "stellarium-apt",
+      "name": "Stellarium Thiên Văn 3D",
+      "subject": "Vật lý & Hóa học",
+      "category": "Vật lý & Hóa học",
+      "install_type": "apt",
+      "package_or_exe": "stellarium",
+      "version": "24.2",
+      "size_mb": 295,
+      "est_ram_mb": 340,
+      "i3_4gb_rating": "Khá mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "science",
+      "summary": "Mô phỏng bầu trời sao, chòm sao và chuyển động hành tinh 3D.",
+      "description": "Hỗ trợ bài giảng Vật lý & Khoa học Tự nhiên trực quan với dữ liệu hơn 600.000 ngôi sao.",
+      "features": [
+        "Quan sát nhật thực, nguyệt thực và quỹ đạo hành tinh",
+        "Hỗ trợ điều chỉnh tọa độ quan sát tại Hà Nội / Việt Nam"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để cài qua apt (stellarium)."
+      ]
+    },
+    {
+      "id": "thonny-apt",
+      "name": "Thonny Python IDE",
+      "subject": "Tin học & Lập trình",
+      "category": "Tin học & Lập trình",
+      "install_type": "apt",
+      "package_or_exe": "thonny",
+      "version": "4.1.4",
+      "size_mb": 48,
+      "est_ram_mb": 85,
+      "i3_4gb_rating": "Rất mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "code",
+      "summary": "IDE Python chuẩn SGK Tin học 10–11, nhẹ RAM và dễ debug từng dòng.",
+      "description": "Thonny là trình soạn thảo Python khuyên dùng cho học sinh THPT: hiển thị trực quan giá trị biến, ngăn xếp hàm và lỗi cú pháp tiếng Việt/Anh rõ ràng.",
+      "features": [
+        "Tiêu thụ chỉ ~85 MB RAM, khởi động < 2 giây trên HDD",
+        "Debug từng bước (Step Into / Step Over) không phức tạp",
+        "Tích hợp sẵn Python 3"
+      ],
+      "install_guide": [
+        "Cài sẵn trong EduOS hoặc nhấn 'Tải / Cài đặt ngay' để cập nhật."
+      ]
+    },
+    {
+      "id": "devcpp-portable-exe",
+      "name": "Dev-C++ Student Portable (.exe)",
+      "subject": "Tin học & Lập trình",
+      "category": "Tin học & Lập trình",
+      "install_type": "wine_exe",
+      "package_or_exe": "DevCpp_Student.exe",
+      "version": "6.3",
+      "size_mb": 56,
+      "est_ram_mb": 120,
+      "i3_4gb_rating": "Rất mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "code",
+      "summary": "Biên dịch C/C++ quen thuộc dùng luyện thi học sinh giỏi Tin học.",
+      "description": "Đáp ứng thói quen sử dụng Dev-C++ của học sinh đội tuyển Tin học THPT khi chuyển từ Windows sang EduOS mà không cần làm quen công cụ mới.",
+      "features": [
+        "Tích hợp sẵn trình biên dịch MinGW GCC",
+        "Giao diện giống hệt bản Windows phòng tin",
+        "Chạy cô lập trong Wine prefix bảo vệ dữ liệu hệ thống"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để tạo prefix Dev-C++ và shortcut 1 chạm."
+      ]
+    },
+    {
+      "id": "freepascal-exe",
+      "name": "Free Pascal IDE (.exe)",
+      "subject": "Tin học & Lập trình",
+      "category": "Tin học & Lập trình",
+      "install_type": "wine_exe",
+      "package_or_exe": "Pascal_Setup.exe",
+      "version": "3.2.2",
+      "size_mb": 42,
+      "est_ram_mb": 70,
+      "i3_4gb_rating": "Rất mượt",
+      "grades": "10, 11",
+      "icon_key": "code",
+      "summary": "Môi trường lập trình Pascal cổ điển siêu nhẹ cho bài thực hành cơ bản.",
+      "description": "Phục vụ các lớp thực hành thuật toán cơ bản với Pascal, tiêu thụ RAM tối thiểu (< 70 MB).",
+      "features": [
+        "Tốc độ biên dịch tức thì trên i3-7100",
+        "Hỗ trợ đầy đủ thư viện CRT, GRAPH chuẩn"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để cài đặt vào Wine prefix riêng."
+      ]
+    },
+    {
+      "id": "mousepad-code-apt",
+      "name": "Mousepad / Geany Editor",
+      "subject": "Tin học & Lập trình",
+      "category": "Tin học & Lập trình",
+      "install_type": "apt",
+      "package_or_exe": "geany",
+      "version": "1.38",
+      "size_mb": 18,
+      "est_ram_mb": 45,
+      "i3_4gb_rating": "Rất mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "code",
+      "summary": "Trình soạn thảo mã nguồn C++/Python/HTML siêu nhẹ thay thế IDE nặng.",
+      "description": "Phù hợp cho máy RAM 4GB khi cần mở nhiều tệp bài tập cùng lúc mà không bị giật lag như Electron IDE.",
+      "features": [
+        "Chỉ dùng ~45 MB RAM, tô màu cú pháp 50+ ngôn ngữ",
+        "Biên dịch và chạy code ngay bằng phím F5"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để cài gói geany."
+      ]
+    },
+    {
+      "id": "anki-vn-exe",
+      "name": "Anki Flashcards (.exe)",
+      "subject": "Tiếng Anh & Ghi nhớ",
+      "category": "Tiếng Anh & Ghi nhớ",
+      "install_type": "wine_exe",
+      "package_or_exe": "Anki_Study_VN.exe",
+      "version": "24.06",
+      "size_mb": 115,
+      "est_ram_mb": 190,
+      "i3_4gb_rating": "Mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "lang",
+      "summary": "Học từ vựng Tiếng Anh & công thức bằng lặp lại ngắt quãng.",
+      "description": "Hỗ trợ nhập bộ thẻ từ vựng THPT Quốc gia, IELTS và công thức Lý/Hóa, hoạt động offline hoàn toàn.",
+      "features": [
+        "Thuật toán nhắc ôn tập thông minh theo đường cong quên",
+        "Hỗ trợ phát âm thanh từ vựng MP3"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để tạo prefix Anki cô lập."
+      ]
+    },
+    {
+      "id": "tudien-anhviet-exe",
+      "name": "Từ Điển Anh-Việt Offline (.exe)",
+      "subject": "Tiếng Anh & Ghi nhớ",
+      "category": "Tiếng Anh & Ghi nhớ",
+      "install_type": "wine_exe",
+      "package_or_exe": "TuDienAnhViet_Portable.exe",
+      "version": "3.5.0",
+      "size_mb": 48,
+      "est_ram_mb": 80,
+      "i3_4gb_rating": "Rất mượt",
+      "grades": "10, 11, 12",
+      "icon_key": "lang",
+      "summary": "Tra cứu từ vựng Anh-Việt, phiên âm IPA và ví dụ không cần Internet.",
+      "description": "Tối ưu cho các phòng máy thi hoặc phòng học ngắt kết nối mạng ngoài; dữ liệu tra cứu lưu gọn trong 1 prefix.",
+      "features": [
+        "Hơn 200.000 mục từ Anh-Việt / Việt-Anh",
+        "Hỗ trợ tra nhanh từ văn bản đang đọc"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để tạo lối tắt tra cứu 1 chạm."
+      ]
+    },
+    {
+      "id": "libreoffice-apt",
+      "name": "LibreOffice Education Suite",
+      "subject": "Văn phòng & Ôn thi",
+      "category": "Văn phòng & Ôn thi",
+      "install_type": "apt",
+      "package_or_exe": "libreoffice",
+      "version": "7.4.7",
+      "size_mb": 310,
+      "est_ram_mb": 260,
+      "i3_4gb_rating": "Mượt",
+      "grades": "Tất cả",
+      "icon_key": "office",
+      "summary": "Soạn thảo văn bản (.docx), bảng tính (.xlsx) và bài thuyết trình (.pptx).",
+      "description": "Thay thế Microsoft Office trên máy phòng tin với khả năng đọc/lưu định dạng .docx/.xlsx/.pptx chuẩn mực và nhẹ hơn trên RAM 4GB.",
+      "features": [
+        "Writer, Calc, Impress giao diện thanh công cụ quen thuộc",
+        "Xuất PDF trực tiếp không cần cài thêm phần mềm"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để cài đặt bộ LibreOffice."
+      ]
+    },
+    {
+      "id": "ibus-unikey-apt",
+      "name": "IBus UniKey (Bộ gõ Tiếng Việt)",
+      "subject": "Văn phòng & Ôn thi",
+      "category": "Văn phòng & Ôn thi",
+      "install_type": "apt",
+      "package_or_exe": "ibus-unikey",
+      "version": "0.7.0",
+      "size_mb": 14,
+      "est_ram_mb": 24,
+      "i3_4gb_rating": "Rất mượt",
+      "grades": "Tất cả",
+      "icon_key": "office",
+      "summary": "Bộ gõ Tiếng Việt Telex/VNI ổn định toàn hệ thống và trong ứng dụng Wine.",
+      "description": "Tối ưu nhẹ, chiếm chưa tới 25 MB RAM và đồng bộ gõ dấu Tiếng Việt mượt mà trên Firefox, Thonny, LibreOffice.",
+      "features": [
+        "Hỗ trợ Telex, VNI, VIQR quen thuộc như UniKey Windows",
+        "Khởi động cùng hệ thống, không làm chậm HDD"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để cài gói ibus-unikey."
+      ]
+    },
+    {
+      "id": "luyenthithpt-2026-exe",
+      "name": "Luyện Thi THPT 2026 (.exe)",
+      "subject": "Văn phòng & Ôn thi",
+      "category": "Văn phòng & Ôn thi",
+      "install_type": "wine_exe",
+      "package_or_exe": "LuyenThiTHPT_2026.exe",
+      "version": "2026.1.4",
+      "size_mb": 64,
+      "est_ram_mb": 135,
+      "i3_4gb_rating": "Rất mượt",
+      "grades": "12",
+      "icon_key": "office",
+      "summary": "Ngân hàng đề thi thử trắc nghiệm đa môn chuẩn cấu trúc mới chạy Zero-Terminal.",
+      "description": "Phần mềm luyện đề offline giúp học sinh lớp 12 tự bấm giờ làm đề thi thử và chấm điểm tự động khi kết hợp cùng Focus Guard.",
+      "features": [
+        "Đồng hồ đếm ngược chuẩn thời gian thi thật",
+        "Thống kê điểm mạnh/yếu từng chuyên đề"
+      ],
+      "install_guide": [
+        "Nhấn 'Tải / Cài đặt ngay' để tạo prefix riêng và lối tắt 1 chạm."
+      ]
+    }
+  ]
+}

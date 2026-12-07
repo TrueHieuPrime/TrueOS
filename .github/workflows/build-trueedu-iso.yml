@@ -1,4 +1,4 @@
-name: Build TrueEdu OS Live ISO (Debian 12 + VirtualBox Ready)
+name: Build EduOS Live ISO (Debian 12 + Lab i3-7100/4GB/HDD Optimized)
 
 on:
   push:
@@ -40,23 +40,25 @@ jobs:
             target/
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Test and build TrueEdu Rust binaries (Linux release)
+      - name: Test and build EduOS Rust binaries (Linux release)
         run: |
           cargo test --workspace
           cargo build --release --workspace
           mkdir -p iso-builder/prebuilt iso-builder/out
-          cp target/release/trueedu-exe-runner iso-builder/prebuilt/
-          cp target/release/trueedu-focus-guard iso-builder/prebuilt/
-          chmod +x iso-builder/prebuilt/trueedu-exe-runner iso-builder/prebuilt/trueedu-focus-guard
+          cp target/release/edu-exe-runner iso-builder/prebuilt/
+          cp target/release/focus-guard iso-builder/prebuilt/
+          chmod +x iso-builder/prebuilt/edu-exe-runner iso-builder/prebuilt/focus-guard
 
-      - name: Verify Python portal and shell scripts
+      - name: Verify Edu Store web app, scripts, and hardware configs
         run: |
-          python3 web-portal/trueedu_hub.py --check
-          sh -n web-portal/trueedu-apply-profile.sh
-          sh -n demo-kit/scripts/run_demo.sh
+          python3 edu-store-web/server.py --check
+          sh -n desktop-winlike/scripts/install_fluent_theme_linux.sh
+          sh -n desktop-winlike/scripts/optimize_lab_hardware.sh
+          sh -n scripts/run_demo.sh
           sh -n iso-builder/build_in_container.sh
+          sh -n iso-builder/build_iso_linux.sh
 
-      - name: Build TrueEdu Live ISO inside Debian Bookworm container
+      - name: Build EduOS Live ISO inside Debian Bookworm container
         run: |
           docker run --privileged --rm \
             -v "${{ github.workspace }}:/work" \
@@ -66,8 +68,8 @@ jobs:
       - name: Verify ISO output and SHA-256
         run: |
           ls -lh iso-builder/out/
-          test -s iso-builder/out/TrueEdu-OS-v1.0-amd64.iso
-          cat iso-builder/out/TrueEdu-OS-v1.0-amd64.iso.sha256
+          test -s iso-builder/out/EduOS-v1.0-amd64.iso
+          cat iso-builder/out/EduOS-v1.0-amd64.iso.sha256
 
       - name: Publish ISO to GitHub Release v1.0.0-iso
         env:
@@ -75,13 +77,13 @@ jobs:
         run: |
           if gh release view v1.0.0-iso >/dev/null 2>&1; then
             gh release upload v1.0.0-iso \
-              iso-builder/out/TrueEdu-OS-v1.0-amd64.iso \
-              iso-builder/out/TrueEdu-OS-v1.0-amd64.iso.sha256 \
+              iso-builder/out/EduOS-v1.0-amd64.iso \
+              iso-builder/out/EduOS-v1.0-amd64.iso.sha256 \
               --clobber
           else
             gh release create v1.0.0-iso \
-              iso-builder/out/TrueEdu-OS-v1.0-amd64.iso \
-              iso-builder/out/TrueEdu-OS-v1.0-amd64.iso.sha256 \
-              --title "TrueEdu OS v1.0 Live ISO (Debian 12 + VirtualBox)" \
-              --notes "Bootable Debian 12 XFCE Live ISO with TrueEdu Hub default browser homepage, App Updater, Deep Customizer, Focus Guard, and Zero-Terminal .exe Runner."
+              iso-builder/out/EduOS-v1.0-amd64.iso \
+              iso-builder/out/EduOS-v1.0-amd64.iso.sha256 \
+              --title "EduOS v1.0 Live ISO (Debian 12 + Lab i3-7100/4GB/HDD Optimized)" \
+              --notes "Bootable Debian 12 XFCE Live ISO featuring Windows-style Fluent Solid GUI, standalone Edu Store web app, Focus Guard, Zero-Terminal .exe Runner, and i3-7100/4GB RAM/1TB HDD tuning."
           fi

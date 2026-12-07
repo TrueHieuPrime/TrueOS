@@ -1,0 +1,122 @@
+/* ==========================================================================
+   EduOS Fluent 2 Solid — Design Tokens (Zero-Blur)
+   Source of truth: desktop-winlike/DESIGN_PLAN.md §1
+   Target: Intel i3-7100 · 4GB RAM · 1TB HDD · XFCE · use_compositing=false
+
+   Rules:
+   - Mica = solid hex, never alpha.
+   - Elevation = --shadow-* + --border-subtle only. No backdrop-filter, no blur.
+   - Radius: card 8px · dialog 10px · pill 999px · input 6px.
+   - Spacing scale: 4 / 8 / 12 / 16 / 24 px only.
+   ========================================================================== */
+
+:root {
+  /* ---- Surfaces ---- */
+  --bg-mica-solid: #f3f3f3;
+  --bg-canvas: #fafafa;
+  --surface-card: #ffffff;
+  --surface-card-hover: #f5f5f5;
+  --surface-elevated: #ffffff;
+  --surface-sidebar: #f7f7f7;
+
+  /* ---- Borders ---- */
+  --border-subtle: #e5e5e5;
+  --border-strong: #c8c8c8;
+
+  /* ---- Text ---- */
+  --text-primary: #1a1a1a;
+  --text-secondary: #5c5c5c;
+  --text-disabled: #9e9e9e;
+
+  /* ---- Accent & semantic ---- */
+  --accent: #0067c0;
+  --accent-hover: #005ba8;
+  --accent-pressed: #004e8f;
+  --on-accent: #ffffff;
+  --success: #0f7b0f;
+  --warning: #9d5d00;
+  --danger: #c42b1c;
+
+  /* ---- Elevation (solid, compositor-free) ---- */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-3: 0 8px 24px rgba(0, 0, 0, 0.16);
+
+  /* ---- Radius ---- */
+  --radius-card: 8px;
+  --radius-dialog: 10px;
+  --radius-pill: 999px;
+  --radius-input: 6px;
+  --radius-nav: 6px;
+
+  /* ---- Spacing scale (nothing outside this) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+
+  /* ---- Typography ---- */
+  --font-sans: "Segoe UI", Roboto, system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --font-size-base: 14px;
+  --line-height-base: 1.5;
+
+  /* ---- Layout metrics (§4.1, §4.2) ---- */
+  --sidebar-width: 240px;
+  --store-max-width: 1440px;
+  --search-height: 40px;
+  --chip-height: 32px;
+  --hero-height: 180px;
+  --drawer-width: 400px;
+  --cartbar-height: 56px;
+
+  /* ---- Icon tint backgrounds (derived, solid) ---- */
+  --success-soft: #e8f4e8;
+  --warning-soft: #fcf0e1;
+  --danger-soft: #fbe9e7;
+  --accent-soft: #e5f0f9;
+  --warning-text-on-soft: #7a4800;
+
+  color-scheme: light;
+}
+
+/* Dark mode: also applied via .theme-dark on the desktop preview (body.theme-dark
+   wraps an iframe that cannot see its parent's theme, so the shell toggles this
+   class from inside the frame as well). */
+body[data-theme="dark"],
+.theme-dark {
+  --bg-mica-solid: #202020;
+  --bg-canvas: #1a1a1a;
+  --surface-card: #2b2b2b;
+  --surface-card-hover: #333333;
+  --surface-elevated: #2d2d2d;
+  --surface-sidebar: #242424;
+
+  --border-subtle: #3a3a3a;
+  --border-strong: #565656;
+
+  --text-primary: #f5f5f5;
+  --text-secondary: #b0b0b0;
+  --text-disabled: #6e6e6e;
+
+  --accent: #4cc2ff;
+  --accent-hover: #6fd0ff;
+  --accent-pressed: #3aaee8;
+  --on-accent: #0a0a0a;
+  --success: #6ccb5f;
+  --warning: #fce100;
+  --danger: #ff99a4;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 8px 24px rgba(0, 0, 0, 0.65);
+
+  --success-soft: #1f3320;
+  --warning-soft: #3d3212;
+  --danger-soft: #3d2327;
+  --accent-soft: #1b2f3d;
+  --warning-text-on-soft: #fce100;
+
+  color-scheme: dark;
+}
