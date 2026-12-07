@@ -40,13 +40,14 @@ lb config \
     --distribution bookworm \
     --architectures amd64 \
     --binary-images iso-hybrid \
+    --compression gzip \
     --bootloaders "syslinux,grub-efi" \
     --debian-installer false \
     --archive-areas "main contrib non-free non-free-firmware" \
     --apt-recommends false \
     --apt-indices false \
     --memtest none \
-    --bootappend-live "boot=live components locales=vi_VN.UTF-8 timezone=Asia/Ho_Chi_Minh keyboard-layouts=us hostname=trueedu username=hocsinh user-fullname=HocSinhTrueEdu" \
+    --bootappend-live "boot=live components live-config.nocomponents=user-setup,lightdm locales=vi_VN.UTF-8 timezone=Asia/Ho_Chi_Minh keyboard-layouts=us hostname=trueedu" \
     --iso-application "TrueEdu OS" \
     --iso-volume "TRUEEDU_OS_V1" \
     --iso-publisher "TrueEdu Team - THPT Xuan Phuong"
@@ -75,6 +76,7 @@ systemd-sysv
 network-manager
 network-manager-gnome
 sudo
+user-setup
 locales
 ca-certificates
 curl
@@ -83,6 +85,7 @@ unzip
 xdg-utils
 desktop-file-utils
 dbus-x11
+x11-xserver-utils
 xorg
 xserver-xorg-video-vmware
 xserver-xorg-video-vesa
@@ -156,7 +159,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=/opt/trueedu
-ExecStart=/usr/bin/python3 /opt/trueedu/web-portal/trueedu_hub.py --host 0.0.0.0 --port 8765 --live-mode
+ExecStart=/usr/bin/python3 /opt/trueedu/web-portal/trueedu_hub.py --host 0.0.0.0 --port 8765 --live-mode --allow-live-apt
 Restart=always
 RestartSec=3
 
@@ -253,6 +256,13 @@ cat > config/includes.chroot/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/x
 <channel name="xfce4-desktop" version="1.0">
   <property name="backdrop" type="empty">
     <property name="screen0" type="empty">
+      <property name="monitorVirtual-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/trueedu-wallpaper.svg"/>
+        </property>
+      </property>
       <property name="monitorVirtual1" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
@@ -276,6 +286,8 @@ cat > config/includes.chroot/etc/lightdm/lightdm.conf.d/50-trueedu-autologin.con
 [Seat:*]
 autologin-user=hocsinh
 autologin-user-timeout=0
+autologin-session=xfce
+user-session=xfce
 EOF
 
 cat > config/hooks/live/0100-trueedu-setup.hook.chroot <<'EOF'
@@ -285,6 +297,24 @@ set -e
 sed -i 's/^# *\(vi_VN.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 locale-gen
+
+if ! id -u hocsinh >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -c "Hoc sinh TrueEdu" -G sudo,audio,video,cdrom hocsinh
+fi
+for grp in plugdev netdev dip; do
+    if getent group "$grp" >/dev/null 2>&1; then
+        usermod -aG "$grp" hocsinh
+    fi
+done
+cp -rn /etc/skel/. /home/hocsinh/ || true
+echo "hocsinh:live" | chpasswd
+echo "root:trueedu" | chpasswd
+mkdir -p /etc/sudoers.d
+echo "hocsinh ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/trueedu-hocsinh
+chmod 0440 /etc/sudoers.d/trueedu-hocsinh
+chown -R hocsinh:hocsinh /home/hocsinh
+id hocsinh
+test -f /home/hocsinh/Desktop/TrueEdu-Hub.desktop
 
 update-desktop-database /usr/share/applications || true
 chmod -R a+rX /opt/trueedu
