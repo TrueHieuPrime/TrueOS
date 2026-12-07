@@ -13,3 +13,6 @@ iso-builder/prebuilt/
 iso-builder/out/
 *.iso
 *.iso.sha256
+
+.agents/skills/
+
