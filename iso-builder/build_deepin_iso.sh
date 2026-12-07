@@ -281,7 +281,10 @@ EduCode IDE: http://127.0.0.1:8090/desktop#ide
 Desktop UI : http://127.0.0.1:8090/desktop
 Tai khoan  : Hoc sinh: hocsinh / 123456 | Giao vien: giaovien / EduOS@2026
 EOF
-chmod 0755 "$ROOTFS/etc/skel/Desktop/"*.desktop
+chmod 0755 \
+    "$ROOTFS/etc/skel/Desktop/Edu-Store.desktop" \
+    "$ROOTFS/etc/skel/Desktop/EduCode-IDE.desktop" \
+    "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop"
 
 # Update desktop DB, font cache & create lab accounts in rootfs (best-effort, no apt network needed)
 chroot "$ROOTFS" /bin/sh -c '
