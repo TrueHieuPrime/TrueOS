@@ -8,7 +8,17 @@
    - **Studio Tùy Biến Sâu (Deep Customizer)**: Đổi giao diện tức thì (`Midnight`, `Daylight`, `Eye-Care Sepia`, `High-Contrast`), bộ lọc ánh sáng xanh bảo vệ mắt, cỡ chữ, Pomodoro, lối tắt học tập, chỉnh sửa trực tiếp `config/focus_policy.toml` với 3 preset (`strict_thpt`, `balanced`, `stem_dev`), tinh chỉnh Wine (`win10`/`win11`/`win7`, DPI, `vi_VN.UTF-8`) và Export/Import profile JSON.
 2. **Trình chạy `.exe` Zero-Terminal (`crates/trueedu-exe-runner`)**: Cô lập từng phần mềm Windows vào Wine prefix riêng (`~/.local/share/trueedu/prefixes/<app_slug>/`), tự cấu hình tiếng Việt (`vi_VN.UTF-8`), chặn path traversal và tạo shortcut `.desktop` một chạm.
 3. **Bộ bảo vệ phiên học (`crates/trueedu-focus-guard`)**: Quản lý phiên học (`start`, `status`, `stop`, `check-target`, `logs`), luật whitelist ưu tiên hơn blacklist, ghi log JSONL có timestamp.
-4. **Build Live ISO & Test trên Oracle VM VirtualBox (`iso-builder/` + `.github/workflows/`)**: Tự động đóng gói `TrueEdu-OS-v1.0-amd64.iso` (Debian 12 + XFCE + Firefox ESR trỏ mặc định về TrueEdu Hub + Wine64 + Python3 + Rust binaries) qua GitHub Actions và tạo VM `TrueEdu-OS-Test` bằng PowerShell.
+4. **Giao diện Windows 11 Fluent & Đóng gói ISO (`iso-builder/` + `.github/workflows/`)**: Tự động đóng gói `TrueEdu-OS-v1.0-amd64.iso` (Debian 12 + XFCE tùy biến Fluent Dark/Light bo tròn, taskbar căn giữa kiểu Windows 11, hình nền Bloom, icon Fluent, Bibata cursor, Firefox ESR trỏ mặc định về TrueEdu Hub, Wine64, Python3, Thonny, Rust binaries) qua GitHub Actions và hỗ trợ chạy thử trên Oracle VM VirtualBox hoặc QEMU + noVNC.
+
+---
+
+## Tài khoản đăng nhập mặc định trên Live ISO
+
+| Vai trò | Tên đăng nhập (`Username`) | Mật khẩu (`Password`) | Ghi chú |
+|---|---|---|---|
+| **Học sinh** (Mặc định) | `hocsinh` | `123456` | Tự động đăng nhập vào XFCE Desktop + TrueEdu Hub; hỗ trợ `sudo` demo |
+| **Giáo viên / Quản trị** | `giaovien` | `TrueEdu@2026` | Toàn quyền `sudo` quản lý Focus Policy & cập nhật phần mềm phòng máy |
+| **Quản trị hệ thống** | `root` | `TrueEdu@Root2026` | Tài khoản `root` Linux |
 
 ---
 

@@ -47,15 +47,30 @@ bookmarks = data.get("browser", {}).get("quick_links", [])
 PYEOF
 fi
 
-if command -v xfconf-query >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
-    FONT_SCALE="$("$PYTHON_BIN" -c "import json,sys; d=json.load(open(sys.argv[1])); print(int(96 * d.get('appearance',{}).get('font_scale',100) / 100))" "$PROFILE_PATH" 2>/dev/null || echo 96)"
+if command -v xfconf-query >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ] && [ -n "$PYTHON_BIN" ]; then
+    FONT_DPI="$("$PYTHON_BIN" -c "import json,sys; d=json.load(open(sys.argv[1])); print(int(96 * d.get('appearance',{}).get('font_scale',100) / 100))" "$PROFILE_PATH" 2>/dev/null || echo 96)"
     THEME_MODE="$("$PYTHON_BIN" -c "import json,sys; d=json.load(open(sys.argv[1])); print(d.get('appearance',{}).get('theme','midnight'))" "$PROFILE_PATH" 2>/dev/null || echo midnight)"
-    xfconf-query -c xsettings -p /Xft/DPI -n -t int -s "$FONT_SCALE" >/dev/null 2>&1 || true
+    xfconf-query -c xsettings -p /Xft/DPI -n -t int -s "$FONT_DPI" >/dev/null 2>&1 || true
+
     if [ "$THEME_MODE" = "daylight" ]; then
-        xfconf-query -c xsettings -p /Net/ThemeName -s "Adwaita" >/dev/null 2>&1 || true
+        GTK_THEME="Fluent-round-Light-compact"
+        ICON_THEME="Fluent"
+        WALLPAPER="/usr/share/backgrounds/trueedu-wallpaper-light.png"
     else
-        xfconf-query -c xsettings -p /Net/ThemeName -s "Adwaita-dark" >/dev/null 2>&1 || true
+        GTK_THEME="Fluent-round-Dark-compact"
+        ICON_THEME="Fluent-dark"
+        WALLPAPER="/usr/share/backgrounds/trueedu-wallpaper-dark.png"
+    fi
+
+    xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "$GTK_THEME" >/dev/null 2>&1 || true
+    xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "$ICON_THEME" >/dev/null 2>&1 || true
+    xfconf-query -c xfwm4 -p /general/theme -n -t string -s "$GTK_THEME" >/dev/null 2>&1 || true
+
+    if [ -f "$WALLPAPER" ]; then
+        for mon in monitorVirtual-1 monitorVirtual1 monitor0 monitorHDMI-1 monitorDP-1; do
+            xfconf-query -c xfce4-desktop -p "/backdrop/screen0/$mon/workspace0/last-image" -n -t string -s "$WALLPAPER" >/dev/null 2>&1 || true
+        done
     fi
 fi
 
-echo "[TrueEdu Profile] Da dong bo cau hinh desktop & Wine vao $CONFIG_DIR"
+echo "[TrueEdu Profile] Da dong bo giao dien Fluent & Wine vao $CONFIG_DIR"
