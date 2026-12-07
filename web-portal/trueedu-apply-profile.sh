@@ -1,0 +1,61 @@
+#!/usr/bin/env sh
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+DEFAULT_PROFILE="$SCRIPT_DIR/../config/trueedu_profile.json"
+PROFILE_PATH="${1:-$DEFAULT_PROFILE}"
+
+if [ ! -f "$PROFILE_PATH" ]; then
+    echo "[TrueEdu Profile] Khong tim thay file profile: $PROFILE_PATH" >&2
+    exit 0
+fi
+
+CONFIG_DIR="${HOME:-.}/.config/trueedu"
+mkdir -p "$CONFIG_DIR"
+
+PYTHON_BIN=""
+if command -v python3 >/dev/null 2>&1; then
+    PYTHON_BIN="python3"
+elif command -v python >/dev/null 2>&1; then
+    PYTHON_BIN="python"
+fi
+
+if [ -n "$PYTHON_BIN" ]; then
+    "$PYTHON_BIN" - "$PROFILE_PATH" "$CONFIG_DIR" <<'PYEOF'
+import json
+import pathlib
+import sys
+
+profile_path = pathlib.Path(sys.argv[1])
+config_dir = pathlib.Path(sys.argv[2])
+data = json.loads(profile_path.read_text(encoding="utf-8"))
+
+wine = data.get("wine", {})
+env_lines = [
+    f"TRUEEDU_WIN_VERSION={wine.get('windows_version', 'win10')}",
+    f"TRUEEDU_WINE_DPI={int(wine.get('dpi', 96))}",
+    f"LANG={wine.get('locale', 'vi_VN.UTF-8')}",
+    f"LC_ALL={wine.get('locale', 'vi_VN.UTF-8')}",
+]
+(config_dir / "wine.env").write_text("\n".join(env_lines) + "\n", encoding="utf-8")
+
+bookmarks = data.get("browser", {}).get("quick_links", [])
+(config_dir / "bookmarks.json").write_text(
+    json.dumps(bookmarks, ensure_ascii=False, indent=2),
+    encoding="utf-8",
+)
+PYEOF
+fi
+
+if command -v xfconf-query >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+    FONT_SCALE="$("$PYTHON_BIN" -c "import json,sys; d=json.load(open(sys.argv[1])); print(int(96 * d.get('appearance',{}).get('font_scale',100) / 100))" "$PROFILE_PATH" 2>/dev/null || echo 96)"
+    THEME_MODE="$("$PYTHON_BIN" -c "import json,sys; d=json.load(open(sys.argv[1])); print(d.get('appearance',{}).get('theme','midnight'))" "$PROFILE_PATH" 2>/dev/null || echo midnight)"
+    xfconf-query -c xsettings -p /Xft/DPI -n -t int -s "$FONT_SCALE" >/dev/null 2>&1 || true
+    if [ "$THEME_MODE" = "daylight" ]; then
+        xfconf-query -c xsettings -p /Net/ThemeName -s "Adwaita" >/dev/null 2>&1 || true
+    else
+        xfconf-query -c xsettings -p /Net/ThemeName -s "Adwaita-dark" >/dev/null 2>&1 || true
+    fi
+fi
+
+echo "[TrueEdu Profile] Da dong bo cau hinh desktop & Wine vao $CONFIG_DIR"

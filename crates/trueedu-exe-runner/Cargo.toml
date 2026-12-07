@@ -1,0 +1,15 @@
+[package]
+name = "trueedu-exe-runner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "TrueEdu Zero-Terminal sandboxed Windows .exe launcher using isolated Wine prefixes"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

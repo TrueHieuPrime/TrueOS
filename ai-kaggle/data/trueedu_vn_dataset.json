@@ -1,0 +1,2424 @@
+{
+  "metadata": {
+    "dataset_name": "TrueEdu Vietnamese Student Intent & Focus Benchmark Dataset",
+    "version": "1.0.0",
+    "language": "vi",
+    "school": "THPT Xuan Phuong - SV-STARTUP 2026",
+    "intent_labels": [
+      "start_focus",
+      "stop_focus",
+      "check_focus_status",
+      "check_distraction",
+      "run_exe_app",
+      "open_study_help"
+    ],
+    "focus_labels": [
+      "study",
+      "distraction"
+    ]
+  },
+  "intent_classification": [
+    {
+      "text": "Bật chế độ tập trung học Toán 45 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bắt đầu phiên học Vật lý trong 30 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Khởi động focus guard môn Hóa học 60 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Mở phiên tập trung ôn Tiếng Anh 25 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Hẹn giờ học tập môn Ngữ văn 50 phút nhé",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bật chống xao nhãng để làm đề Sinh học 40 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Vào chế độ học tập nghiêm túc môn Lịch sử 35 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Cho mình học môn Địa lý 45 phút không bị làm phiền",
+      "label": "start_focus"
+    },
+    {
+      "text": "Kích hoạt bộ bảo vệ tập trung môn Tin học 90 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Tạo phiên học Giáo dục công dân trong 20 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bat che do tap trung hoc Toan 45 phut",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bat dau phien hoc Vat ly 30p giup minh",
+      "label": "start_focus"
+    },
+    {
+      "text": "Mo focus guard on thi Hoa hoc 60 phut",
+      "label": "start_focus"
+    },
+    {
+      "text": "Khoa cac trang giai tri de hoc Anh van 40 phut",
+      "label": "start_focus"
+    },
+    {
+      "text": "Chặn mạng xã hội giúp tớ ôn bài Toán 12 trong 55 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Thiết lập phiên tập trung giải đề thi thử 120 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bật Pomodoro học bài 25 phút ngay bây giờ",
+      "label": "start_focus"
+    },
+    {
+      "text": "Mình muốn tập trung làm bài tập Lý 50 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Hãy bật chế độ học sâu môn Toán cao cấp 75 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bắt đầu giờ tự học buổi tối 60 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Khóa game và TikTok để học bài trong 45 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Vào phiên ôn tập kiểm tra 15 phút môn Hóa",
+      "label": "start_focus"
+    },
+    {
+      "text": "Mở chế độ chống phân tâm khi học Tin học 40 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Đặt thời gian học tập trung môn Sinh 30 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Cho tôi bắt đầu buổi học Tiếng Anh 45 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bat dau gio hoc tap trung 45 phut mon Van",
+      "label": "start_focus"
+    },
+    {
+      "text": "Khoa xao nhang trong 60 phut de lam bai tap",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bật bảo vệ tập trung học hình học không gian 50 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Học tập trung môn Toán đại số trong vòng 45 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Khởi tạo phiên học bài mới 35 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Giúp mình giữ tập trung làm đề Tiếng Anh 60 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bật focus mode học môn Vật lý 11 trong 40 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Mở khóa bảo vệ giờ tự học Lịch sử 25 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Chặn xao nhãng ngay để mình ôn thi học kỳ 90 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bắt đầu ca học thứ nhất môn Hóa 45 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Đếm ngược 30 phút học thuộc lòng Tiếng Anh",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bật chế độ học không xao nhãng môn Công nghệ 20 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Mở phiên focus guard ôn thi tốt nghiệp 100 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Vào giờ học nghiêm túc 45 phút môn Toán",
+      "label": "start_focus"
+    },
+    {
+      "text": "Hen gio tap trung hoc lap trinh Python 60 phut",
+      "label": "start_focus"
+    },
+    {
+      "text": "Khởi động ca tự học chiều nay 45 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Tập trung giải đề minh họa Toán trong 90 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Cho chạy bộ lọc chống xao nhãng học Sử 30 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bật phiên bảo vệ học tập môn Hóa hữu cơ 50 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Mình cần học tập trung môn Sinh học 45 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Chốt phiên học 40 phút để viết văn nghị luận",
+      "label": "start_focus"
+    },
+    {
+      "text": "Đặt bộ đếm giờ tập trung học bài 25 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bắt đầu phiên luyện đề Tiếng Anh 50 phút",
+      "label": "start_focus"
+    },
+    {
+      "text": "Kích hoạt giờ học tập trung 35 phút môn Địa",
+      "label": "start_focus"
+    },
+    {
+      "text": "Bat che do hoc nghiem tuc mon Toan trong 60 phut",
+      "label": "start_focus"
+    },
+    {
+      "text": "Tắt chế độ tập trung",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Dừng phiên học hiện tại giúp mình",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Kết thúc giờ học hôm nay nhé",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Nghỉ giải lao thôi, tắt focus guard đi",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Hủy phiên tập trung đang chạy",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Cho mình dừng học sớm một chút",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Thoát chế độ chống xao nhãng ngay",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Hoàn thành buổi học rồi, mở khóa các trang web",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Tat che do tap trung ngay bay gio",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Dung phien hoc dang chay",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Ket thuc phien focus guard",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Mình học xong bài tập rồi, dừng phiên tập trung",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Ngừng đếm giờ học môn Toán",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Tạm dừng chế độ bảo vệ tập trung",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Đóng phiên học tập hiện tại",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Bỏ chặn các trang giải trí vì đã học xong",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Tắt bộ lọc chống phân tâm giúp tớ",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Xong giờ tự học rồi, kết thúc nhé",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Hãy dừng focus guard ngay lúc này",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Ngắt phiên học tập đang hoạt động",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Mình muốn nghỉ tay nên tắt chế độ tập trung",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Huy bo phien hoc tap trung hien tai",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Thoat che do hoc nghiem tuc",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Kết thúc ca học chiều nay",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Dừng chế độ khóa ứng dụng giải trí",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Cho phép truy cập lại mạng xã hội, tắt bảo vệ",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Mình hoàn thành mục tiêu rồi, dừng đồng hồ",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Đóng focus mode giúp mình",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Nghỉ ngơi thôi, dừng phiên học này lại",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Tắt cảnh báo tập trung ngay",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Dung dem nguoc thoi gian hoc",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Xóa phiên tập trung hiện hành",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Mở lại các trang web thường dùng, dừng học",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Kết thúc sớm buổi ôn thi",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Tôi muốn kết thúc phiên tập trung",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Tắt focus guard vì có việc bận đột xuất",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Dừng hoạt động giám sát giờ học",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Tạm kết thúc phiên học môn Lý",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Tat che do chong xao nhang giup to",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Hoàn tất ca học, dừng bộ lọc",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Khóa học đã xong, tắt bảo vệ tập trung",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Đừng chặn nữa, mình đã học xong bài",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Ngừng phiên học 45 phút này lại",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Chấm dứt giờ học tập trung",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Tắt ngay chế độ học bài",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Dung phien focus som",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Mình xin phép dừng phiên học tại đây",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Tắt đồng hồ tập trung đi nhé",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Kết thúc chế độ bảo vệ học tập",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Đưa hệ thống về trạng thái nghỉ, dừng focus",
+      "label": "stop_focus"
+    },
+    {
+      "text": "Còn bao nhiêu phút nữa hết giờ học",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Kiểm tra trạng thái phiên tập trung hiện tại",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Xem tiến độ học tập của mình lúc này",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Phiên học môn Toán còn lại mấy phút",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Cho mình xem nhật ký chặn vừa nãy",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Trạng thái focus guard bây giờ thế nào",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Mình đã tập trung được bao nhiêu phần trăm rồi",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Kiểm tra xem phiên học có đang chạy không",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Hiển thị log chống xao nhãng gần đây",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Mấy phút nữa thì được nghỉ giải lao",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Kiem tra trang thai focus guard",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Con bao nhieu thoi gian nua het phien hoc",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Xem thoi gian con lai cua ca hoc",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Hôm nay focus guard đã ghi nhận những sự kiện gì",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Báo cáo tiến độ buổi tự học hiện tại",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Mình đang học môn gì trong phiên này vậy",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Kiểm tra đồng hồ đếm ngược tập trung",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Xem lịch sử các lần chặn trong giờ học",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Phiên học hiện tại đã trôi qua bao lâu rồi",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Cho biết thông tin chi tiết phiên focus đang bật",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Tình hình tập trung từ đầu buổi đến giờ ra sao",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Xem log hoạt động của hệ thống bảo vệ",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Còn mấy giây nữa kết thúc giờ ôn bài",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Liệt kê các sự kiện vi phạm hoặc cho phép vừa qua",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Trang thai buoi hoc dang bat hay tat",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Kiểm tra giúp tôi xem còn bao lâu hết giờ",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Chế độ chống xao nhãng có đang hoạt động không",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Đã qua bao nhiêu phút của phiên học Toán rồi",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Xem thống kê thời gian tập trung",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Mở bảng trạng thái phiên học",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Cập nhật tiến độ phần trăm giờ tự học",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Hỏi xem đồng hồ tập trung còn chạy không",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Xem nhat ky chan cua focus guard",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Thời gian còn lại đến khi mở khóa là bao lâu",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Đọc giúp mình trạng thái phiên học hiện hành",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Kiểm tra số phút đã hoàn thành trong ca học",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Thông tin phiên tập trung hiện tại là gì",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Hiện tại có phiên học nào đang diễn ra không",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Cho xem danh sách sự kiện focus guard mới nhất",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Bao giờ mới kết thúc phiên học 45 phút này",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Kiem tra tien do phien hoc bay gio",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Xem lịch sử chặn trang web hôm nay",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Phiên làm việc tập trung đã đạt 50% chưa",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Còn lâu nữa không mới xong ca học",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Trạng thái chế độ dry-run và phiên học hiện tại",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Kiểm tra lại thông số buổi học đang chạy",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Thống kê các lần kiểm tra mục tiêu vừa rồi",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Xem giup to trang thai phien tap trung",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Hết bao nhiêu phút của phiên học này rồi",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Hiển thị tình trạng bộ đếm giờ học",
+      "label": "check_focus_status"
+    },
+    {
+      "text": "Kiểm tra xem tiktok.com có bị chặn không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Vào facebook.com lúc đang học có được phép không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Game LeagueClient.exe có bị khóa trong giờ học không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Trang olm.vn có được phép truy cập không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Mở youtube.com trong lúc học có bị chặn không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Địa chỉ edu.youtube.com có nằm trong whitelist không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra ứng dụng steam.exe có gây xao nhãng không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Trang shopee.vn có bị chặn khi bật focus guard không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Mở phần mềm Discord.exe lúc đang ôn thi được không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Cho hỏi trang khanacademy.org có được cho phép không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiem tra xem tiktok.com co bi chan trong phien hoc khong",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Vao instagram.com bay gio co bi chan khong",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Trang hocmai.vn có thuộc danh sách học tập an toàn không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra xem netflix.com có bị coi là giải trí không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Phần mềm geogebra.exe có được phép dùng trong giờ học không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Trang twitch.tv có bị ngăn truy cập lúc học bài không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Mở zingmp3.vn nghe nhạc khi đang tập trung có hợp lệ không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra tên miền vio.edu.vn trong chính sách học tập",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Ứng dụng valorant có nằm trong blacklist không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Trang desmos.com có bị chặn nhầm không vậy",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Cho mình kiểm tra facebook.com có bị khóa không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Truy cập garena.vn lúc học Toán có bị cản không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra xem reddit.com có bị từ chối truy cập không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Mở wikipedia.org để tra cứu tài liệu có được không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "App robloxplayerbeta có bị xem là gây mất tập trung không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiem tra ten mien youtube.com co bi chan khong",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiem tra xem code.exe co duoc phep chay khong",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Trang x.com có nằm trong danh sách cấm không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra xem classroom.google.com có được mở không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Vào fb.com trong giờ tự học có bị cảnh báo chặn không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra mức độ an toàn của tiến trình epicgameslauncher",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Website docs.python.org có được whitelist không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Trang kaggle.com có bị khóa trong phiên học Tin không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Mình mở anki lúc đang tập trung có bị chặn không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra tên miền twitter.com có vi phạm quy tắc học không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Đánh giá xem m.facebook.com có bị chặn bởi focus guard không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra tiến trình garena khi phiên học đang bật",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Trang geogebra.org có được phép vào trong giờ Toán không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra url https://www.tiktok.com/@giaitri xem có bị chặn không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Mở libreoffice để soạn bài có bị chặn không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiem tra xem discord.exe co bi block khong",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Trang vi.wikipedia.org có được phép truy cập lúc học Sử không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Thử kiểm tra tên miền shopee.vn giúp mình",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra xem riotclientservices có bị chặn không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Website rust-lang.org có nằm trong danh sách học tập không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Nếu mình vào youtube.com bây giờ thì hệ thống xử lý thế nào",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra quyền chạy tiến trình obsidian",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Đường dẫn m.tiktok.com có bị chặn không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Kiểm tra xem trang facebook.com có bị focus guard chặn không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Xem giúp trang olm.vn có được cho phép vào không",
+      "label": "check_distraction"
+    },
+    {
+      "text": "Chạy file GeoGebra_VN_Setup.exe giúp mình",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở phần mềm học hình học GeoGebra.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Cài đặt ứng dụng Windows từ file .exe này không cần terminal",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Khởi chạy tệp Flashcard_AnhVan.exe trong sandbox riêng",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chay ung dung LuyenThiTHPT.exe bang trueedu-exe-runner",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở chương trình Anki_Installer.exe cho mình với",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Tạo shortcut và chạy file ChemDraw_Edu.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy giả lập máy tính Casio_fx580.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mo file thuc hanh Pascal_Setup.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Khởi động ứng dụng từ tệp OnThiToan12.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy file .exe tiếng Việt trong Wine prefix cô lập",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở giúp tớ công cụ LuyenNgheIELTS.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Thực thi file PhET_Simulation_VN.exe ở chế độ Zero-Terminal",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy bộ đề thi thử VatLy12_2026.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Bật phần mềm học gõ phím TypingTutor.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở file cài đặt DevCpp_Student.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chay tep Crocodile_Physics.exe giup minh",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Tạo lối tắt một chạm cho file VietKey_HocTap.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở ứng dụng Windows Scratch_Offline.exe trên TrueEdu",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Khởi chạy file TuDienAnhViet_Portable.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy thử nghiệm file GeoGebra_VN_Setup.exe ở chế độ dry-run",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Giúp mình chạy file HoaHocMoPhong.exe không cần gõ lệnh",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Bấm mở tệp BaiGiangDienTu.exe trong sandbox",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mo ung dung OnLuyenSinhHoc.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy bộ cài đặt NetSupport_Student.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở file thực hành vẽ mạch điện CircuitSim.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy file .exe của phần mềm ôn thi tin học trẻ",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Khởi tạo prefix riêng và mở tệp TiengAnh10.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chay phan mem VeDoThiHamSo.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở công cụ luyện phát âm Pronunciation_Coach.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy file cài đặt Python_IDE_Portable.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Thực thi ứng dụng Windows Maple_Student.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở giúp phần mềm đọc sách PDFViewer_VN.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy ứng dụng trắc nghiệm TracNghiemTHPT.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Sinh file .desktop và chạy ThuVienToanHoc.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mo tep MoPhongVatLy.exe khong can terminal",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Khởi chạy phần mềm học tiếng Nhật Minna_App.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy ứng dụng luyện viết chữ HanziWriter.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở phần mềm thống kê GeoMath_Tool.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Bật file cài đặt Unikey_Edu.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy file thí nghiệm ảo ChemLab_2026.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở file thực thi BaiTapTinHoc.exe trong Wine",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Tạo môi trường riêng cho ứng dụng DiaLyVietNam.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chay phan mem OnTapLichSu.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở tệp cài đặt Camtasia_Edu.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy trực tiếp file MindMap_HocTap.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Khởi động phần mềm học bảng tuần hoàn PeriodicTable.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mở ứng dụng luyện thi đánh giá năng lực DGNL_Test.exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Chạy file SoanBaiNguVan.exe giúp tớ",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Mo file GeoGebra_VN_Setup.exe bang trinh chay .exe",
+      "label": "run_exe_app"
+    },
+    {
+      "text": "Giải thích định luật II Newton giúp mình với",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Tóm tắt công thức đạo hàm và nguyên hàm lớp 12",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Hướng dẫn cách học từ vựng tiếng Anh nhớ lâu",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Gợi ý lịch ôn thi THPT Quốc gia hiệu quả",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Phân tích hình tượng người lính trong bài thơ Tây Tiến",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Cách cân bằng phương trình hóa học oxi hóa khử nhanh",
+      "label": "open_study_help"
+    },
+    {
+      "text": "So sánh nguyên phân và giảm phân môn Sinh học",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Cho mình xin mẹo làm bài đọc hiểu tiếng Anh nhanh",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Ôn tập cấu trúc câu điều kiện loại 1 2 3 trong tiếng Anh",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Gợi ý tài liệu tự học lập trình Python cho học sinh cấp 3",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Giai thich giup minh dinh ly Pytago va ung dung",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Cách tính tích phân từng phần môn Toán 12",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Tóm tắt diễn biến chính chiến dịch Hồ Chí Minh năm 1975",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Giải thích hiện tượng khúc xạ ánh sáng môn Vật lý",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Cách phân biệt thì hiện tại hoàn thành và quá khứ đơn",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Hướng dẫn lập dàn ý bài văn nghị luận xã hội",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Tính chất hóa học đặc trưng của este và lipit",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Phương pháp giải nhanh bài tập con lắc lò xo",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Đặc điểm khí hậu nhiệt đới ẩm gió mùa ở Việt Nam",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Khái niệm độ phức tạp thuật toán O(n log n) là gì",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Cho mình xin bộ đề cương ôn tập giữa kỳ 1 môn Sử",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Giải thích sự khác nhau giữa liên kết cộng hóa trị và liên kết ion",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Mẹo ghi nhớ bảng lượng giác sin cos tan nhanh nhất",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Cách viết đoạn văn tiếng Anh chủ đề bảo vệ môi trường",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Tom tat kien thuc trong tam mon Sinh hoc 12",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Làm sao để cải thiện điểm phần viết lại câu tiếng Anh",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Công thức tính thể tích khối chóp và khối lăng trụ",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Ý nghĩa lịch sử của Cách mạng tháng Tám năm 1945",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Giải thích nguyên lý hoạt động của máy biến áp",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Cách tìm tiệm cận đứng và tiệm cận ngang của hàm phân thức",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Phân biệt anken và ankin trong hóa học hữu cơ",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Gợi ý phương pháp ghi chú Cornell khi nghe giảng trên lớp",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Hướng dẫn giải bài toán quy hoạch tuyến tính cơ bản",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Vai trò của đột biến gen trong tiến hóa sinh học",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Tìm hiểu về phong trào Thơ mới giai đoạn 1932-1945",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Cách đọc biểu đồ miền và biểu đồ tròn môn Địa lý",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Giải thích cơ chế sao chép ADN bán bảo toàn",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Gợi ý cách sắp xếp thời gian biểu ôn thi đại học khối A",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Huong dan cach giai phuong trinh bac hai bang delta",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Sự khác biệt giữa dòng điện xoay chiều và dòng điện một chiều",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Những lưu ý khi làm bài thi trắc nghiệm Vật lý THPT",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Tóm tắt nội dung tác phẩm Vợ nhặt của Kim Lân",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Các phản ứng nhận biết ion kim loại thường gặp",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Cách sử dụng mệnh đề quan hệ who whom which that",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Giải thích khái niệm xác suất có điều kiện trong Toán 11",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Phương pháp học thuộc bảng tuần hoàn các nguyên tố hóa học",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Tài liệu tham khảo ôn luyện đội tuyển học sinh giỏi Tin học",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Cấu trúc bài thuyết minh dự án khoa học kỹ thuật",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Giải đáp thắc mắc bài tập chuyển động thẳng biến đổi đều",
+      "label": "open_study_help"
+    },
+    {
+      "text": "Hướng dẫn sử dụng sơ đồ tư duy để hệ thống kiến thức Lịch sử",
+      "label": "open_study_help"
+    }
+  ],
+  "focus_classification": [
+    {
+      "text": "olm.vn - Luyện tập Toán 12 Chương 1 Ứng dụng đạo hàm",
+      "label": "study"
+    },
+    {
+      "text": "GeoGebra Classic - Vẽ đồ thị hàm số bậc ba và cực trị",
+      "label": "study"
+    },
+    {
+      "text": "hocmai.vn - Video bài giảng Dao động điều hòa Vật lý 12",
+      "label": "study"
+    },
+    {
+      "text": "vio.edu.vn - Đấu trường Toán học cấp trường",
+      "label": "study"
+    },
+    {
+      "text": "Khan Academy - Tích phân xác định và diện tích hình phẳng",
+      "label": "study"
+    },
+    {
+      "text": "Desmos Graphing Calculator - Khảo sát sự biến thiên hàm số",
+      "label": "study"
+    },
+    {
+      "text": "Visual Studio Code - Bài tập thuật toán quay lui Python",
+      "label": "study"
+    },
+    {
+      "text": "Anki - Ôn tập 500 từ vựng Tiếng Anh THPT Quốc gia",
+      "label": "study"
+    },
+    {
+      "text": "LibreOffice Writer - Báo cáo thực hành Hóa học lớp 11",
+      "label": "study"
+    },
+    {
+      "text": "Wikipedia Tiếng Việt - Chiến dịch Điện Biên Phủ 1954",
+      "label": "study"
+    },
+    {
+      "text": "edu.youtube.com - Chuyên đề Hình học không gian Oxyz",
+      "label": "study"
+    },
+    {
+      "text": "Google Classroom - Nộp bài tập Ngữ văn tuần 14",
+      "label": "study"
+    },
+    {
+      "text": "Tài liệu ôn thi THPT Quốc gia môn Sinh học.pdf",
+      "label": "study"
+    },
+    {
+      "text": "Obsidian - Sổ tay ghi chép công thức Hóa hữu cơ",
+      "label": "study"
+    },
+    {
+      "text": "Kaggle Notebook - Thực hành phân loại văn bản Tiếng Việt",
+      "label": "study"
+    },
+    {
+      "text": "docs.python.org - Tài liệu chuẩn về thư viện itertools",
+      "label": "study"
+    },
+    {
+      "text": "rust-lang.org - The Rust Programming Language Book",
+      "label": "study"
+    },
+    {
+      "text": "Sách giáo khoa Tin học 12 - Cơ sở dữ liệu quan hệ",
+      "label": "study"
+    },
+    {
+      "text": "Tuyensinh247 - Đề thi thử Vật lý có lời giải chi tiết",
+      "label": "study"
+    },
+    {
+      "text": "PhET Interactive Simulations - Thí nghiệm mạch điện xoay chiều",
+      "label": "study"
+    },
+    {
+      "text": "Cambridge Dictionary - Tra cứu phát âm và nghĩa từ học thuật",
+      "label": "study"
+    },
+    {
+      "text": "Quizlet - Bộ thẻ ghi nhớ niên biểu Lịch sử Việt Nam",
+      "label": "study"
+    },
+    {
+      "text": "Okular - Đọc giáo trình Giải tích 1 nâng cao.pdf",
+      "label": "study"
+    },
+    {
+      "text": "Toanmath.com - Tổng hợp 20 đề kiểm tra cuối kỳ Toán 11",
+      "label": "study"
+    },
+    {
+      "text": "VnDoc - Giáo án và bài tập Địa lý kinh tế vùng Đông Nam Bộ",
+      "label": "study"
+    },
+    {
+      "text": "VietJack - Hướng dẫn soạn bài Đất Nước của Nguyễn Khoa Điềm",
+      "label": "study"
+    },
+    {
+      "text": "Duolingo - Luyện kỹ năng nghe đọc Tiếng Anh học thuật",
+      "label": "study"
+    },
+    {
+      "text": "Coursera - Khóa học Nhập môn Trí tuệ nhân tạo",
+      "label": "study"
+    },
+    {
+      "text": "edX - Cơ bản về Khoa học máy tính CS50",
+      "label": "study"
+    },
+    {
+      "text": "GitHub - Kho bài tập luyện thi học sinh giỏi Tin học",
+      "label": "study"
+    },
+    {
+      "text": "VNOJ - Giải bài tập quy hoạch động trên cây",
+      "label": "study"
+    },
+    {
+      "text": "Codeforces - Luyện tập thuật toán tìm kiếm nhị phân",
+      "label": "study"
+    },
+    {
+      "text": "Thư viện Violet - Bài giảng điện tử Hóa học vô cơ",
+      "label": "study"
+    },
+    {
+      "text": "Google Docs - Soạn thảo thuyết minh dự án SV-STARTUP",
+      "label": "study"
+    },
+    {
+      "text": "Google Sheets - Phân tích số liệu thực nghiệm Vật lý",
+      "label": "study"
+    },
+    {
+      "text": "WolframAlpha - Kiểm tra nghiệm phương trình vi phân",
+      "label": "study"
+    },
+    {
+      "text": "Overleaf - Viết báo cáo nghiên cứu khoa học bằng LaTeX",
+      "label": "study"
+    },
+    {
+      "text": "Oxford Learner's Dictionaries - Học collocations IELTS",
+      "label": "study"
+    },
+    {
+      "text": "BBC Learning English - Luyện nghe bản tin khoa học",
+      "label": "study"
+    },
+    {
+      "text": "TED-Ed - Video bài học Sinh học phân tử có phụ đề",
+      "label": "study"
+    },
+    {
+      "text": "Zotero - Quản lý tài liệu tham khảo tiểu luận",
+      "label": "study"
+    },
+    {
+      "text": "Notion - Kế hoạch ôn thi đại học tháng 12",
+      "label": "study"
+    },
+    {
+      "text": "Scratch Desktop - Lập trình mô phỏng chuyển động thẳng",
+      "label": "study"
+    },
+    {
+      "text": "ChemDraw - Vẽ công thức cấu tạo hợp chất thơm",
+      "label": "study"
+    },
+    {
+      "text": "Giáo án ôn tập câu bị động và câu tường thuật.docx",
+      "label": "study"
+    },
+    {
+      "text": "Đề cương ôn thi học kỳ I môn Giáo dục kinh tế pháp luật",
+      "label": "study"
+    },
+    {
+      "text": "Bài giảng trực tuyến môn Toán - Phương pháp tọa độ trong không gian",
+      "label": "study"
+    },
+    {
+      "text": "edu.youtube.com - Ôn tập phản ứng oxi hóa khử nhanh",
+      "label": "study"
+    },
+    {
+      "text": "Thư viện đề thi THPT Quốc gia môn Tiếng Anh năm 2026",
+      "label": "study"
+    },
+    {
+      "text": "Python IDLE - Viết chương trình giải phương trình bậc hai",
+      "label": "study"
+    },
+    {
+      "text": "Thí nghiệm ảo Vật lý - Khảo sát sóng dừng trên sợi dây",
+      "label": "study"
+    },
+    {
+      "text": "Tài liệu chuyên đề Di truyền học quần thể lớp 12",
+      "label": "study"
+    },
+    {
+      "text": "Bản đồ Atlas Địa lý Việt Nam điện tử - Thực hành vùng kinh tế",
+      "label": "study"
+    },
+    {
+      "text": "Học mãi - Chữa chi tiết câu vận dụng cao hàm hợp",
+      "label": "study"
+    },
+    {
+      "text": "Microsoft OneNote - Ghi chú bài giảng Tiếng Anh cô Lan",
+      "label": "study"
+    },
+    {
+      "text": "Terminal - Chạy cargo test cho dự án TrueEdu",
+      "label": "study"
+    },
+    {
+      "text": "PDF Reader - Đề minh họa đánh giá năng lực ĐHQG Hà Nội",
+      "label": "study"
+    },
+    {
+      "text": "Mendeley - Đọc bài báo khoa học về hệ điều hành giáo dục",
+      "label": "study"
+    },
+    {
+      "text": "Stack Overflow - Sửa lỗi biên dịch C++ trong Dev-C++",
+      "label": "study"
+    },
+    {
+      "text": "GeeksforGeeks - Cấu trúc dữ liệu Segment Tree",
+      "label": "study"
+    },
+    {
+      "text": "olm.vn - Kiểm tra trắc nghiệm Lịch sử thế giới hiện đại",
+      "label": "study"
+    },
+    {
+      "text": "Khan Academy - Định luật bảo toàn động lượng",
+      "label": "study"
+    },
+    {
+      "text": "Sơ đồ tư duy ôn tập tác phẩm Rừng xà nu.png",
+      "label": "study"
+    },
+    {
+      "text": "Luyện viết đoạn văn Tiếng Anh Band 7.5 IELTS",
+      "label": "study"
+    },
+    {
+      "text": "Tập san khoa học trẻ - Ứng dụng AI trong lớp học thông minh",
+      "label": "study"
+    },
+    {
+      "text": "GeoGebra 3D Calculator - Tính khoảng cách giữa hai đường thẳng chéo nhau",
+      "label": "study"
+    },
+    {
+      "text": "vio.edu.vn - Luyện tập phép tính xác suất có điều kiện",
+      "label": "study"
+    },
+    {
+      "text": "Sách bài tập Hóa học 12 - Chương Polime và vật liệu polime",
+      "label": "study"
+    },
+    {
+      "text": "Slides thuyết trình bảo vệ ý tưởng khởi nghiệp THPT Xuân Phương",
+      "label": "study"
+    },
+    {
+      "text": "JupyterLab - Đánh giá độ chính xác mô hình phân loại văn bản",
+      "label": "study"
+    },
+    {
+      "text": "Bài tập tự luyện tiếng Anh - Đọc điền từ vào đoạn văn",
+      "label": "study"
+    },
+    {
+      "text": "Tài liệu tham khảo giải bài toán cực trị số phức",
+      "label": "study"
+    },
+    {
+      "text": "Wikipedia - Khái niệm về hệ điều hành nhân Linux",
+      "label": "study"
+    },
+    {
+      "text": "Đọc hiểu văn bản nhật dụng Ngữ văn lớp 11",
+      "label": "study"
+    },
+    {
+      "text": "Công thức tính nhanh khoảng cách và góc trong không gian",
+      "label": "study"
+    },
+    {
+      "text": "Thực hành cài đặt thuật toán Dijkstra bằng Python",
+      "label": "study"
+    },
+    {
+      "text": "edu.youtube.com - Chữa đề thi thử Sở GD&ĐT Hà Nội",
+      "label": "study"
+    },
+    {
+      "text": "Bộ câu hỏi trắc nghiệm Địa lý tự nhiên Việt Nam",
+      "label": "study"
+    },
+    {
+      "text": "Ghi chép bài học Tiếng Anh Unit 6 Global Warming",
+      "label": "study"
+    },
+    {
+      "text": "Soạn đề cương ôn tập giữa kỳ môn Vật lý 10",
+      "label": "study"
+    },
+    {
+      "text": "Hướng dẫn thực hành thí nghiệm chuẩn độ axit bazơ",
+      "label": "study"
+    },
+    {
+      "text": "Bài giảng video - Kỹ thuật tích phân đổi biến số",
+      "label": "study"
+    },
+    {
+      "text": "Làm bài kiểm tra thử 15 phút trên hệ thống OLM",
+      "label": "study"
+    },
+    {
+      "text": "Tài liệu luyện nghe IELTS Cambridge 19 Test 2",
+      "label": "study"
+    },
+    {
+      "text": "Vẽ sơ đồ mạch logic môn Tin học ứng dụng",
+      "label": "study"
+    },
+    {
+      "text": "Tìm hiểu phương pháp chứng minh quy nạp toán học",
+      "label": "study"
+    },
+    {
+      "text": "Xem lại bài chữa bài tập este nâng cao từ cô giáo",
+      "label": "study"
+    },
+    {
+      "text": "Tổng hợp các dạng bài toán thực tế hàm số mũ và logarit",
+      "label": "study"
+    },
+    {
+      "text": "Thực hành biên dịch chương trình Rust đầu tiên",
+      "label": "study"
+    },
+    {
+      "text": "Tra cứu bảng tuần hoàn hóa học và độ âm điện",
+      "label": "study"
+    },
+    {
+      "text": "Ghi âm luyện nói Tiếng Anh chủ đề Giáo dục số",
+      "label": "study"
+    },
+    {
+      "text": "Phân tích biểu đồ nhiệt độ lượng mưa các vùng khí hậu",
+      "label": "study"
+    },
+    {
+      "text": "Đọc tài liệu hướng dẫn cuộc thi học sinh sinh viên khởi nghiệp",
+      "label": "study"
+    },
+    {
+      "text": "Luyện tập 40 câu trắc nghiệm Sinh học về quy luật Menđen",
+      "label": "study"
+    },
+    {
+      "text": "Viết bài luận ngắn bằng Tiếng Anh về công nghệ xanh",
+      "label": "study"
+    },
+    {
+      "text": "Giải đề thi học sinh giỏi môn Toán cấp cụm",
+      "label": "study"
+    },
+    {
+      "text": "Tham khảo lời giải bài tập điện xoay chiều RLC mắc nối tiếp",
+      "label": "study"
+    },
+    {
+      "text": "Chuẩn bị nội dung báo cáo thực hành Tin học văn phòng",
+      "label": "study"
+    },
+    {
+      "text": "Ôn tập kiến thức lịch sử Việt Nam giai đoạn 1945-1954",
+      "label": "study"
+    },
+    {
+      "text": "Lập bảng kế hoạch học tập tuần ôn thi học kỳ",
+      "label": "study"
+    },
+    {
+      "text": "Học từ vựng chuyên ngành Công nghệ thông tin qua Anki",
+      "label": "study"
+    },
+    {
+      "text": "Chạy mô phỏng mạch điện DC trên phần mềm giáo dục",
+      "label": "study"
+    },
+    {
+      "text": "Đọc sách giáo khoa Ngữ văn 12 Tập 2 - Người lái đò Sông Đà",
+      "label": "study"
+    },
+    {
+      "text": "Làm phiếu bài tập cuối tuần môn Toán hình học",
+      "label": "study"
+    },
+    {
+      "text": "Xem bài giảng trực tuyến về cấu trúc mạng máy tính",
+      "label": "study"
+    },
+    {
+      "text": "Tra cứu công thức lượng giác và phương trình lượng giác cơ bản",
+      "label": "study"
+    },
+    {
+      "text": "Thảo luận nhóm làm bài tập dự án Vật lý trên Classroom",
+      "label": "study"
+    },
+    {
+      "text": "Kiểm tra ngữ pháp bài viết Tiếng Anh trên công cụ học tập",
+      "label": "study"
+    },
+    {
+      "text": "Ôn tập các phản ứng đặc trưng của kim loại kiềm và kiềm thổ",
+      "label": "study"
+    },
+    {
+      "text": "Đọc tài liệu về hệ sinh thái phần mềm nguồn mở Linux",
+      "label": "study"
+    },
+    {
+      "text": "Giải bài toán tối ưu hóa bằng đạo hàm lớp 12",
+      "label": "study"
+    },
+    {
+      "text": "Luyện đọc hiểu văn bản khoa học Tiếng Việt",
+      "label": "study"
+    },
+    {
+      "text": "Tự kiểm tra 50 câu lý thuyết Hóa học vô cơ",
+      "label": "study"
+    },
+    {
+      "text": "Chỉnh sửa biểu đồ kết quả thí nghiệm trong LibreOffice Calc",
+      "label": "study"
+    },
+    {
+      "text": "Tìm hiểu khái niệm mạng nơ-ron nhân tạo và máy học cơ bản",
+      "label": "study"
+    },
+    {
+      "text": "Luyện viết chữ và ghi nhớ cấu trúc câu Tiếng Anh",
+      "label": "study"
+    },
+    {
+      "text": "Hoàn thiện slide thuyết trình dự án TrueEdu",
+      "label": "study"
+    },
+    {
+      "text": "Xem video hướng dẫn sử dụng GeoGebra vẽ hình không gian",
+      "label": "study"
+    },
+    {
+      "text": "Tổng hợp lỗi sai thường gặp trong đề thi Toán trắc nghiệm",
+      "label": "study"
+    },
+    {
+      "text": "Ôn luyện kỹ năng tóm tắt văn bản nghị luận",
+      "label": "study"
+    },
+    {
+      "text": "Thực hành phân tích dữ liệu điểm thi bằng Python pandas",
+      "label": "study"
+    },
+    {
+      "text": "Tra cứu thuật ngữ Sinh học tế bào trên Wikipedia",
+      "label": "study"
+    },
+    {
+      "text": "Giải chi tiết đề kiểm tra 1 tiết môn Công nghệ",
+      "label": "study"
+    },
+    {
+      "text": "Ghi chép bài giảng Lịch sử về công cuộc Đổi mới 1986",
+      "label": "study"
+    },
+    {
+      "text": "Thực hành viết mã sạch trong dự án học tập",
+      "label": "study"
+    },
+    {
+      "text": "Đọc hướng dẫn cài đặt môi trường học tập Linux an toàn",
+      "label": "study"
+    },
+    {
+      "text": "Ôn thi chứng chỉ tin học văn phòng MOS Excel",
+      "label": "study"
+    },
+    {
+      "text": "Tự luyện 30 câu hỏi trắc nghiệm Địa lý công nghiệp",
+      "label": "study"
+    },
+    {
+      "text": "Học cách phát âm 44 âm IPA tiếng Anh chuẩn",
+      "label": "study"
+    },
+    {
+      "text": "Xem lại ghi chú bài giảng môn Giáo dục công dân",
+      "label": "study"
+    },
+    {
+      "text": "Phân tích cấu trúc đề minh họa môn Toán năm 2026",
+      "label": "study"
+    },
+    {
+      "text": "Tìm hiểu phương pháp tọa độ hóa hình không gian",
+      "label": "study"
+    },
+    {
+      "text": "Luyện tập bài toán tìm giao tuyến hai mặt phẳng",
+      "label": "study"
+    },
+    {
+      "text": "Đọc tài liệu về an toàn thông tin cho học sinh",
+      "label": "study"
+    },
+    {
+      "text": "Thực hành giải hệ phương trình bằng phương pháp thế",
+      "label": "study"
+    },
+    {
+      "text": "Ghi chú từ mới và cấu trúc ngữ pháp Unit 8",
+      "label": "study"
+    },
+    {
+      "text": "Chạy thử nghiệm kịch bản học tập trên TrueEdu",
+      "label": "study"
+    },
+    {
+      "text": "Tìm hiểu cách hoạt động của hệ thống chống xao nhãng",
+      "label": "study"
+    },
+    {
+      "text": "Soạn thảo kế hoạch học nhóm môn Hóa học",
+      "label": "study"
+    },
+    {
+      "text": "Đọc bài phân tích tác phẩm Chiếc thuyền ngoài xa",
+      "label": "study"
+    },
+    {
+      "text": "Tính toán sai số trong bài thực hành đo gia tốc trọng trường",
+      "label": "study"
+    },
+    {
+      "text": "Ôn tập kiến thức phần điện trường và tụ điện lớp 11",
+      "label": "study"
+    },
+    {
+      "text": "Làm bài luyện tập trắc nghiệm Tiếng Anh trực tuyến trên OLM",
+      "label": "study"
+    },
+    {
+      "text": "Tài liệu tổng hợp công thức giải nhanh Vật lý 12",
+      "label": "study"
+    },
+    {
+      "text": "Học cách vẽ biểu đồ cột ghép chuẩn xác",
+      "label": "study"
+    },
+    {
+      "text": "Chuẩn bị câu hỏi phản biện cho buổi thuyết trình",
+      "label": "study"
+    },
+    {
+      "text": "Tìm hiểu quy trình bình chọn dự án khởi nghiệp học sinh",
+      "label": "study"
+    },
+    {
+      "text": "Đọc tài liệu chuẩn về phân tích văn bản tiếng Việt",
+      "label": "study"
+    },
+    {
+      "text": "Luyện giải bài toán xác suất gieo xúc xắc",
+      "label": "study"
+    },
+    {
+      "text": "Hoàn thành bài tập về nhà môn Toán đại số",
+      "label": "study"
+    },
+    {
+      "text": "TikTok - Lướt video ngắn giải trí For You",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Xem bảng tin Reels và bình luận dạo",
+      "label": "distraction"
+    },
+    {
+      "text": "League of Legends (LeagueClient.exe) - Đang tìm trận xếp hạng",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube Shorts - Tổng hợp tình huống hài hước khó đỡ",
+      "label": "distraction"
+    },
+    {
+      "text": "Shopee Việt Nam - Săn mã giảm giá flash sale 0đ",
+      "label": "distraction"
+    },
+    {
+      "text": "Valorant - Chơi chế độ Đấu Hạng Competitive",
+      "label": "distraction"
+    },
+    {
+      "text": "Instagram - Lướt story người nổi tiếng và nhắn tin",
+      "label": "distraction"
+    },
+    {
+      "text": "Netflix - Xem phim bộ hành động tập mới nhất",
+      "label": "distraction"
+    },
+    {
+      "text": "Twitch.tv - Xem livestream giải đấu game quốc tế",
+      "label": "distraction"
+    },
+    {
+      "text": "Garena Client - Cập nhật game Liên Quân Mobile",
+      "label": "distraction"
+    },
+    {
+      "text": "Discord - Kênh thoại chém gió chơi game cùng bạn bè",
+      "label": "distraction"
+    },
+    {
+      "text": "Zing MP3 - Nghe danh sách nhạc trẻ Remix cực căng",
+      "label": "distraction"
+    },
+    {
+      "text": "Steam - Cửa hàng săn game giảm giá mùa đông",
+      "label": "distraction"
+    },
+    {
+      "text": "Reddit - Đọc bài hài hước trên r/memes",
+      "label": "distraction"
+    },
+    {
+      "text": "Lazada - Xem review phụ kiện bàn phím gaming LED RGB",
+      "label": "distraction"
+    },
+    {
+      "text": "Roblox Player (RobloxPlayerBeta.exe) - Vào server Blox Fruits",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem vlog mukbang ăn uống khuya",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok Live - Xem idol trò chuyện tặng quà ảo",
+      "label": "distraction"
+    },
+    {
+      "text": "X.com (Twitter) - Đọc drama giải trí đang thịnh hành",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook Messenger - Nhắn tin tán gẫu nhóm lớp suốt buổi",
+      "label": "distraction"
+    },
+    {
+      "text": "Tiki - Lướt xem đồ chơi mô hình anime",
+      "label": "distraction"
+    },
+    {
+      "text": "Spotify - Mở playlist nhạc quẩy tiệc tùng",
+      "label": "distraction"
+    },
+    {
+      "text": "Epic Games Launcher - Tải game miễn phí cuối tuần",
+      "label": "distraction"
+    },
+    {
+      "text": "Genshin Impact - Đi farm nguyên liệu đánh boss",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem highlight bóng đá ngoại hạng Anh",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook Gaming - Xem streamer leo rank Cao Thủ",
+      "label": "distraction"
+    },
+    {
+      "text": "Bilibili - Xem anime vietsub tập mới ra mắt",
+      "label": "distraction"
+    },
+    {
+      "text": "VTV Go - Xem lại chương trình hài cuối tuần",
+      "label": "distraction"
+    },
+    {
+      "text": "Pinterest - Lướt ảnh meme và hình nền ngầu",
+      "label": "distraction"
+    },
+    {
+      "text": "Threads - Đọc các bài đăng giải trí ngắn",
+      "label": "distraction"
+    },
+    {
+      "text": "PUBG Mobile PC - Chơi trận sinh tồn cùng team",
+      "label": "distraction"
+    },
+    {
+      "text": "Counter-Strike 2 - Bắn đấu đội Dust II",
+      "label": "distraction"
+    },
+    {
+      "text": "Minecraft Launcher - Chơi server sinh tồn với bạn",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Video thử thách 24h ăn toàn đồ cay",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Theo dõi trend nhảy mới nhất hôm nay",
+      "label": "distraction"
+    },
+    {
+      "text": "Kenh14.vn - Đọc tin tức showbiz và hậu trường giải trí",
+      "label": "distraction"
+    },
+    {
+      "text": "24h.com.vn - Tin tức bóng đá chuyển nhượng cầu thủ",
+      "label": "distraction"
+    },
+    {
+      "text": "Shopee Live - Xem livestream bán quần áo thời trang",
+      "label": "distraction"
+    },
+    {
+      "text": "FPT Play - Xem phim chiếu rạp bom tấn",
+      "label": "distraction"
+    },
+    {
+      "text": "VieON - Xem gameshow ca nhạc giải trí",
+      "label": "distraction"
+    },
+    {
+      "text": "Riot Client - Khởi động Đấu Trường Chân Lý TFT",
+      "label": "distraction"
+    },
+    {
+      "text": "NetTruyen - Đọc truyện tranh manga chương mới",
+      "label": "distraction"
+    },
+    {
+      "text": "Wattpad - Đọc tiểu thuyết ngôn tình xuyên không",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Tổng hợp các pha troll hài hước nhất",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook Watch - Xem clip ngắn cắt từ phim truyền hình",
+      "label": "distraction"
+    },
+    {
+      "text": "Instagram Reels - Lướt video thời trang và du lịch",
+      "label": "distraction"
+    },
+    {
+      "text": "NhacCuaTui - Nghe album nhạc rap thịnh hành",
+      "label": "distraction"
+    },
+    {
+      "text": "SoundCloud - Nghe mixtape DJ nonstop",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Review xe phân khối lớn và điện thoại gaming",
+      "label": "distraction"
+    },
+    {
+      "text": "Steam Community - Xem workshop skin súng CS2",
+      "label": "distraction"
+    },
+    {
+      "text": "Discord - Xem bạn stream game trên kênh chung",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Video biến hình cosplay nhân vật game",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Lướt nhóm ảnh chế học đường",
+      "label": "distraction"
+    },
+    {
+      "text": "Free Fire - Chơi chế độ Tử Chiến xếp hạng",
+      "label": "distraction"
+    },
+    {
+      "text": "Honkai Star Rail - Quay gacha nhân vật mới",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem reaction MV ca nhạc vừa phát hành",
+      "label": "distraction"
+    },
+    {
+      "text": "Shopee - Lướt xem đánh giá tai nghe không dây giá rẻ",
+      "label": "distraction"
+    },
+    {
+      "text": "Twitch - Xem kênh giải trí IRL du lịch nước ngoài",
+      "label": "distraction"
+    },
+    {
+      "text": "Twitter - Xem clip hài động vật dễ thương",
+      "label": "distraction"
+    },
+    {
+      "text": "Netflix - Cày xuyên đêm series phim trinh thám",
+      "label": "distraction"
+    },
+    {
+      "text": "Garena - Kiểm tra lịch sử đấu Liên Minh Huyền Thoại",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube Shorts - Clip ảo thuật đường phố",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Xem review quán ăn vặt hot hit",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Chơi mini game trên mạng xã hội",
+      "label": "distraction"
+    },
+    {
+      "text": "Steam - Mở Dota 2 chơi trận Turbo",
+      "label": "distraction"
+    },
+    {
+      "text": "Instagram - Xem ảnh check-in quán cà phê",
+      "label": "distraction"
+    },
+    {
+      "text": "Zing News - Tin giải trí sao Việt cuối ngày",
+      "label": "distraction"
+    },
+    {
+      "text": "GameK - Tin tức game mới ra mắt và giftcode",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem livestream giao lưu của streamer nổi tiếng",
+      "label": "distraction"
+    },
+    {
+      "text": "Reddit - Lướt r/gaming xem clip highlight",
+      "label": "distraction"
+    },
+    {
+      "text": "Lazada - Chơi game lắc xu săn voucher",
+      "label": "distraction"
+    },
+    {
+      "text": "Roblox - Chơi thử map obby vượt chướng ngại vật",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Video xếp hạng món ăn ngon nhất",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook Reels - Video cắt ghép bóng đá hài",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Nghe podcast kể chuyện ma lúc nửa đêm",
+      "label": "distraction"
+    },
+    {
+      "text": "Spotify - Tìm bài hát hot trên TikTok gần đây",
+      "label": "distraction"
+    },
+    {
+      "text": "Epic Games - Cập nhật game Fortnite mùa mới",
+      "label": "distraction"
+    },
+    {
+      "text": "Valorant Tracker - Soi thông số rank đối thủ",
+      "label": "distraction"
+    },
+    {
+      "text": "Twitter (X) - Theo dõi tin tức chuyển nhượng cầu thủ",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Xem video ASMR cắt xà phòng thư giãn",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Lướt xem video review phim 10 phút",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem kênh thử nghiệm đồ chơi công nghệ giải trí",
+      "label": "distraction"
+    },
+    {
+      "text": "Shopee Video - Xem clip unbox hàng order",
+      "label": "distraction"
+    },
+    {
+      "text": "Zing MP3 - Nghe nhạc K-pop top trending",
+      "label": "distraction"
+    },
+    {
+      "text": "Discord - Gửi sticker và meme trong server giải trí",
+      "label": "distraction"
+    },
+    {
+      "text": "Instagram - Tìm filter chụp ảnh selfie mới",
+      "label": "distraction"
+    },
+    {
+      "text": "Netflix - Xem trailer phim hành động sắp chiếu",
+      "label": "distraction"
+    },
+    {
+      "text": "Twitch - Tham gia chat spam emote trên stream",
+      "label": "distraction"
+    },
+    {
+      "text": "Garena - Mở phòng chờ chơi cùng hội bạn",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem top 10 pha xử lý đi vào lòng đất",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Xem video nhảy cover nhạc remix",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Kiểm tra thông báo lượt thích ảnh đại diện",
+      "label": "distraction"
+    },
+    {
+      "text": "Steam - Nhắn tin rủ bạn bè vào game",
+      "label": "distraction"
+    },
+    {
+      "text": "TruyenFull - Đọc truyện tiên hiệp dài tập",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem vlog du lịch xuyên Việt giải trí",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Xem chuỗi video kể chuyện drama",
+      "label": "distraction"
+    },
+    {
+      "text": "Shopee - So sánh giá ốp lưng điện thoại",
+      "label": "distraction"
+    },
+    {
+      "text": "Lazada - Xem livestream giảm giá phụ kiện",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Lướt trang confession giải trí",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube Shorts - Xem clip mèo dễ thương",
+      "label": "distraction"
+    },
+    {
+      "text": "Instagram - Nhắn tin bình luận ảnh bạn bè",
+      "label": "distraction"
+    },
+    {
+      "text": "Twitter - Lướt trend hashtag giải trí thế giới",
+      "label": "distraction"
+    },
+    {
+      "text": "Valorant - Mở kho vũ khí ngắm skin súng mới",
+      "label": "distraction"
+    },
+    {
+      "text": "LeagueClient.exe - Sửa bảng ngọc trước khi vào trận",
+      "label": "distraction"
+    },
+    {
+      "text": "Roblox - Mở cửa hàng vật phẩm avatar",
+      "label": "distraction"
+    },
+    {
+      "text": "Netflix - Tiếp tục xem tập 8 phim hoạt hình giải trí",
+      "label": "distraction"
+    },
+    {
+      "text": "Twitch.tv - Xem clip nổi bật của streamer yêu thích",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem kênh ẩm thực đường phố Thái Lan",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Lướt hashtag thử thách vui nhộn",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Xem livestream bán hàng phụ kiện",
+      "label": "distraction"
+    },
+    {
+      "text": "Zing MP3 - Mở đài radio giải trí cuối tuần",
+      "label": "distraction"
+    },
+    {
+      "text": "Discord - Nghe bot phát nhạc chill trong phòng game",
+      "label": "distraction"
+    },
+    {
+      "text": "Steam - Cài đặt trò chơi bắn súng miễn phí",
+      "label": "distraction"
+    },
+    {
+      "text": "Reddit - Đọc các câu chuyện hài hước r/AskReddit",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem tập mới chương trình giải trí thực tế",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Xem video review nước hoa và mỹ phẩm",
+      "label": "distraction"
+    },
+    {
+      "text": "Shopee - Lướt xem sản phẩm gợi ý trang chủ",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Lướt Marketplace xem xe đạp điện độ",
+      "label": "distraction"
+    },
+    {
+      "text": "Instagram - Xem lại highlight du lịch mùa hè",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem giải đấu thể thao điện tử chung kết thế giới",
+      "label": "distraction"
+    },
+    {
+      "text": "Garena - Nhận thưởng sự kiện đăng nhập hàng ngày",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Xem clip cắt ghép phim hoạt hình hài",
+      "label": "distraction"
+    },
+    {
+      "text": "Netflix - Tìm kiếm phim hài lãng mạn cuối tuần",
+      "label": "distraction"
+    },
+    {
+      "text": "Twitch - Xem tuyển thủ chuyên nghiệp leo rank",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube Shorts - Xem video mở hộp thẻ bài sưu tầm",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Xem video nấu ăn giải trí không liên quan bài học",
+      "label": "distraction"
+    },
+    {
+      "text": "Discord - Trao đổi mẹo chơi game nhập vai",
+      "label": "distraction"
+    },
+    {
+      "text": "Steam - Xem danh sách trò chơi bán chạy nhất tuần",
+      "label": "distraction"
+    },
+    {
+      "text": "Twitter - Xem ảnh meme bóng đá sau trận đấu",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Lướt trang khám phá âm thanh thịnh hành",
+      "label": "distraction"
+    },
+    {
+      "text": "Lazada - Thêm đồ trang trí góc gaming vào giỏ hàng",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem thử thách trốn tìm trong siêu thị",
+      "label": "distraction"
+    },
+    {
+      "text": "Instagram - Theo dõi trang tin tức người nổi tiếng",
+      "label": "distraction"
+    },
+    {
+      "text": "Roblox - Chơi mini game đua xe cùng bạn",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Đọc bình luận tranh cãi trên mạng xã hội",
+      "label": "distraction"
+    },
+    {
+      "text": "Zing MP3 - Tạo playlist nhạc EDM quẩy cuối tuần",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem video phá đảo game kinh dị",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Xem clip hậu trường quay phim hài",
+      "label": "distraction"
+    },
+    {
+      "text": "Shopee - Chơi vòng quay may mắn nhận xu",
+      "label": "distraction"
+    },
+    {
+      "text": "Twitch - Theo dõi buổi phát sóng giải trí buổi tối",
+      "label": "distraction"
+    },
+    {
+      "text": "Netflix - Xem phim khoa học viễn tưởng giải trí",
+      "label": "distraction"
+    },
+    {
+      "text": "Epic Games Launcher - Kiểm tra tin tức game mới",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube Shorts - Xem video ảo thuật bài tây",
+      "label": "distraction"
+    },
+    {
+      "text": "Facebook - Nhắn tin hẹn bạn tối nay đi chơi net",
+      "label": "distraction"
+    },
+    {
+      "text": "Reddit - Xem ảnh chế lập trình viên giải trí",
+      "label": "distraction"
+    },
+    {
+      "text": "TikTok - Xem video tổng hợp bàn thắng đẹp",
+      "label": "distraction"
+    },
+    {
+      "text": "Instagram - Lướt explore xem video hài ngắn",
+      "label": "distraction"
+    },
+    {
+      "text": "YouTube - Xem review bàn phím cơ giá rẻ để chơi game",
+      "label": "distraction"
+    },
+    {
+      "text": "Garena - Đọc thông báo cập nhật tướng mới",
+      "label": "distraction"
+    },
+    {
+      "text": "Steam - Mở giao diện bạn bè mời vào phòng đấu",
+      "label": "distraction"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+policy_name = "TrueEdu Default Study Policy (THPT Xuan Phuong)"
+strict_mode = false
+
+whitelist_processes = [
+  "geogebra", "geogebra.exe", "libreoffice", "soffice.bin",
+  "code", "code.exe", "anki", "obsidian", "okular", "evince",
+  "trueedu-exe-runner", "trueedu-exe-runner.exe",
+  "thonny", "stellarium", "python", "python3"
+]
+
+whitelist_domains = [
+  "olm.vn", "hocmai.vn", "vio.edu.vn", "khanacademy.org",
+  "desmos.com", "geogebra.org", "wikipedia.org", "vi.wikipedia.org",
+  "docs.python.org", "rust-lang.org", "kaggle.com",
+  "classroom.google.com", "edu.youtube.com"
+]
+
+blacklist_processes = [
+  "steam", "steam.exe", "leagueclient", "leagueclient.exe",
+  "valorant", "riotclientservices", "garena", "discord",
+  "discord.exe", "epicgameslauncher", "robloxplayerbeta"
+]
+
+blacklist_domains = [
+  "tiktok.com", "facebook.com", "fb.com", "instagram.com",
+  "youtube.com", "twitch.tv", "netflix.com", "shopee.vn",
+  "garena.vn", "reddit.com", "x.com", "twitter.com", "zingmp3.vn"
+]

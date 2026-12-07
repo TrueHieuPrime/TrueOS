@@ -1,0 +1,15 @@
+/target/
+**/*.rs.bk
+__pycache__/
+*.pyc
+.env
+kaggle.json
+access_token
+demo-kit/.demo_runtime/
+web-portal/.runtime/
+ai-kaggle/artifacts_kaggle/
+iso-builder/work/
+iso-builder/prebuilt/
+iso-builder/out/
+*.iso
+*.iso.sha256

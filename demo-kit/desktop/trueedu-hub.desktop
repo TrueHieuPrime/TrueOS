@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=TrueEdu Hub
+Comment=Cong hoc tap mac dinh, cap nhat phan mem & tuy bien sau TrueEdu OS
+Exec=trueedu-hub-launch
+Terminal=false
+Categories=Education;System;Network;
+StartupNotify=true

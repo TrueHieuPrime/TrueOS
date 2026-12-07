@@ -1,0 +1,37 @@
+{
+  "student_name": "Học sinh THPT Xuân Phương",
+  "school": "THPT Xuân Phương",
+  "appearance": {
+    "theme": "midnight",
+    "accent_color": "#38bdf8",
+    "font_scale": 100,
+    "eye_care_warmth": 10,
+    "reduced_motion": false
+  },
+  "study": {
+    "default_subject": "Toán 12",
+    "pomodoro_study_min": 45,
+    "pomodoro_break_min": 10,
+    "auto_focus_on_login": false,
+    "active_policy_preset": "balanced"
+  },
+  "browser": {
+    "homepage": "http://127.0.0.1:8765/",
+    "update_feed_url": "",
+    "quick_links": [
+      {"title": "OLM.VN", "url": "https://olm.vn", "category": "Luyện tập"},
+      {"title": "Hocmai.vn", "url": "https://hocmai.vn", "category": "Bài giảng"},
+      {"title": "GeoGebra Web", "url": "https://www.geogebra.org/classic", "category": "Toán học"},
+      {"title": "Desmos", "url": "https://www.desmos.com/calculator", "category": "Đồ thị"},
+      {"title": "Khan Academy", "url": "https://www.khanacademy.org", "category": "STEM"},
+      {"title": "Wikipedia VN", "url": "https://vi.wikipedia.org", "category": "Tra cứu"}
+    ]
+  },
+  "wine": {
+    "windows_version": "win10",
+    "dpi": 96,
+    "locale": "vi_VN.UTF-8",
+    "auto_create_desktop": true,
+    "isolate_prefix_per_app": true
+  }
+}
