@@ -1,251 +1,190 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Edu Store — Kho Phần Mềm Học Tập EduOS</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edu Store — Kho ứng dụng EduOS</title>
   <link rel="stylesheet" href="/styles/tokens.css" />
   <link rel="stylesheet" href="/styles/store.css" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='0' y='0' width='6' height='6' fill='%230067c0' rx='1'/%3E%3Crect x='9' y='0' width='6' height='6' fill='%230067c0' rx='1'/%3E%3Crect x='0' y='9' width='6' height='6' fill='%230067c0' rx='1'/%3E%3Crect x='9' y='9' width='6' height='6' fill='%230067c0' rx='1'/%3E%3C/svg%3E" />
-  <style>
-    /* Studio-grade Split Hero & Sidebar Theme Footer (Fluent 2 Solid, Zero-Blur) */
-    .hero.hero-split {
-      display: grid;
-      grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.95fr);
-      gap: 20px;
-      align-items: center;
-      min-height: 184px;
-      height: auto;
-      padding: 24px 28px;
-      background: #005fb8;
-      border: 1px solid #004e98;
-    }
-    .hero-spec-card {
-      background: #004b93;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 8px;
-      padding: 14px 16px;
-      color: #ffffff;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .hero-spec-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: #dceeff;
-      margin-bottom: 2px;
-    }
-    .hero-spec-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      padding-top: 6px;
-      border-top: 1px solid rgba(255, 255, 255, 0.14);
-    }
-    .hero-spec-row span { color: #cfe6ff; }
-    .hero-spec-row strong { font-weight: 600; color: #ffffff; }
-    .btn-on-accent-ghost {
-      background: transparent;
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.45);
-      text-decoration: none;
-    }
-    .btn-on-accent-ghost:hover {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: #ffffff;
-    }
-    .sidebar-footer-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .theme-toggle-btn {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface-card);
-      color: var(--text-primary);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 150ms ease, border-color 150ms ease;
-    }
-    .theme-toggle-btn:hover {
-      background: var(--surface-card-hover);
-      border-color: var(--border-strong);
-    }
-    .theme-toggle-btn:focus-visible,
-    button:focus-visible,
-    a:focus-visible,
-    input:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    @media (max-width: 960px) {
-      .hero.hero-split { grid-template-columns: 1fr; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
-    }
-  </style>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='6' height='6' rx='1.5' fill='%232ca7f8'/%3E%3Crect x='9' y='1' width='6' height='6' rx='1.5' fill='%232ca7f8'/%3E%3Crect x='1' y='9' width='6' height='6' rx='1.5' fill='%230081ff'/%3E%3Crect x='9' y='9' width='6' height='6' rx='1.5' fill='%230081ff'/%3E%3C/svg%3E" />
 </head>
-<body>
+<body data-theme="dark">
   <div class="layout">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <div>
-          <h1>Edu Store</h1>
-          <small>Kho phần mềm EduOS</small>
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+        </div>
+        <div class="brand-text">
+          <strong>Edu Store</strong>
+          <span>Deepin EduOS 23</span>
         </div>
       </div>
 
-      <div class="nav-section">
-        <div class="nav-label">Khám phá theo môn</div>
-        <div id="subjectNav" role="listbox" aria-label="Danh mục môn học"></div>
-      </div>
+      <div class="nav-label">Khám phá</div>
+      <nav id="subjectNav" role="listbox" aria-label="Danh mục ứng dụng"></nav>
 
-      <div class="nav-section">
-        <div class="nav-label">Quản lý phòng máy</div>
-        <button class="nav-btn" id="navSelected" onclick="switchView('selected')" role="tab">
-          <span>Danh sách đã chọn</span>
-          <span class="count-pill" id="selectedCount">0</span>
-        </button>
-        <button class="nav-btn" id="navInstalled" onclick="switchView('installed')" role="tab">
-          <span>Đã cài đặt</span>
-          <span class="count-pill" id="installedCount">0</span>
-        </button>
-      </div>
+      <div class="nav-label">Của bạn</div>
+      <button class="nav-btn" id="navSelected" type="button" onclick="switchView('selected')" role="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+        <span>Danh sách đã chọn</span>
+        <span class="count-pill" id="selectedCount">0</span>
+      </button>
+      <button class="nav-btn" id="navInstalled" type="button" onclick="switchView('installed')" role="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        <span>Đã cài đặt</span>
+        <span class="count-pill" id="installedCount">0</span>
+      </button>
 
-      <div class="hw-box">
-        <strong>Cấu hình phòng tin chuẩn</strong>
-        Tối ưu cho máy tính học sinh RAM 4GB và ổ đĩa HDD 1TB, không dùng hiệu ứng làm mờ nền.
-        <div class="sidebar-footer-actions">
-          <button class="theme-toggle-btn" id="themeToggleBtn" type="button" onclick="toggleStoreTheme()" aria-label="Đổi giao diện sáng hoặc tối">
-            <span>Giao diện</span>
-            <span id="themeToggleLabel">Sáng</span>
-          </button>
-          <a href="/desktop" style="display:inline-flex;align-items:center;gap:6px;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            Mở màn hình EduOS Desktop
-          </a>
-        </div>
+      <div class="sidebar-foot">
+        <button class="theme-toggle" id="themeToggleBtn" type="button" onclick="toggleStoreTheme()" aria-label="Chuyển chế độ màu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+          <span id="themeToggleLabel">Giao diện tối</span>
+        </button>
+        <a class="nav-btn" href="/desktop#ide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>Mở EduCode IDE</span>
+        </a>
+        <a class="nav-btn" href="/desktop">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>
+          <span>Màn hình EduOS</span>
+        </a>
+        <p class="sidebar-note">Chạy mượt phần mềm học &amp; file .exe trên máy phòng tin.</p>
       </div>
     </aside>
 
     <main class="main">
-      <section class="hero hero-split" id="hero">
-        <div>
-          <h2 id="viewTitle">Kho phần mềm học tập EduOS</h2>
-          <p id="viewSubtitle">Cài đặt một chạm phần mềm Toán, Lý, Hóa, Tin học và Ngoại ngữ. File .exe Windows chạy cô lập trong sandbox riêng, nhẹ RAM và an toàn cho phòng máy.</p>
-          <div class="hero-actions" id="heroActions">
-            <button class="btn btn-on-accent" type="button" onclick="document.getElementById('searchInput').focus()">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              Tìm ứng dụng
-            </button>
-            <a class="btn btn-on-accent-ghost" href="/desktop">Mở EduOS Desktop</a>
-          </div>
+      <div class="topbar">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input id="searchInput" type="search" placeholder="Tìm GeoGebra, Casio, Python, Anki, Pascal…" autocomplete="off" oninput="renderMain()" aria-label="Tìm ứng dụng" />
         </div>
-        <div class="hero-spec-card" aria-label="Thông số tối ưu phần cứng phòng máy">
-          <div class="hero-spec-title">Định mức phòng tin THPT Xuân Phương</div>
-          <div class="hero-spec-row"><span>Vi xử lý</span><strong>Intel Core i3-7100</strong></div>
-          <div class="hero-spec-row"><span>Bộ nhớ RAM</span><strong>4GB DDR4 (zram zstd)</strong></div>
-          <div class="hero-spec-row"><span>Ổ lưu trữ</span><strong>1TB HDD (giảm ghi log)</strong></div>
-          <div class="hero-spec-row"><span>Đồ họa UI</span><strong>Fluent Solid (tắt blur)</strong></div>
+        <div class="topbar-spacer"></div>
+        <div class="chip-group" id="typeFilter" role="radiogroup" aria-label="Định dạng">
+          <button class="chip" type="button" data-value="all" aria-pressed="true" onclick="setTypeFilter('all')">Tất cả</button>
+          <button class="chip" type="button" data-value="wine_exe" aria-pressed="false" onclick="setTypeFilter('wine_exe')">Windows .exe</button>
+          <button class="chip" type="button" data-value="apt" aria-pressed="false" onclick="setTypeFilter('apt')">Linux APT</button>
+        </div>
+      </div>
+
+      <section class="hero" id="hero">
+        <span class="hero-eyebrow">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          EduOS Deepin Store
+        </span>
+        <h1 id="viewTitle">Edu Store</h1>
+        <p id="viewSubtitle">Tải nhanh ứng dụng học &amp; lập trình, chạy mượt file .exe chỉ với một chạm.</p>
+        <div id="heroActions">
+          <button class="hero-pill primary" type="button" onclick="document.getElementById('searchInput').focus()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            Tìm ứng dụng
+          </button>
+          <a class="hero-pill ghost" href="/desktop#ide">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Mở EduCode IDE
+          </a>
+          <a class="hero-pill ghost" href="/desktop">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>
+            Màn hình EduOS
+          </a>
         </div>
       </section>
 
-      <div class="toolbar">
-        <div class="search-wrap">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input class="search-input" id="searchInput" type="search" placeholder="Tìm GeoGebra, Casio, Thonny, Anki, LibreOffice..." oninput="renderMain()" aria-label="Tìm kiếm phần mềm học tập" />
-        </div>
+      <div class="quick-packs">
+        <button class="quick-pack" type="button" onclick="selectStarterPack(['geogebra-vn-exe','casio-fx580vnx-exe','phet-offline-vn-exe'], 'Bộ Toán – Lý – Hóa')">
+          <span class="quick-pack-icon" style="background:var(--sub-math)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 22 22 22 12 2"/></svg></span>
+          <span class="quick-pack-text"><strong>Bộ Toán – Lý – Hóa</strong><span>GeoGebra, Casio 580, PhET</span></span>
+        </button>
+        <button class="quick-pack" type="button" onclick="selectStarterPack(['thonny-apt','devcpp-portable-exe','freepascal-exe'], 'Bộ Lập trình')">
+          <span class="quick-pack-icon" style="background:var(--sub-code)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></svg></span>
+          <span class="quick-pack-text"><strong>Bộ Lập trình</strong><span>Thonny, Dev-C++, Pascal</span></span>
+        </button>
+        <button class="quick-pack" type="button" onclick="selectStarterPack(['anki-vn-exe','tudien-anhviet-exe','luyenthithpt-2026-exe'], 'Bộ Ôn thi &amp; Ngoại ngữ')">
+          <span class="quick-pack-icon" style="background:var(--sub-exam)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5a2 2 0 012-2h12v18H6a2 2 0 01-2-2z"/><path d="M8 7h8M8 11h6"/></svg></span>
+          <span class="quick-pack-text"><strong>Bộ Ôn thi &amp; Ngoại ngữ</strong><span>Anki, Từ điển, Đề thi</span></span>
+        </button>
       </div>
 
-      <div class="chip-group" id="typeFilter" role="radiogroup" aria-label="Loại phần mềm">
-        <button class="chip" data-value="all" aria-pressed="true" onclick="setTypeFilter('all')">Tất cả</button>
-        <button class="chip" data-value="wine_exe" aria-pressed="false" onclick="setTypeFilter('wine_exe')">Windows (.exe)</button>
-        <button class="chip" data-value="apt" aria-pressed="false" onclick="setTypeFilter('apt')">Linux APT</button>
-      </div>
-
-      <div class="view-head" id="viewHead" style="display:none">
+      <div id="viewHead" style="display:none">
         <div>
           <h2 id="viewHeadTitle"></h2>
           <p id="viewHeadSub"></p>
         </div>
-        <div class="view-actions" id="viewHeadActions"></div>
+        <div id="viewHeadActions"></div>
       </div>
 
       <div id="contentArea"></div>
-
-      <div class="cartbar" id="cartbar" style="display:none">
-        <div class="cartbar-info">
-          <strong id="cartCount">0 ứng dụng đã chọn</strong>
-          <span class="dot" aria-hidden="true"></span>
-          <span id="cartDisk">0 MB HDD</span>
-          <span class="dot" aria-hidden="true"></span>
-          <span>RAM ước tính <span id="cartRam">0</span> MB</span>
-        </div>
-        <div class="cartbar-actions">
-          <button class="btn" id="cartClearBtn" onclick="updateSelected('clear','')">Xóa danh sách</button>
-          <button class="btn" onclick="downloadLabScript()">Xuất script cài</button>
-          <button class="btn btn-primary" onclick="installAllSelected()">Cài đặt toàn bộ</button>
-        </div>
-      </div>
     </main>
   </div>
 
-  <div class="drawer-scrim" id="drawerScrim" onclick="closeDetail()"></div>
-  <div class="drawer" id="drawerDetail" role="dialog" aria-modal="true" aria-label="Chi tiết ứng dụng">
+  <div id="cartbar" class="show" style="display:none">
+    <div class="cart-info">
+      <strong id="cartCount">0 ứng dụng đã chọn</strong>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M4 10h16"/></svg><span id="cartDisk">0 MB</span></span>
+      <span>RAM ~<span id="cartRam">0</span> MB</span>
+    </div>
+    <div class="cartbar-actions">
+      <button class="btn" id="cartClearBtn" type="button" onclick="updateSelected('clear','')">Xóa hết</button>
+      <button class="btn" type="button" onclick="downloadLabScript()">Xuất .sh</button>
+      <button class="btn btn-primary" type="button" onclick="installAllSelected()">Cài đặt tất cả</button>
+    </div>
+  </div>
+
+  <div id="drawerScrim" class="drawer-scrim" onclick="closeDetail()"></div>
+  <aside id="drawerDetail" class="drawer" role="dialog" aria-modal="true" aria-label="Chi tiết ứng dụng">
     <div class="drawer-header">
       <div class="drawer-heading">
         <div class="app-icon" id="dIcon"></div>
         <div>
-          <h2 id="dTitle"></h2>
-          <div class="app-meta" id="dMeta"></div>
+          <h3 id="dTitle"></h3>
+          <div id="dMeta"></div>
         </div>
       </div>
-      <button class="icon-btn" onclick="closeDetail()" aria-label="Đóng chi tiết">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      <button class="icon-btn" type="button" onclick="closeDetail()" aria-label="Đóng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
     </div>
+    <div id="dBody"></div>
+    <div id="dFooter"></div>
+  </aside>
 
-    <div class="drawer-body" id="dBody"></div>
-    <div class="drawer-footer" id="dFooter"></div>
-  </div>
+  <div id="toastStack" aria-live="polite"></div>
 
-  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
-
-  <script src="/store.js"></script>
   <script>
-    function applyStoreTheme(theme) {
-      const dark = theme === "dark";
-      document.body.dataset.theme = dark ? "dark" : "light";
-      document.body.classList.toggle("theme-dark", dark);
-      const lbl = document.getElementById("themeToggleLabel");
-      if (lbl) lbl.textContent = dark ? "Tối" : "Sáng";
-      try { localStorage.setItem("eduos-theme", dark ? "dark" : "light"); } catch (_) {}
-    }
-    function toggleStoreTheme() {
-      const next = document.body.dataset.theme === "dark" ? "light" : "dark";
-      applyStoreTheme(next);
-    }
-    try {
-      const saved = localStorage.getItem("eduos-theme");
-      if (saved === "dark" || saved === "light") applyStoreTheme(saved);
-    } catch (_) {}
-    window.addEventListener("message", (ev) => {
-      if (ev.data && ev.data.type === "eduos-theme" && (ev.data.theme === "dark" || ev.data.theme === "light")) {
-        applyStoreTheme(ev.data.theme);
+    (function () {
+      var saved = localStorage.getItem('eduos-theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.body.setAttribute('data-theme', saved);
       }
-    });
+      function syncLabel() {
+        var lbl = document.getElementById('themeToggleLabel');
+        if (lbl) lbl.textContent = document.body.getAttribute('data-theme') === 'light' ? 'Giao diện sáng' : 'Giao diện tối';
+      }
+      syncLabel();
+      window.addEventListener('message', function (ev) {
+        if (ev.data && ev.data.type === 'eduos-theme') {
+          document.body.setAttribute('data-theme', ev.data.theme);
+          syncLabel();
+        }
+      });
+      window.toggleStoreTheme = function () {
+        var next = document.body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        document.body.setAttribute('data-theme', next);
+        localStorage.setItem('eduos-theme', next);
+        syncLabel();
+      };
+      window.selectStarterPack = async function (ids, packName) {
+        for (var i = 0; i < ids.length; i++) {
+          if (typeof updateSelected === 'function') {
+            await updateSelected('add', ids[i]);
+          }
+        }
+        if (typeof showToast === 'function') {
+          showToast('Đã thêm ' + packName + ' vào danh sách cài đặt.');
+        }
+      };
+    })();
   </script>
+  <script src="/store.js"></script>
 </body>
 </html>

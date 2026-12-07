@@ -1,1207 +1,722 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EduOS Desktop — Giao diện học tập chuẩn Windows 11</title>
-  <style>
-    :root {
-      --bg-base: #e7f0fb;
-      --surface-window: #ffffff;
-      --surface-titlebar: #f3f5f8;
-      --surface-subtle: #f6f8fb;
-      --surface-taskbar: #f3f5f8;
-      --surface-start: #ffffff;
-      --border: #dce3ed;
-      --border-strong: #c0ccdc;
-      --text: #141923;
-      --text-muted: #516075;
-      --accent: #0067c0;
-      --accent-hover: #0057a3;
-      --accent-soft: #e6f1fc;
-      --success: #0f7b3e;
-      --success-soft: #e6f5ec;
-      --danger: #c42b1c;
-      --danger-soft: #fdeceb;
-      --shadow-win: 0 12px 32px rgba(15, 27, 45, 0.16);
-      --shadow-win-inactive: 0 4px 14px rgba(15, 27, 45, 0.08);
-      --shadow-menu: 0 14px 36px rgba(15, 27, 45, 0.18);
-      --font-sans: "Segoe UI Variable", "Segoe UI", "Roboto", system-ui, -apple-system, sans-serif;
-      --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
-    }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EduOS Desktop — Deepin 23 DDE</title>
+<style>
+/* ============ FONTS ============ */
+@font-face {
+  font-family: "Google Sans";
+  src: url("/fonts/GoogleSans.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans";
+  src: url("/fonts/GoogleSans-Italic.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("/fonts/GoogleSansCode.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
 
-    body.theme-dark {
-      --bg-base: #0f1824;
-      --surface-window: #1f252e;
-      --surface-titlebar: #262e39;
-      --surface-subtle: #28313d;
-      --surface-taskbar: #1b212a;
-      --surface-start: #222933;
-      --border: #333e4d;
-      --border-strong: #465468;
-      --text: #f0f4f9;
-      --text-muted: #a0b0c5;
-      --accent: #4cc2ff;
-      --accent-hover: #6cd0ff;
-      --accent-soft: #1f3950;
-      --success: #57c97f;
-      --success-soft: #183625;
-      --danger: #ff8a80;
-      --danger-soft: #432121;
-      --shadow-win: 0 14px 36px rgba(0, 0, 0, 0.48);
-      --shadow-win-inactive: 0 6px 18px rgba(0, 0, 0, 0.28);
-      --shadow-menu: 0 16px 40px rgba(0, 0, 0, 0.52);
-    }
+/* ============ TOKENS ============ */
+:root,
+body[data-theme="dark"] {
+  --bg: #111317;
+  --window: #202226;
+  --titlebar: #25272d;
+  --border: #30343e;
+  --ink: #f3f5f8;
+  --muted: #9ca3b0;
+  --accent: #2ca7f8;
+  --accent-soft: rgba(44, 167, 248, 0.16);
+  --dock: #1c1e23;
+  --dock-border: #323642;
+  --tile: #262a31;
+  --tile-hover: #2f343d;
+  --shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --wall-a: #0d1016;
+  --wall-b: #141a24;
+  --wall-c: #1b2433;
+  --ribbon-1: #2ca7f8;
+  --ribbon-2: #6f7bf7;
+  --ribbon-3: #22d3ee;
+  --code-bg: #16181d;
+  --code-gutter: #1b1e24;
+  --ok: #34d399;
+  --err: #f87171;
+  --warn: #fbbf24;
+}
+body[data-theme="light"] {
+  --bg: #eef1f6;
+  --window: #ffffff;
+  --titlebar: #f6f7fa;
+  --border: #dfe3eb;
+  --ink: #1a1d23;
+  --muted: #6b7280;
+  --accent: #0081ff;
+  --accent-soft: rgba(0, 129, 255, 0.12);
+  --dock: #ffffff;
+  --dock-border: #dfe3eb;
+  --tile: #f1f3f8;
+  --tile-hover: #e6eaf2;
+  --shadow: 0 18px 44px rgba(30, 41, 59, 0.18), 0 2px 6px rgba(30, 41, 59, 0.08);
+  --wall-a: #e8eef8;
+  --wall-b: #f2f6fc;
+  --wall-c: #dde7f5;
+  --ribbon-1: #0081ff;
+  --ribbon-2: #7c8cf8;
+  --ribbon-3: #38bdf8;
+  --code-bg: #fbfcfe;
+  --code-gutter: #f1f3f8;
+  --ok: #059669;
+  --err: #dc2626;
+  --warn: #b45309;
+}
 
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      font-family: var(--font-sans);
-      color: var(--text);
-      background: var(--bg-base);
-      user-select: none;
-    }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: "Google Sans", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  transition: background 0.25s ease, color 0.25s ease;
+}
 
-    button:focus-visible, input:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
+/* ============ WALLPAPER ============ */
+#wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+#wallpaper svg { width: 100%; height: 100%; display: block; }
+.wall-base { transition: fill 0.3s ease; }
+.wall-ribbon { transition: stroke 0.3s ease, opacity 0.3s ease; }
 
-    /* Solid Windows 11 Bloom SVG Wallpaper (Zero Runtime Blur) */
-    .desktop-area {
-      position: relative;
-      width: 100vw;
-      height: calc(100vh - 46px);
-      overflow: hidden;
-      background: var(--bg-base);
-    }
+/* ============ DESKTOP ============ */
+#desktop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  padding: 22px 20px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  overflow: hidden;
+}
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px 7px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--window) 82%, transparent);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--ink);
+}
+.brand-badge .dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.brand-badge small { color: var(--muted); font-weight: 500; }
 
-    .wallpaper-svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 0;
-    }
+.shortcut-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shortcut {
+  width: 92px;
+  padding: 10px 6px 9px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.shortcut:hover {
+  background: color-mix(in srgb, var(--window) 55%, transparent);
+  border-color: var(--border);
+}
+.shortcut:active { transform: scale(0.96); }
+.shortcut .tile {
+  width: 46px; height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--tile);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+.shortcut .tile svg { width: 24px; height: 24px; }
+.shortcut span {
+  font-size: 11.5px;
+  font-weight: 500;
+  text-align: center;
+  line-height: 1.25;
+  color: var(--ink);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+body[data-theme="light"] .shortcut span { text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8); }
 
-    body.theme-dark .bloom-light { display: none; }
-    body:not(.theme-dark) .bloom-dark { display: none; }
+/* ============ WINDOWS ============ */
+.window {
+  position: fixed;
+  z-index: 10;
+  width: 720px;
+  max-width: calc(100vw - 40px);
+  background: var(--window);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  top: 90px;
+  left: 140px;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.window.open { display: flex; }
+.window.maximized {
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: calc(100vh - 0px) !important;
+  max-width: 100vw;
+  border-radius: 0;
+  border: none;
+}
+.window.maximized .titlebar { border-radius: 0; }
 
-    /* Desktop Icon Grid */
-    .desktop-icons {
-      position: relative;
-      z-index: 2;
-      padding: 16px;
-      display: grid;
-      grid-template-rows: repeat(auto-fill, 92px);
-      grid-auto-flow: column;
-      gap: 8px;
-      width: fit-content;
-    }
+.titlebar {
+  height: 40px; background: var(--titlebar); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; padding: 0 12px; cursor: grab; flex-shrink: 0; }
+.titlebar:active { cursor: grabbing; }
+.titlebar .app-ico { width: 18px; height: 18px; flex-shrink: 0; }
+.titlebar .title { font-size: 13px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win-btns { display: flex; gap: 8px; align-items: center; }
+.win-btn { width: 13px; height: 13px; border-radius: 50%; border: none; cursor: pointer; padding: 0; transition: transform 0.12s ease, filter 0.12s ease; }
+.win-btn:hover { filter: brightness(1.25); transform: scale(1.12); }
+.win-btn.min { background: #fbbf24; }
+.win-btn.max { background: #34d399; }
+.win-btn.close { background: #f87171; }
+.win-body { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.win-body::-webkit-scrollbar { width: 9px; }
+.win-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9px; }
 
-    .desktop-icon {
-      width: 88px;
-      height: 88px;
-      padding: 8px 6px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      cursor: pointer;
-      text-align: center;
-      font-size: 12px;
-      font-weight: 500;
-      line-height: 1.25;
-      transition: background 140ms ease, border-color 140ms ease;
-    }
+/* ============ IDE ============ */
+.ide-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ide-toolbar select, .ide-toolbar button, .btn {
+  font-family: inherit; font-size: 12.5px; font-weight: 600;
+  border-radius: 9px; border: 1px solid var(--border);
+  background: var(--tile); color: var(--ink);
+  padding: 7px 13px; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
+}
+.ide-toolbar button:hover, .btn:hover { background: var(--tile-hover); border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.1); }
+.btn.danger { color: var(--err); }
+.ide-editor-wrap { display: flex; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--code-bg); min-height: 260px; }
+#ideGutter {
+  font-family: "Google Sans Code", monospace; font-size: 13px; line-height: 1.55;
+  padding: 12px 10px; text-align: right; color: var(--muted);
+  background: var(--code-gutter); border-right: 1px solid var(--border);
+  user-select: none; overflow: hidden; min-width: 46px;
+}
+#ideEditor {
+  flex: 1; font-family: "Google Sans Code", monospace; font-size: 13px; line-height: 1.55;
+  padding: 12px; border: none; outline: none; resize: none;
+  background: transparent; color: var(--ink); tab-size: 4; white-space: pre; overflow: auto;
+}
+.ide-output { border: 1px solid var(--border); border-radius: 12px; background: var(--code-bg); padding: 12px; font-family: "Google Sans Code", monospace; font-size: 12.5px; line-height: 1.5; min-height: 90px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+.ide-output .ok { color: var(--ok); }
+.ide-output .err { color: var(--err); }
+.ide-output .meta { color: var(--muted); }
+#ideHtmlPreview { width: 100%; height: 220px; border: 1px solid var(--border); border-radius: 12px; background: #fff; display: none; }
+#ideHtmlPreview.show { display: block; }
 
-    .desktop-icon:hover {
-      background: rgba(255, 255, 255, 0.65);
-      border-color: var(--border);
-    }
+/* ============ STORE IFRAME ============ */
+#storeIframe { width: 100%; height: 100%; border: none; border-radius: 0 0 16px 16px; background: var(--window); }
 
-    body.theme-dark .desktop-icon:hover {
-      background: rgba(255, 255, 255, 0.08);
-    }
+/* ============ FOCUS / EXE / HW ============ */
+.field-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.field-row input, .field-row select {
+  font-family: inherit; font-size: 13px; padding: 8px 12px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--tile); color: var(--ink); outline: none;
+}
+.field-row input:focus, .field-row select:focus { border-color: var(--accent); }
+.chips { display: flex; gap: 7px; flex-wrap: wrap; }
+.chip { font-size: 11.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--tile); color: var(--muted); cursor: pointer; }
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.status-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--tile); font-size: 13px; line-height: 1.55; }
+.status-box .k { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.5px; }
+.status-box .v { font-weight: 600; }
+.badge-live { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.badge-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; line-height: 1.5; background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 11px; overflow: auto; white-space: pre; }
 
-    .app-tile {
-      width: 40px;
-      height: 40px;
-      border-radius: 9px;
-      display: grid;
-      place-items: center;
-      color: #ffffff;
-      flex-shrink: 0;
-    }
-    .tile-store { background: #0067c0; }
-    .tile-focus { background: #0f7b3e; }
-    .tile-exe   { background: #5b46b8; }
-    .tile-hw    { background: #b45309; }
-
-    .desktop-caption {
-      position: absolute;
-      right: 18px;
-      bottom: 14px;
-      z-index: 2;
-      pointer-events: none;
-      background: var(--surface-window);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }
-    .desktop-caption strong { color: var(--text); font-weight: 600; }
-
-    /* Windows 11 App Window */
-    .win {
-      position: absolute;
-      display: flex;
-      flex-direction: column;
-      background: var(--surface-window);
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      box-shadow: var(--shadow-win-inactive);
-      overflow: hidden;
-      min-width: 380px;
-      min-height: 280px;
-    }
-
-    .win.focused { box-shadow: var(--shadow-win); }
-    .win.hidden { display: none; }
-    .win.maximized {
-      top: 0 !important;
-      left: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
-      border-radius: 0;
-      border: 0;
-    }
-
-    .win-titlebar {
-      height: 38px;
-      background: var(--surface-titlebar);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-left: 12px;
-      cursor: move;
-      flex-shrink: 0;
-    }
-
-    .win-title {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .win-mini-icon {
-      width: 18px;
-      height: 18px;
-      border-radius: 4px;
-      display: grid;
-      place-items: center;
-      color: #ffffff;
-    }
-
-    .win-controls {
-      display: flex;
-      height: 100%;
-    }
-
-    .win-btn {
-      width: 46px;
-      height: 100%;
-      border: none;
-      background: transparent;
-      color: var(--text);
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      transition: background 120ms ease, color 120ms ease;
-    }
-
-    .win-btn:hover { background: var(--border); }
-    .win-btn.close:hover { background: #c42b1c; color: #ffffff; }
-
-    .win-body {
-      flex: 1;
-      overflow: auto;
-      padding: 16px;
-      user-select: text;
-      background: var(--surface-window);
-    }
-
-    .win-body.iframe-wrap {
-      padding: 0;
-      overflow: hidden;
-    }
-
-    .win-body iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      background: var(--surface-window);
-    }
-
-    /* Applet Interior Components */
-    .panel-card {
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-
-    .row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    label.field-label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-
-    input[type="text"], input[type="number"] {
-      border: 1px solid var(--border-strong);
-      background: var(--surface-window);
-      color: var(--text);
-      border-radius: 6px;
-      padding: 7px 10px;
-      font-size: 13px;
-      font-family: var(--font-sans);
-    }
-
-    .btn {
-      border: 1px solid var(--border-strong);
-      background: var(--surface-window);
-      color: var(--text);
-      border-radius: 6px;
-      padding: 7px 13px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 140ms ease, border-color 140ms ease;
-    }
-    .btn:hover { background: var(--surface-subtle); }
-    .btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-    }
-    body.theme-dark .btn.primary { color: #09131c; }
-    .btn.primary:hover { background: var(--accent-hover); }
-    .btn.danger {
-      background: var(--danger-soft);
-      border-color: var(--danger);
-      color: var(--danger);
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .status-pill.ok { background: var(--success-soft); color: var(--success); }
-    .status-pill.info { background: var(--accent-soft); color: var(--accent); }
-
-    pre.console {
-      margin: 10px 0 0;
-      padding: 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--surface-titlebar);
-      font-family: var(--font-mono);
-      font-size: 12px;
-      line-height: 1.5;
-      white-space: pre-wrap;
-      word-break: break-word;
-      max-height: 220px;
-      overflow: auto;
-    }
-
-    /* Windows 11 46px Solid Taskbar */
-    .taskbar {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 46px;
-      background: var(--surface-taskbar);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      padding: 0 8px;
-      z-index: 9000;
-    }
-
-    .tb-left-info {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .tb-center {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      height: 100%;
-    }
-
-    .tb-icon-btn {
-      position: relative;
-      height: 36px;
-      min-width: 38px;
-      padding: 0 10px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      transition: background 140ms ease, border-color 140ms ease;
-    }
-
-    .tb-icon-btn:hover { background: var(--surface-window); border-color: var(--border); }
-    .tb-icon-btn.open { background: var(--surface-window); border-color: var(--border); }
-    .tb-icon-btn.active::after {
-      content: "";
-      position: absolute;
-      left: 10px;
-      right: 10px;
-      bottom: 2px;
-      height: 3px;
-      border-radius: 99px;
-      background: var(--accent);
-    }
-
-    .tb-search-pill {
-      height: 32px;
-      width: 178px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface-window);
-      color: var(--text);
-      padding: 0 12px;
-      font-size: 12px;
-      font-family: var(--font-sans);
-    }
-
-    .tb-tray {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 6px;
-      height: 100%;
-      font-size: 12px;
-    }
-
-    .tray-btn {
-      height: 32px;
-      padding: 0 9px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .tray-btn:hover { background: var(--surface-window); border-color: var(--border); }
-
-    .clock-box {
-      text-align: right;
-      line-height: 1.18;
-      padding: 2px 8px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: default;
-    }
-
-    .show-desktop {
-      width: 8px;
-      height: 30px;
-      border: none;
-      border-left: 1px solid var(--border-strong);
-      background: transparent;
-      cursor: pointer;
-    }
-    .show-desktop:hover { background: var(--accent-soft); }
-
-    /* Windows 11 Centered Start Menu (Solid Fluent 2) */
-    .start-menu {
-      position: fixed;
-      left: 50%;
-      transform: translateX(-50%);
-      bottom: 54px;
-      width: 520px;
-      max-width: calc(100vw - 16px);
-      background: var(--surface-start);
-      border: 1px solid var(--border-strong);
-      border-radius: 12px;
-      box-shadow: var(--shadow-menu);
-      z-index: 9500;
-      display: none;
-      overflow: hidden;
-    }
-    .start-menu.visible { display: block; }
-
-    .start-body { padding: 18px 20px 14px; }
-
-    .start-search {
-      width: 100%;
-      height: 38px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface-subtle);
-      color: var(--text);
-      padding: 0 14px;
-      font-size: 13px;
-      font-family: var(--font-sans);
-    }
-
-    .start-section-title {
-      margin: 16px 0 10px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .start-pinned {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-
-    .start-tile {
-      padding: 10px 6px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 7px;
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 140ms ease, border-color 140ms ease;
-    }
-    .start-tile:hover {
-      background: var(--surface-subtle);
-      border-color: var(--border);
-    }
-
-    .start-quick-list {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .start-quick-item {
-      padding: 9px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface-subtle);
-      color: var(--text);
-      text-align: left;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .start-quick-item strong { display: block; font-size: 12.5px; margin-bottom: 2px; }
-    .start-quick-item span { color: var(--text-muted); }
-    .start-quick-item:hover { border-color: var(--accent); background: var(--accent-soft); }
-
-    .start-footer {
-      padding: 12px 20px;
-      background: var(--surface-titlebar);
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12.5px;
-    }
-
-    .user-chip {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 600;
-    }
-    .user-avatar {
-      width: 28px;
-      height: 28px;
-      border-radius: 999px;
-      background: var(--accent);
-      color: #ffffff;
-      display: grid;
-      place-items: center;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    @media (max-width: 900px) {
-      .taskbar { grid-template-columns: auto 1fr; }
-      .tb-left-info, .tb-search-pill { display: none; }
-      .start-pinned { grid-template-columns: repeat(2, 1fr); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { transition-duration: 0.01ms !important; }
-    }
-  </style>
+/* ============ DOCK ============ */
+#dock {
+  position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+  z-index: 100; height: 52px; display: flex; align-items: center; gap: 4px;
+  padding: 0 10px; border-radius: 18px; background: var(--dock);
+  border: 1px solid var(--dock-border); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.dock-item { position: relative; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; cursor: pointer; border: none; background: transparent; transition: background 0.15s ease, transform 0.12s ease; }
+.dock-item:hover { background: var(--tile-hover); transform: translateY(-3px); }
+.dock-item svg { width: 22px; height: 22px; }
+.dock-item .indicator { position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%); width: 5px; height: 5px; border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity 0.15s ease; }
+.dock-item.active .indicator, .dock-item.open .indicator { opacity: 1; }
+.dock-sep { width: 1px; height: 26px; background: var(--dock-border); margin: 0 5px; }
+.dock-tray { display: flex; align-items: center; gap: 8px; }
+.tray-btn { font-size: 11.5px; font-weight: 700; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--dock-border); background: transparent; color: var(--ink); cursor: pointer; }
+.tray-btn:hover { background: var(--tile-hover); }
+.clock { text-align: right; line-height: 1.2; font-size: 11px; color: var(--muted); }
+.clock strong { display: block; font-size: 13px; color: var(--ink); font-weight: 600; }
+#startMenu {
+  position: fixed; bottom: 74px; left: 50%; transform: translateX(-50%) scale(0.96);
+  z-index: 99; width: 380px; background: var(--window); border: 1px solid var(--border);
+  border-radius: 18px; box-shadow: var(--shadow); padding: 14px; display: none;
+  flex-direction: column; gap: 10px; opacity: 0; transition: opacity 0.16s ease, transform 0.16s ease;
+}
+#startMenu.open { display: flex; opacity: 1; transform: translateX(-50%) scale(1); }
+#startMenu input { font-family: inherit; font-size: 13px; padding: 9px 13px; border-radius: 10px; border: 1px solid var(--border); background: var(--tile); color: var(--ink); outline: none; }
+#startMenu input:focus { border-color: var(--accent); }
+.launcher-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.launcher-grid .shortcut { width: 100%; padding: 8px 2px; }
+.launcher-grid .shortcut .tile { width: 40px; height: 40px; }
+.launcher-grid .shortcut span { font-size: 10px; }
+.quick-actions { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
+.quick-actions button { text-align: left; font-family: inherit; font-size: 12.5px; font-weight: 600; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--tile); color: var(--ink); cursor: pointer; }
+.quick-actions button:hover { border-color: var(--accent); color: var(--accent); }
+.user-chip { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 10px; background: var(--tile); font-size: 12.5px; font-weight: 600; }
+.user-chip .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+</style>
 </head>
-<body>
-  <main class="desktop-area" id="desktopArea">
-    <!-- Windows 11 Bloom-Inspired Vector Wallpaper (Zero Runtime Blur) -->
-    <svg class="wallpaper-svg bloom-light" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="bgLight" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#e3eefb"/>
-          <stop offset="55%" stop-color="#f1f5fb"/>
-          <stop offset="100%" stop-color="#dce8f8"/>
-        </linearGradient>
-        <linearGradient id="petalL1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#2b88d8" stop-opacity="0.34"/>
-          <stop offset="100%" stop-color="#0067c0" stop-opacity="0.18"/>
-        </linearGradient>
-        <linearGradient id="petalL2" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0%" stop-color="#0078d4" stop-opacity="0.28"/>
-          <stop offset="100%" stop-color="#7cc4fa" stop-opacity="0.40"/>
-        </linearGradient>
-        <linearGradient id="petalL3" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
-          <stop offset="100%" stop-color="#9ad0fb" stop-opacity="0.35"/>
-        </linearGradient>
-      </defs>
-      <rect width="1920" height="1080" fill="url(#bgLight)"/>
-      <g transform="translate(960 540)">
-        <ellipse rx="520" ry="260" transform="rotate(-24)" fill="url(#petalL1)"/>
-        <ellipse rx="460" ry="240" transform="rotate(18)" fill="url(#petalL2)"/>
-        <ellipse rx="390" ry="210" transform="rotate(-6)" fill="url(#petalL1)"/>
-        <ellipse rx="320" ry="185" transform="rotate(42)" fill="url(#petalL3)"/>
-        <ellipse rx="230" ry="145" transform="rotate(-38)" fill="url(#petalL2)"/>
-      </g>
-    </svg>
+<body data-theme="dark">
 
-    <svg class="wallpaper-svg bloom-dark" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="bgDark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#0b131e"/>
-          <stop offset="55%" stop-color="#111d2d"/>
-          <stop offset="100%" stop-color="#0e1623"/>
-        </linearGradient>
-        <linearGradient id="petalD1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#4cc2ff" stop-opacity="0.24"/>
-          <stop offset="100%" stop-color="#0067c0" stop-opacity="0.34"/>
-        </linearGradient>
-        <linearGradient id="petalD2" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0%" stop-color="#0057a3" stop-opacity="0.45"/>
-          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.22"/>
-        </linearGradient>
-      </defs>
-      <rect width="1920" height="1080" fill="url(#bgDark)"/>
-      <g transform="translate(960 540)">
-        <ellipse rx="540" ry="270" transform="rotate(-24)" fill="url(#petalD1)"/>
-        <ellipse rx="470" ry="245" transform="rotate(18)" fill="url(#petalD2)"/>
-        <ellipse rx="380" ry="205" transform="rotate(-6)" fill="url(#petalD1)"/>
-        <ellipse rx="290" ry="170" transform="rotate(38)" fill="url(#petalD2)"/>
-      </g>
-    </svg>
+<div id="wallpaper">
+  <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="wg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" class="wall-base" style="stop-color:var(--wall-a)" />
+        <stop offset="55%" class="wall-base" style="stop-color:var(--wall-b)" />
+        <stop offset="100%" class="wall-base" style="stop-color:var(--wall-c)" />
+      </linearGradient>
+      <linearGradient id="r1" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="var(--ribbon-1)" stop-opacity="0" />
+        <stop offset="45%" stop-color="var(--ribbon-1)" stop-opacity="0.55" />
+        <stop offset="100%" stop-color="var(--ribbon-2)" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="r2" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="var(--ribbon-3)" stop-opacity="0" />
+        <stop offset="50%" stop-color="var(--ribbon-3)" stop-opacity="0.4" />
+        <stop offset="100%" stop-color="var(--ribbon-2)" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#wg)" />
+    <path class="wall-ribbon" d="M-100,620 C300,420 620,760 980,520 C1280,320 1500,560 1700,420" fill="none" stroke="url(#r1)" stroke-width="120" stroke-linecap="round" />
+    <path class="wall-ribbon" d="M-100,760 C260,600 640,880 1000,660 C1320,470 1520,700 1700,600" fill="none" stroke="url(#r2)" stroke-width="70" stroke-linecap="round" />
+    <path class="wall-ribbon" d="M-100,300 C340,180 700,420 1060,240 C1360,90 1540,300 1700,200" fill="none" stroke="url(#r1)" stroke-width="34" stroke-linecap="round" opacity="0.5" />
+  </svg>
+</div>
 
-    <!-- Desktop Shortcuts (Crisp Fluent SVG Icons) -->
-    <div class="desktop-icons">
-      <button class="desktop-icon" onclick="openWindow('win-store')">
-        <span class="app-tile tile-store">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-        </span>
-        <span>Edu Store</span>
-      </button>
+<div id="desktop">
+  <div class="brand-badge"><span class="dot"></span>EduOS Desktop <small>· Deepin 23</small></div>
+  <div class="shortcut-col" id="shortcutCol"></div>
+</div>
 
-      <button class="desktop-icon" onclick="openWindow('win-focus')">
-        <span class="app-tile tile-focus">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-        </span>
-        <span>Focus Guard</span>
-      </button>
-
-      <button class="desktop-icon" onclick="openWindow('win-exe')">
-        <span class="app-tile tile-exe">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><polyline points="10 14 14 14"/></svg>
-        </span>
-        <span>Chạy file .exe</span>
-      </button>
-
-      <button class="desktop-icon" onclick="openWindow('win-hw')">
-        <span class="app-tile tile-hw">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
-        </span>
-        <span>Tối ưu máy</span>
-      </button>
-    </div>
-
-    <div class="desktop-caption">
-      <strong>EduOS Desktop</strong><br />
-      Fluent 2 Solid (tắt blur) — i3-7100, 4GB RAM, 1TB HDD
-    </div>
-
-    <!-- Window 1: Edu Store -->
-    <section class="win focused" id="win-store" style="top: 22px; left: 124px; width: 940px; height: 590px; z-index: 20;" onmousedown="focusWindow('win-store')">
-      <header class="win-titlebar" onmousedown="startDrag(event, 'win-store')" ondblclick="toggleMaximize('win-store')">
-        <div class="win-title">
-          <span class="win-mini-icon tile-store">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/></svg>
-          </span>
-          Edu Store
-        </div>
-        <div class="win-controls">
-          <button class="win-btn" title="Thu nhỏ" aria-label="Thu nhỏ" onclick="minimizeWindow('win-store')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-          <button class="win-btn" title="Phóng to" aria-label="Phóng to" onclick="toggleMaximize('win-store')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.2" y="1.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-          <button class="win-btn close" title="Đóng" aria-label="Đóng" onclick="closeWindow('win-store')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" stroke-width="1.2"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-        </div>
-      </header>
-      <div class="win-body iframe-wrap">
-        <iframe id="storeIframe" src="/" title="Edu Store"></iframe>
-      </div>
-    </section>
-
-    <!-- Window 2: Focus Guard -->
-    <section class="win hidden" id="win-focus" style="top: 52px; left: 196px; width: 620px; height: 480px; z-index: 21;" onmousedown="focusWindow('win-focus')">
-      <header class="win-titlebar" onmousedown="startDrag(event, 'win-focus')" ondblclick="toggleMaximize('win-focus')">
-        <div class="win-title">
-          <span class="win-mini-icon tile-focus">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          </span>
-          Focus Guard
-        </div>
-        <div class="win-controls">
-          <button class="win-btn" title="Thu nhỏ" aria-label="Thu nhỏ" onclick="minimizeWindow('win-focus')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-          <button class="win-btn" title="Phóng to" aria-label="Phóng to" onclick="toggleMaximize('win-focus')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.2" y="1.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-          <button class="win-btn close" title="Đóng" aria-label="Đóng" onclick="closeWindow('win-focus')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" stroke-width="1.2"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-        </div>
-      </header>
-      <div class="win-body">
-        <div class="panel-card">
-          <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
-            <strong>Trạng thái phiên học</strong>
-            <span id="focusBadge" class="status-pill info">Chưa bật</span>
-          </div>
-          <div id="focusMeta" style="font-size: 13px; color: var(--text-muted);">Chưa có phiên học nào đang chạy.</div>
-        </div>
-
-        <div class="panel-card">
-          <div class="row">
-            <div>
-              <label class="field-label" for="fgSubject">Môn học</label>
-              <input id="fgSubject" type="text" value="Toán - Hình học 11" style="width: 220px;" />
-            </div>
-            <div>
-              <label class="field-label" for="fgMinutes">Thời lượng (phút)</label>
-              <input id="fgMinutes" type="number" value="45" min="5" max="180" style="width: 110px;" />
-            </div>
-            <div style="align-self: flex-end; display: flex; gap: 6px;">
-              <button class="btn primary" onclick="focusStart()">Bắt đầu học</button>
-              <button class="btn danger" onclick="focusStop()">Kết thúc</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel-card">
-          <label class="field-label" for="fgTarget">Kiểm tra tiến trình hoặc tên miền</label>
-          <div class="row">
-            <input id="fgTarget" type="text" value="facebook.com" style="flex: 1;" />
-            <button class="btn" onclick="focusCheck()">Kiểm tra</button>
-            <button class="btn" onclick="focusCheck('geogebra.org')">geogebra.org</button>
-            <button class="btn" onclick="focusCheck('steam.exe')">steam.exe</button>
-          </div>
-          <pre class="console" id="focusOutput">Chọn "Bắt đầu học" hoặc "Kiểm tra" để gọi trực tiếp focus-guard.</pre>
-        </div>
-      </div>
-    </section>
-
-    <!-- Window 3: .EXE Runner -->
-    <section class="win hidden" id="win-exe" style="top: 82px; left: 256px; width: 650px; height: 470px; z-index: 22;" onmousedown="focusWindow('win-exe')">
-      <header class="win-titlebar" onmousedown="startDrag(event, 'win-exe')" ondblclick="toggleMaximize('win-exe')">
-        <div class="win-title">
-          <span class="win-mini-icon tile-exe">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
-          </span>
-          Chạy file .exe (Wine Low-RAM)
-        </div>
-        <div class="win-controls">
-          <button class="win-btn" title="Thu nhỏ" aria-label="Thu nhỏ" onclick="minimizeWindow('win-exe')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-          <button class="win-btn" title="Phóng to" aria-label="Phóng to" onclick="toggleMaximize('win-exe')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.2" y="1.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-          <button class="win-btn close" title="Đóng" aria-label="Đóng" onclick="closeWindow('win-exe')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" stroke-width="1.2"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-        </div>
-      </header>
-      <div class="win-body">
-        <div class="panel-card">
-          <label class="field-label" for="exePathInput">Đường dẫn file .exe</label>
-          <div class="row">
-            <input id="exePathInput" type="text" value="demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe" style="flex: 1;" />
-            <button class="btn primary" onclick="runExeSample()">Chạy trong sandbox</button>
-          </div>
-          <p style="margin: 8px 0 0; font-size: 12.5px; color: var(--text-muted);">
-            Cô lập vào Wine prefix riêng, tự cấu hình tiếng Việt <code>vi_VN.UTF-8</code>, bật <code>WINEDEBUG=-all</code> và bỏ qua ghi trùng lên ổ HDD 1TB.
-          </p>
-        </div>
-        <pre class="console" id="exeOutput">Sẵn sàng chạy edu-exe-runner.</pre>
-      </div>
-    </section>
-
-    <!-- Window 4: Lab Hardware Profile -->
-    <section class="win hidden" id="win-hw" style="top: 102px; left: 296px; width: 640px; height: 470px; z-index: 23;" onmousedown="focusWindow('win-hw')">
-      <header class="win-titlebar" onmousedown="startDrag(event, 'win-hw')" ondblclick="toggleMaximize('win-hw')">
-        <div class="win-title">
-          <span class="win-mini-icon tile-hw">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
-          </span>
-          Tối ưu phần cứng phòng tin
-        </div>
-        <div class="win-controls">
-          <button class="win-btn" title="Thu nhỏ" aria-label="Thu nhỏ" onclick="minimizeWindow('win-hw')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-          <button class="win-btn" title="Phóng to" aria-label="Phóng to" onclick="toggleMaximize('win-hw')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1.2" y="1.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-          <button class="win-btn close" title="Đóng" aria-label="Đóng" onclick="closeWindow('win-hw')">
-            <svg width="10" height="10" viewBox="0 0 10 10"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" stroke-width="1.2"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="currentColor" stroke-width="1.2"/></svg>
-          </button>
-        </div>
-      </header>
-      <div class="win-body">
-        <div class="panel-card">
-          <div class="row" style="justify-content: space-between;">
-            <strong>Cấu hình i3-7100, 4GB RAM, 1TB HDD</strong>
-            <button class="btn" onclick="loadHardwareProfile()">Tải lại</button>
-          </div>
-          <p style="margin: 8px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.5;">
-            Tắt hoàn toàn compositor và hiệu ứng làm mờ, kích hoạt nén RAM zram (zstd 50%), gom chu kỳ ghi đĩa sysctl 15 giây và giữ nhật ký hệ thống journald trên RAM tối đa 32 MB.
-          </p>
-        </div>
-        <pre class="console" id="hwProfileOutput">Đang đọc desktop-winlike/profiles/hardware_i3_4gb_hdd.toml...</pre>
-      </div>
-    </section>
-  </main>
-
-  <!-- Centered Windows 11 Start Menu -->
-  <div class="start-menu" id="startMenu" role="dialog" aria-label="Menu Start EduOS">
-    <div class="start-body">
-      <input class="start-search" id="startFilter" type="search" placeholder="Tìm ứng dụng học tập, Focus Guard, công cụ hệ thống..." oninput="filterStartMenu()" />
-
-      <div class="start-section-title">Đã ghim</div>
-      <div class="start-pinned" id="startGrid">
-        <button class="start-tile" data-label="edu store kho phan mem" onclick="launchFromStart('win-store')">
-          <span class="app-tile tile-store">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>
-          </span>
-          <span>Edu Store</span>
-        </button>
-
-        <button class="start-tile" data-label="focus guard chong xao nhang" onclick="launchFromStart('win-focus')">
-          <span class="app-tile tile-focus">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          </span>
-          <span>Focus Guard</span>
-        </button>
-
-        <button class="start-tile" data-label="exe runner wine geogebra" onclick="launchFromStart('win-exe')">
-          <span class="app-tile tile-exe">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
-          </span>
-          <span>Chạy .exe</span>
-        </button>
-
-        <button class="start-tile" data-label="phan cung i3-7100 4gb hdd" onclick="launchFromStart('win-hw')">
-          <span class="app-tile tile-hw">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
-          </span>
-          <span>Tối ưu máy</span>
-        </button>
-      </div>
-
-      <div class="start-section-title">Thao tác nhanh cho tiết học</div>
-      <div class="start-quick-list">
-        <button class="start-quick-item" onclick="quickStartStudy()">
-          <strong>Bắt đầu tiết học 45 phút</strong>
-          <span>Bật Focus Guard chặn trang giải trí</span>
-        </button>
-        <button class="start-quick-item" onclick="launchFromStart('win-exe'); runExeSample();">
-          <strong>Chạy thử GeoGebra (.exe)</strong>
-          <span>Kiểm tra Wine prefix Low-RAM</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="start-footer">
-      <div class="user-chip">
-        <span class="user-avatar">HS</span>
-        <span>hocsinh (THPT Xuân Phương)</span>
-      </div>
-      <div class="row">
-        <button class="btn" onclick="toggleTheme()">Đổi Sáng / Tối</button>
-      </div>
-    </div>
+<div id="startMenu">
+  <input id="launcherSearch" placeholder="Tìm ứng dụng…" />
+  <div class="launcher-grid" id="launcherGrid"></div>
+  <div class="quick-actions">
+    <button data-quick="focus">⏱ Bắt đầu tập trung 45p</button>
+    <button data-quick="ide">⌨ Mở EduCode IDE</button>
   </div>
+  <div class="user-chip"><span class="avatar">H</span>hocsinh</div>
+</div>
 
-  <!-- Windows 11 46px Solid Taskbar -->
-  <footer class="taskbar">
-    <div class="tb-left-info">
-      <button class="tray-btn" id="trayFocusStatus" onclick="openWindow('win-focus')">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        <span id="trayFocusText">Focus: Tự do</span>
-      </button>
+<div id="dock">
+  <button class="dock-item" id="launcherBtn" title="Trình khởi chạy">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="7" r="2.2"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg>
+  </button>
+  <div class="dock-sep"></div>
+  <div id="dockApps" style="display:flex;gap:4px"></div>
+  <div class="dock-sep"></div>
+  <div class="dock-tray">
+    <span class="badge-live" id="focusBadge" style="display:none">Focus</span>
+    <button class="tray-btn" id="themeToggle"><span id="desktopThemeLabel">Sáng</span></button>
+    <button class="tray-btn">VIE</button>
+    <div class="clock"><strong id="clockTime">--:--</strong><span id="clockDate">--/--/----</span></div>
+    <button class="tray-btn" id="showDesktopBtn" title="Hiện màn hình nền">▭</button>
+  </div>
+</div>
+
+<script>
+const APPS = [
+  { id:'win-store', name:'Edu Store', icon:'store' },
+  { id:'win-ide', name:'EduCode IDE', icon:'ide' },
+  { id:'win-focus', name:'Focus Guard', icon:'focus' },
+  { id:'win-exe', name:'Chạy .exe', icon:'exe' },
+  { id:'win-hw', name:'Tối ưu máy', icon:'hw' }
+];
+const ICONS = {
+  store:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9h16l-1.2 10.2a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8Z"/><path d="M8.5 9V6.5a3.5 3.5 0 0 1 7 0V9"/></svg>',
+  ide:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m8 8-4 4 4 4M8 16l4-4"/><path d="M14 8l4 4-4 4"/></svg>',
+  focus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>',
+  exe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 14l2 2-2 2M13 18h3"/></svg>',
+  hw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="2.5"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>'
+};
+
+/* ---------- Build shortcuts + dock ---------- */
+const shortcutCol = document.getElementById('shortcutCol');
+const dockApps = document.getElementById('dockApps');
+const launcherGrid = document.getElementById('launcherGrid');
+
+APPS.forEach(a => {
+  const sc = document.createElement('div');
+  sc.className = 'shortcut';
+  sc.dataset.app = a.id;
+  sc.innerHTML = `<div class="tile" style="color:var(--accent)">${ICONS[a.icon]}</div><span>${a.name}</span>`;
+  sc.addEventListener('dblclick', () => openWindow(a.id));
+  sc.addEventListener('click', () => openWindow(a.id));
+  shortcutCol.appendChild(sc);
+
+  const d = document.createElement('button');
+  d.className = 'dock-item';
+  d.dataset.app = a.id;
+  d.title = a.name;
+  d.innerHTML = `${ICONS[a.icon]}<span class="indicator"></span>`;
+  d.addEventListener('click', () => openWindow(a.id));
+  dockApps.appendChild(d);
+
+  const lg = sc.cloneNode(true);
+  lg.addEventListener('click', () => { openWindow(a.id); closeLauncher(); });
+  launcherGrid.appendChild(lg);
+});
+
+/* ---------- Window manager ---------- */
+let zTop = 20;
+function openWindow(id) {
+  const w = document.getElementById(id);
+  if (!w) return;
+  w.classList.add('open');
+  w.style.zIndex = ++zTop;
+  document.querySelectorAll('.dock-item').forEach(d => d.classList.toggle('open', d.dataset.app === id));
+  if (id === 'win-focus') loadFocus();
+  if (id === 'win-hw') loadHw();
+}
+function closeWindow(id) {
+  const w = document.getElementById(id);
+  if (!w) return;
+  w.classList.remove('open', 'maximized');
+  document.querySelectorAll('.dock-item').forEach(d => d.classList.remove('open'));
+}
+function focusWin(w) { w.style.zIndex = ++zTop; }
+
+/* ---------- Draggable + controls ---------- */
+function makeDraggable(w) {
+  const bar = w.querySelector('.titlebar');
+  let sx, sy, ox, oy, dragging = false;
+  bar.addEventListener('mousedown', e => {
+    if (e.target.closest('.win-btn')) return;
+    if (w.classList.contains('maximized')) return;
+    dragging = true; sx = e.clientX; sy = e.clientY;
+    ox = w.offsetLeft; oy = w.offsetTop;
+    focusWin(w);
+    e.preventDefault();
+  });
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    w.style.left = Math.max(0, ox + e.clientX - sx) + 'px';
+    w.style.top = Math.max(0, oy + e.clientY - sy) + 'px';
+  });
+  window.addEventListener('mouseup', () => dragging = false);
+  bar.addEventListener('dblclick', () => w.classList.toggle('maximized'));
+  w.addEventListener('mousedown', () => focusWin(w));
+}
+
+/* ---------- Theme ---------- */
+function applyTheme(t) {
+  document.body.dataset.theme = t;
+  localStorage.setItem('eduos-theme', t);
+  document.getElementById('desktopThemeLabel').textContent = t === 'dark' ? 'Sáng' : 'Tối';
+  const f = document.getElementById('storeIframe');
+  if (f && f.contentWindow) f.contentWindow.postMessage({ type: 'eduos-theme', theme: t }, '*');
+}
+document.getElementById('themeToggle').addEventListener('click', () => {
+  applyTheme(document.body.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+applyTheme(localStorage.getItem('eduos-theme') || 'dark');
+
+/* ---------- Clock ---------- */
+function tick() {
+  const d = new Date();
+  document.getElementById('clockTime').textContent = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  document.getElementById('clockDate').textContent = String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
+}
+tick(); setInterval(tick, 15000);
+
+/* ---------- Launcher ---------- */
+const startMenu = document.getElementById('startMenu');
+function closeLauncher() { startMenu.classList.remove('open'); }
+document.getElementById('launcherBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  startMenu.classList.toggle('open');
+});
+document.addEventListener('click', e => {
+  if (!startMenu.contains(e.target) && !e.target.closest('#launcherBtn')) closeLauncher();
+});
+document.getElementById('launcherSearch').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  launcherGrid.querySelectorAll('.shortcut').forEach(s => {
+    s.style.display = s.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+document.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.quick === 'ide') openWindow('win-ide');
+  if (b.dataset.quick === 'focus') { openWindow('win-focus'); startFocus(45); }
+  closeLauncher();
+}));
+document.getElementById('showDesktopBtn').addEventListener('click', () => {
+  document.querySelectorAll('.window.open').forEach(w => closeWindow(w.id));
+});
+
+/* ---------- Window HTML injection ---------- */
+const winDefs = {
+  'win-store': { title:'Edu Store', icon:'store', body:`<iframe id="storeIframe" src="/" title="Edu Store"></iframe>` },
+  'win-ide': { title:'EduCode IDE', icon:'ide', body:`
+    <div class="ide-toolbar">
+      <select id="ideLang"><option value="python">python</option><option value="html">html</option></select>
+      <select id="ideSnippet"><option value="py_basic">Python cơ bản</option><option value="py_algo">Kiểm tra số nguyên tố</option><option value="html_card">Trang giới thiệu</option></select>
+      <button class="btn primary" id="ideRun">▶ Chạy code</button>
+      <button class="btn danger" id="ideClear">Xóa</button>
+      <button class="btn" id="ideDownload">Tải tệp</button>
     </div>
-
-    <div class="tb-center">
-      <button class="tb-icon-btn" id="startBtn" onclick="toggleStartMenu()" aria-label="Mở Start Menu">
-        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
-          <rect x="1" y="1" width="8" height="8" rx="1.5" fill="#0067c0"/>
-          <rect x="11" y="1" width="8" height="8" rx="1.5" fill="#1884dc"/>
-          <rect x="1" y="11" width="8" height="8" rx="1.5" fill="#1884dc"/>
-          <rect x="11" y="11" width="8" height="8" rx="1.5" fill="#005299"/>
-        </svg>
-      </button>
-
-      <input class="tb-search-pill" id="taskSearch" type="search" placeholder="Tìm nhanh..."
-        onfocus="openStartFromTaskbar()" oninput="syncSearchFromTaskbar(this.value)" aria-label="Tìm nhanh ứng dụng" />
-
-      <button class="tb-icon-btn open active" id="tb-win-store" onclick="taskbarClick('win-store')">
-        <span class="win-mini-icon tile-store">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/></svg>
-        </span>
-        <span>Edu Store</span>
-      </button>
-
-      <button class="tb-icon-btn" id="tb-win-focus" onclick="taskbarClick('win-focus')">
-        <span class="win-mini-icon tile-focus">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        </span>
-        <span>Focus Guard</span>
-      </button>
-
-      <button class="tb-icon-btn" id="tb-win-exe" onclick="taskbarClick('win-exe')">
-        <span class="win-mini-icon tile-exe">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
-        </span>
-        <span>.EXE</span>
-      </button>
-
-      <button class="tb-icon-btn" id="tb-win-hw" onclick="taskbarClick('win-hw')">
-        <span class="win-mini-icon tile-hw">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
-        </span>
-        <span>Phần cứng</span>
-      </button>
+    <div class="ide-editor-wrap">
+      <div id="ideGutter">1</div>
+      <textarea id="ideEditor" spellcheck="false"></textarea>
     </div>
-
-    <div class="tb-tray">
-      <button class="tray-btn" onclick="toggleTheme()" title="Đổi giao diện Sáng / Tối">
-        <span id="desktopThemeLabel">Sáng</span>
-      </button>
-      <span class="tray-btn" style="cursor: default;">VIE</span>
-      <div class="clock-box">
-        <div id="clockTime">--:--</div>
-        <div id="clockDate">--/--/----</div>
-      </div>
-      <button class="show-desktop" title="Hiện màn hình nền" aria-label="Hiện màn hình nền" onclick="minimizeAll()"></button>
+    <div class="ide-output" id="ideOutput"><span class="meta">Sẵn sàng. Ctrl+Enter để chạy.</span></div>
+    <iframe id="ideHtmlPreview" sandbox="allow-scripts"></iframe>` },
+  'win-focus': { title:'Focus Guard', icon:'focus', body:`
+    <div class="field-row">
+      <input id="focusSubject" placeholder="Môn học…" value="Toán" />
+      <input id="focusMinutes" type="number" value="45" min="1" style="width:90px" />
+      <button class="btn primary" id="focusStart">Bắt đầu</button>
+      <button class="btn danger" id="focusStop">Dừng</button>
     </div>
-  </footer>
+    <div class="chips">
+      <span class="chip" data-target="facebook.com">facebook.com</span>
+      <span class="chip" data-target="geogebra.org">geogebra.org</span>
+      <span class="chip" data-target="steam.exe">steam.exe</span>
+    </div>
+    <div class="status-box" id="focusStatus"><span class="meta">Đang tải…</span></div>` },
+  'win-exe': { title:'Chạy .exe', icon:'exe', body:`
+    <div class="field-row">
+      <input id="exePath" value="demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe" style="flex:1;min-width:220px" />
+      <button class="btn primary" id="exeRun">Chạy</button>
+    </div>
+    <div class="chips">
+      <span class="chip" data-exe="demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe">GeoGebra</span>
+      <span class="chip" data-exe="demo-kit/assets/sample_app/NotepadPP_Setup.exe">Notepad++</span>
+    </div>
+    <div class="status-box" id="exeStatus"><span class="meta">Chưa chạy.</span></div>` },
+  'win-hw': { title:'Hệ thống', icon:'hw', body:`
+    <div class="status-box" id="hwStatus"><span class="meta">Đang tải…</span></div>
+    <pre class="code-block" id="hwToml"></pre>` }
+};
 
-  <script>
-    let topZ = 30;
-    const isHttp = window.location.protocol.startsWith("http");
+Object.entries(winDefs).forEach(([id, def]) => {
+  const w = document.createElement('div');
+  w.className = 'window';
+  w.id = id;
+  w.innerHTML = `<div class="titlebar"><span class="app-ico" style="color:var(--accent)">${ICONS[def.icon]}</span><span class="title">${def.title}</span>
+    <div class="win-btns"><button class="win-btn min" title="Thu nhỏ"></button><button class="win-btn max" title="Phóng to"></button><button class="win-btn close" title="Đóng"></button></div></div>
+    <div class="win-body">${def.body}</div>`;
+  document.body.appendChild(w);
+  makeDraggable(w);
+  w.querySelector('.win-btn.min').addEventListener('click', () => closeWindow(id));
+  w.querySelector('.win-btn.max').addEventListener('click', () => w.classList.toggle('maximized'));
+  w.querySelector('.win-btn.close').addEventListener('click', () => closeWindow(id));
+});
 
-    function focusWindow(id) {
-      const win = document.getElementById(id);
-      if (!win) return;
-      topZ += 1;
-      win.style.zIndex = topZ;
-      document.querySelectorAll(".win").forEach((w) => w.classList.remove("focused"));
-      win.classList.add("focused");
-      document.querySelectorAll(".tb-icon-btn").forEach((el) => el.classList.remove("active"));
-      const tb = document.getElementById("tb-" + id);
-      if (tb) {
-        tb.classList.add("open");
-        tb.classList.add("active");
-      }
-    }
+/* ---------- IDE logic ---------- */
+const SNIPPETS = {
+  py_basic: `# Tính tổng và in bảng cửu chương\ntong = sum(range(1, 11))\nprint("Tổng 1..10 =", tong)\nfor i in range(1, 6):\n    print(f"3 x {i} = {3*i}")`,
+  py_algo: `def la_nguyen_to(n):\n    if n < 2:\n        return False\n    for i in range(2, int(n**0.5) + 1):\n        if n % i == 0:\n            return False\n    return True\n\nfor n in range(1, 30):\n    if la_nguyen_to(n):\n        print(n, "là số nguyên tố")`,
+  html_card: `<!DOCTYPE html>\n<html lang="vi">\n<head><meta charset="utf-8"><style>\n  body { font-family: sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; height: 100vh; margin: 0; }\n  .card { background: #1e293b; padding: 28px 36px; border-radius: 18px; text-align: center; border: 1px solid #334155; }\n  h1 { color: #38bdf8; margin: 0 0 8px; }\n</style></head>\n<body><div class="card"><h1>Xin chào! 👋</h1><p>Mình là học sinh EduOS.</p></div></body>\n</html>`
+};
+const ideEditor = document.getElementById('ideEditor');
+const ideGutter = document.getElementById('ideGutter');
+const ideOutput = document.getElementById('ideOutput');
+const idePreview = document.getElementById('ideHtmlPreview');
 
-    function openWindow(id) {
-      const win = document.getElementById(id);
-      if (!win) return;
-      win.classList.remove("hidden");
-      focusWindow(id);
-      if (id === "win-focus") refreshFocusStatus();
-      if (id === "win-hw") loadHardwareProfile();
-    }
+function syncGutter() {
+  const n = ideEditor.value.split('\n').length;
+  ideGutter.innerHTML = Array.from({ length: n }, (_, i) => i + 1).join('<br>');
+  ideGutter.scrollTop = ideEditor.scrollTop;
+}
+ideEditor.addEventListener('input', syncGutter);
+ideEditor.addEventListener('scroll', () => ideGutter.scrollTop = ideEditor.scrollTop);
+ideEditor.addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const s = ideEditor.selectionStart, en = ideEditor.selectionEnd;
+    ideEditor.value = ideEditor.value.slice(0, s) + '    ' + ideEditor.value.slice(en);
+    ideEditor.selectionStart = ideEditor.selectionEnd = s + 4;
+    syncGutter();
+  }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runCode(); }
+});
+document.getElementById('ideSnippet').addEventListener('change', e => {
+  ideEditor.value = SNIPPETS[e.target.value];
+  syncGutter();
+});
+document.getElementById('ideLang').addEventListener('change', e => {
+  const map = { python: 'py_basic', html: 'html_card' };
+  document.getElementById('ideSnippet').value = map[e.target.value];
+  ideEditor.value = SNIPPETS[map[e.target.value]];
+  syncGutter();
+});
+document.getElementById('ideClear').addEventListener('click', () => {
+  ideEditor.value = ''; syncGutter();
+  ideOutput.innerHTML = '<span class="meta">Đã xóa.</span>';
+  idePreview.classList.remove('show');
+});
+document.getElementById('ideDownload').addEventListener('click', () => {
+  const lang = document.getElementById('ideLang').value;
+  const blob = new Blob([ideEditor.value], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = lang === 'python' ? 'main.py' : 'index.html';
+  a.click();
+});
+document.getElementById('ideRun').addEventListener('click', runCode);
 
-    function minimizeWindow(id) {
-      const win = document.getElementById(id);
-      if (win) {
-        win.classList.add("hidden");
-        win.classList.remove("focused");
-      }
-      const tb = document.getElementById("tb-" + id);
-      if (tb) tb.classList.remove("active");
-    }
-
-    function closeWindow(id) {
-      minimizeWindow(id);
-      const tb = document.getElementById("tb-" + id);
-      if (tb) tb.classList.remove("open");
-    }
-
-    function toggleMaximize(id) {
-      const win = document.getElementById(id);
-      if (win) {
-        win.classList.toggle("maximized");
-        focusWindow(id);
-      }
-    }
-
-    function taskbarClick(id) {
-      const win = document.getElementById(id);
-      if (!win) return;
-      const isHidden = win.classList.contains("hidden");
-      const tb = document.getElementById("tb-" + id);
-      if (isHidden) openWindow(id);
-      else if (tb && tb.classList.contains("active")) minimizeWindow(id);
-      else focusWindow(id);
-    }
-
-    function minimizeAll() {
-      document.querySelectorAll(".win").forEach((w) => {
-        w.classList.add("hidden");
-        w.classList.remove("focused");
-      });
-      document.querySelectorAll(".tb-icon-btn").forEach((el) => el.classList.remove("active"));
-    }
-
-    function toggleStartMenu() {
-      const menu = document.getElementById("startMenu");
-      menu.classList.toggle("visible");
-      if (menu.classList.contains("visible")) {
-        document.getElementById("startFilter").focus();
-      }
-    }
-
-    function openStartFromTaskbar() {
-      document.getElementById("startMenu").classList.add("visible");
-    }
-
-    function syncSearchFromTaskbar(val) {
-      const startInput = document.getElementById("startFilter");
-      startInput.value = val;
-      filterStartMenu();
-    }
-
-    function filterStartMenu() {
-      const q = document.getElementById("startFilter").value.trim().toLowerCase();
-      document.querySelectorAll(".start-tile").forEach((btn) => {
-        const hay = (btn.dataset.label || "") + " " + btn.textContent.toLowerCase();
-        btn.style.display = hay.includes(q) ? "flex" : "none";
-      });
-    }
-
-    function launchFromStart(id) {
-      document.getElementById("startMenu").classList.remove("visible");
-      openWindow(id);
-    }
-
-    function quickStartStudy() {
-      launchFromStart("win-focus");
-      focusStart();
-    }
-
-    function applyTheme(dark) {
-      document.body.classList.toggle("theme-dark", dark);
-      const lbl = document.getElementById("desktopThemeLabel");
-      if (lbl) lbl.textContent = dark ? "Tối" : "Sáng";
-      try { localStorage.setItem("eduos-theme", dark ? "dark" : "light"); } catch (_) {}
-      const iframe = document.getElementById("storeIframe");
-      if (iframe && iframe.contentWindow) {
-        iframe.contentWindow.postMessage({ type: "eduos-theme", theme: dark ? "dark" : "light" }, "*");
-      }
-    }
-
-    function toggleTheme() {
-      applyTheme(!document.body.classList.contains("theme-dark"));
-    }
-
-    function startDrag(e, id) {
-      if (e.target.closest(".win-controls")) return;
-      const win = document.getElementById(id);
-      if (!win || win.classList.contains("maximized")) return;
-      focusWindow(id);
-      const rect = win.getBoundingClientRect();
-      const offsetX = e.clientX - rect.left;
-      const offsetY = e.clientY - rect.top;
-
-      function onMove(ev) {
-        const x = Math.max(0, Math.min(window.innerWidth - 140, ev.clientX - offsetX));
-        const y = Math.max(0, Math.min(window.innerHeight - 86, ev.clientY - offsetY));
-        win.style.left = x + "px";
-        win.style.top = y + "px";
-      }
-      function onUp() {
-        document.removeEventListener("mousemove", onMove);
-        document.removeEventListener("mouseup", onUp);
-      }
-      document.addEventListener("mousemove", onMove);
-      document.addEventListener("mouseup", onUp);
-    }
-
-    async function apiJson(url, opts = {}) {
-      if (!isHttp) {
-        return { offline: true, note: "Chạy 'python edu-store-web/server.py' và mở http://127.0.0.1:8090/desktop để dùng API thật." };
-      }
-      const res = await fetch(url, opts);
-      return await res.json();
-    }
-
-    async function refreshFocusStatus() {
-      const data = await apiJson("/api/focus/status");
-      if (data.offline) {
-        document.getElementById("focusMeta").textContent = data.note;
-        return;
-      }
-      const st = data.status || {};
-      const badge = document.getElementById("focusBadge");
-      const trayText = document.getElementById("trayFocusText");
-      if (st.active) {
-        badge.className = "status-pill ok";
-        badge.textContent = "Đang bật";
-        document.getElementById("focusMeta").textContent = `Môn ${st.subject}, còn lại ${st.remaining_minutes} phút.`;
-        trayText.textContent = `Focus: ${st.subject} (${st.remaining_minutes}p)`;
-      } else {
-        badge.className = "status-pill info";
-        badge.textContent = "Chưa bật";
-        document.getElementById("focusMeta").textContent = "Chưa có phiên học nào đang chạy.";
-        trayText.textContent = "Focus: Tự do";
-      }
-    }
-
-    async function focusStart() {
-      const subject = document.getElementById("fgSubject").value.trim() || "Tự học";
-      const minutes = parseInt(document.getElementById("fgMinutes").value, 10) || 45;
-      const data = await apiJson("/api/focus/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject, minutes }),
-      });
-      document.getElementById("focusOutput").textContent = JSON.stringify(data, null, 2);
-      refreshFocusStatus();
-    }
-
-    async function focusStop() {
-      const data = await apiJson("/api/focus/stop", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      document.getElementById("focusOutput").textContent = JSON.stringify(data, null, 2);
-      refreshFocusStatus();
-    }
-
-    async function focusCheck(overrideTarget) {
-      const target = overrideTarget || document.getElementById("fgTarget").value.trim();
-      if (overrideTarget) document.getElementById("fgTarget").value = overrideTarget;
-      const data = await apiJson("/api/focus/check", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target }),
-      });
-      document.getElementById("focusOutput").textContent = JSON.stringify(data, null, 2);
-    }
-
-    async function runExeSample() {
-      const exe = document.getElementById("exePathInput").value.trim();
-      const data = await apiJson("/api/runner/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ exe }),
-      });
-      document.getElementById("exeOutput").textContent = JSON.stringify(data, null, 2);
-    }
-
-    async function loadHardwareProfile() {
-      const data = await apiJson("/api/hardware-profile");
-      document.getElementById("hwProfileOutput").textContent = data.toml || JSON.stringify(data, null, 2);
-    }
-
-    function updateClock() {
-      const now = new Date();
-      const pad = (n) => String(n).padStart(2, "0");
-      document.getElementById("clockTime").textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      document.getElementById("clockDate").textContent = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
-    }
-
-    document.addEventListener("click", (e) => {
-      const menu = document.getElementById("startMenu");
-      if (!menu.contains(e.target) && !e.target.closest("#startBtn") && !e.target.closest("#taskSearch")) {
-        menu.classList.remove("visible");
-      }
+async function runCode() {
+  const language = document.getElementById('ideLang').value;
+  const code = ideEditor.value;
+  if (language === 'html') {
+    idePreview.srcdoc = code;
+    idePreview.classList.add('show');
+    ideOutput.innerHTML = '<span class="ok">Đã kết xuất HTML vào khung xem trước.</span>';
+    return;
+  }
+  ideOutput.innerHTML = '<span class="meta">Đang chạy…</span>';
+  try {
+    const r = await fetch('/api/ide/run', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language, code })
     });
+    const d = await r.json();
+    let html = '';
+    if (d.stdout) html += `<span class="ok">${escapeHtml(d.stdout)}</span>`;
+    if (d.stderr) html += `<span class="err">${escapeHtml(d.stderr)}</span>`;
+    html += `<span class="meta">\n⏱ ${d.elapsed_ms ?? '?'} ms · exit ${d.exit_code ?? '?'}</span>`;
+    ideOutput.innerHTML = html;
+  } catch (err) {
+    ideOutput.innerHTML = `<span class="err">Lỗi: ${escapeHtml(String(err))}</span>`;
+  }
+}
+function escapeHtml(s) { return s.replace(/[&<>]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;' }[c])); }
 
-    try {
-      if (localStorage.getItem("eduos-theme") === "dark") applyTheme(true);
-    } catch (_) {}
-    updateClock();
-    setInterval(updateClock, 15000);
-    if (isHttp) refreshFocusStatus();
-  </script>
+/* ---------- Focus ---------- */
+async function loadFocus() {
+  const box = document.getElementById('focusStatus');
+  try {
+    const r = await fetch('/api/focus/status');
+    const data = await r.json();
+    const st = data.status || {};
+    box.innerHTML = `<span class="k">Trạng thái</span><div class="v">${st.active ? 'Đang tập trung' : 'Tự do'}</div>` +
+      (st.subject ? `<div class="k">Môn học</div><div class="v">${escapeHtml(st.subject)}</div>` : '') +
+      (st.remaining_formatted ? `<div class="k">Còn lại</div><div class="v">${escapeHtml(st.remaining_formatted)}</div>` : '');
+    document.getElementById('focusBadge').style.display = st.active ? '' : 'none';
+  } catch { box.innerHTML = '<span class="meta">Không tải được trạng thái.</span>'; }
+}
+async function startFocus(min) {
+  const subject = document.getElementById('focusSubject').value || 'Học tập';
+  const minutes = min || Number(document.getElementById('focusMinutes').value) || 45;
+  await fetch('/api/focus/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject, minutes }) });
+  await loadFocus();
+}
+document.getElementById('focusStart').addEventListener('click', () => startFocus());
+document.getElementById('focusStop').addEventListener('click', async () => {
+  await fetch('/api/focus/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  await loadFocus();
+});
+document.querySelectorAll('[data-target]').forEach(c => c.addEventListener('click', async () => {
+  const r = await fetch('/api/focus/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: c.dataset.target }) });
+  const d = await r.json();
+  const allowed = d.verdict === 'ALLOW';
+  document.getElementById('focusStatus').innerHTML =
+    `<span class="k">Kiểm tra</span><div class="v">${escapeHtml(c.dataset.target)}</div>` +
+    `<div class="v" style="color:${allowed ? 'var(--ok)' : 'var(--danger)'}">${escapeHtml(d.action || d.verdict || '')}</div>` +
+    (d.reason ? `<span class="meta">${escapeHtml(d.reason)}</span>` : '');
+}));
+
+/* ---------- EXE ---------- */
+document.getElementById('exeRun').addEventListener('click', async () => {
+  const exe = document.getElementById('exePath').value;
+  const box = document.getElementById('exeStatus');
+  box.innerHTML = '<span class="meta">Đang chạy…</span>';
+  try {
+    const r = await fetch('/api/runner/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ exe }) });
+    const d = await r.json();
+    if (!r.ok || d.error) {
+      box.innerHTML = `<span class="k">Bị chặn</span><div class="v">${escapeHtml(d.error || 'Đường dẫn không hợp lệ')}</div>`;
+      return;
+    }
+    const modeFlags = d.low_ram_mode ? '--low-ram WINEDEBUG=-all' : '--standard';
+    const idempText = (!d.prefix_metadata_written && !d.desktop_file_written) ? 'Idempotent (bỏ qua ghi trùng)' : 'Đã khởi tạo lần đầu';
+    box.innerHTML = `<span class="k">Wine prefix</span><div class="v" style="word-break:break-all">${escapeHtml(d.prefix_dir || '')}</div>` +
+      `<span class="k">Cấu hình</span><div class="v">${escapeHtml(modeFlags)}</div>` +
+      `<span class="k">Ổ HDD</span><div class="v">${escapeHtml(idempText)}</div>`;
+  } catch { box.innerHTML = '<span class="meta">Lỗi kết nối.</span>'; }
+});
+document.querySelectorAll('[data-exe]').forEach(c => c.addEventListener('click', () => {
+  document.getElementById('exePath').value = c.dataset.exe;
+}));
+
+/* ---------- HW ---------- */
+async function loadHw() {
+  const box = document.getElementById('hwStatus');
+  try {
+    const r = await fetch('/api/hardware-profile');
+    const d = await r.json();
+    box.innerHTML = `<span class="k">Hồ sơ</span><div class="v">school-lab-i3-7100-4gb-hdd</div>` +
+      `<span class="k">CPU</span><div class="v">Intel i3-7100</div>` +
+      `<span class="k">RAM</span><div class="v">4 GB + zram</div>` +
+      `<span class="k">Ổ đĩa</span><div class="v">1 TB HDD</div>`;
+    document.getElementById('hwToml').textContent = d.toml || '';
+  } catch { box.innerHTML = '<span class="meta">Không tải được hồ sơ.</span>'; }
+}
+
+/* ---------- Startup ---------- */
+if (window.location.hash === '#ide') openWindow('win-ide');
+else openWindow('win-store');
+</script>
 </body>
 </html>

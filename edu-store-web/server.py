@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from typing import Any
 from urllib.parse import urlparse
 import urllib.request
@@ -279,6 +280,24 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
             if p == "/data/catalog.json":
                 self._send_file(paths.catalog_path, "application/json; charset=utf-8")
                 return
+            if p.startswith("/fonts/"):
+                name = p[len("/fonts/"):]
+                # Only plain font filenames, no traversal
+                if "/" in name or "\\" in name or ".." in name or not name.endswith(".ttf"):
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+                    return
+                font_path = paths.public_dir / "fonts" / name
+                if font_path.is_file():
+                    data = font_path.read_bytes()
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "font/ttf")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "public, max-age=604800")
+                    self.end_headers()
+                    self.wfile.write(data)
+                else:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+                return
             if p in ("/desktop", "/desktop/"):
                 self._send_file(paths.desktop_preview_path, "text/html; charset=utf-8")
                 return
@@ -458,6 +477,76 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                     self._send_json(HTTPStatus.OK if code == 0 else HTTPStatus.BAD_REQUEST, data)
                     return
 
+                if p == "/api/ide/run":
+                    lang = str(payload.get("language", "python")).strip().lower()
+                    code = str(payload.get("code", ""))
+                    if len(code) > 16384:
+                        self._send_json(
+                            HTTPStatus.BAD_REQUEST,
+                            {"ok": False, "error": "Mã nguồn vượt quá giới hạn 16384 ký tự."},
+                        )
+                        return
+                    if lang == "html":
+                        self._send_json(
+                            HTTPStatus.OK,
+                            {
+                                "ok": True,
+                                "language": "html",
+                                "preview_supported": True,
+                                "length": len(code),
+                            },
+                        )
+                        return
+                    if lang != "python":
+                        self._send_json(
+                            HTTPStatus.BAD_REQUEST,
+                            {"ok": False, "error": f"Ngôn ngữ chưa hỗ trợ trong sandbox web: {lang}"},
+                        )
+                        return
+
+                    t0 = time.perf_counter()
+                    with tempfile.TemporaryDirectory() as sandbox_dir:
+                        env = dict(os.environ)
+                        env["PYTHONIOENCODING"] = "utf-8"
+                        env["PYTHONUTF8"] = "1"
+                        try:
+                            proc = subprocess.run(
+                                [sys.executable, "-I", "-c", code],
+                                cwd=sandbox_dir,
+                                env=env,
+                                capture_output=True,
+                                text=True,
+                                encoding="utf-8",
+                                errors="replace",
+                                timeout=5,
+                            )
+                            elapsed_ms = int((time.perf_counter() - t0) * 1000)
+                            self._send_json(
+                                HTTPStatus.OK,
+                                {
+                                    "ok": proc.returncode == 0,
+                                    "language": "python",
+                                    "exit_code": proc.returncode,
+                                    "stdout": (proc.stdout or "")[:16384],
+                                    "stderr": (proc.stderr or "")[:16384],
+                                    "elapsed_ms": elapsed_ms,
+                                },
+                            )
+                        except subprocess.TimeoutExpired:
+                            elapsed_ms = int((time.perf_counter() - t0) * 1000)
+                            self._send_json(
+                                HTTPStatus.OK,
+                                {
+                                    "ok": False,
+                                    "language": "python",
+                                    "exit_code": -1,
+                                    "stdout": "",
+                                    "stderr": "Quá thời gian chạy cho phép (timeout 5s).",
+                                    "elapsed_ms": elapsed_ms,
+                                },
+                            )
+                    return
+
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
             except Exception as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
@@ -519,6 +608,11 @@ def run_self_check() -> int:
             assert fg["active"] is True
             chk = post("/api/focus/check", {"target": "tiktok.com"})
             assert chk["verdict"] == "BLOCK" and chk["log_written"] is True
+
+            ide_py = post("/api/ide/run", {"language": "python", "code": "print(2 + 40)"})
+            assert ide_py["ok"] is True and "42" in ide_py["stdout"]
+            ide_html = post("/api/ide/run", {"language": "html", "code": "<h1>EduOS</h1>"})
+            assert ide_html["ok"] is True and ide_html["preview_supported"] is True
 
             if real.desktop_preview_path.exists():
                 with urllib.request.urlopen(f"{base}/desktop", timeout=5) as r:

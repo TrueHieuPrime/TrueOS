@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# EduOS — Overlay & Hardware Optimizer for Deepin OS 23.1 (DDE)
+# EduOS — Overlay & Hardware Optimizer for Deepin OS 23.1 (DDE Dark + Google Sans + IDE)
 # Target lab hardware: Intel Core i3-7100 | 4GB DDR4 RAM | 1TB SATA HDD
 # Usage: apply_eduos_on_deepin.sh [--dry-run | --apply]
 
@@ -30,26 +30,34 @@ run_cmd() {
   fi
 }
 
-echo "=== EduOS Overlay for Deepin OS 23.1 (DDE) [mode=${MODE}] ==="
-echo "[1/4] Install EduOS Rust binaries & standalone Edu Store into /opt/eduos:"
-run_cmd "sudo mkdir -p /opt/eduos /usr/local/bin"
+echo "=== EduOS Overlay for Deepin OS 23.1 (DDE Dark + Google Sans) [mode=${MODE}] ==="
+echo "[1/5] Install EduOS Rust binaries & standalone Edu Store into /opt/eduos:"
+run_cmd "sudo mkdir -p /opt/eduos /usr/local/bin /usr/local/share/fonts/google-sans /etc/fonts/conf.d"
 run_cmd "sudo cp '${REPO_ROOT}/target/release/edu-exe-runner' /usr/local/bin/edu-exe-runner || true"
 run_cmd "sudo cp '${REPO_ROOT}/target/release/focus-guard' /usr/local/bin/focus-guard || true"
 run_cmd "sudo rsync -a --exclude '__pycache__' --exclude '.runtime' '${REPO_ROOT}/edu-store-web' /opt/eduos/"
 run_cmd "sudo rsync -a '${REPO_ROOT}/config' '${REPO_ROOT}/desktop-winlike' /opt/eduos/"
 
-echo "[2/4] Configure DDE Windows-like Efficient Mode & Solid low-RAM performance:"
+echo "[2/5] Install Google Sans & Google Sans Code fonts system-wide:"
+run_cmd "sudo cp '${REPO_ROOT}/edu-store-web/public/fonts/'GoogleSans*.ttf /usr/local/share/fonts/google-sans/"
+run_cmd "sudo fc-cache -f || true"
+
+echo "[3/5] Configure DDE Dark Mode, Google Sans, Efficient Dock & Solid opacity:"
+run_cmd "gsettings set com.deepin.dde.appearance standard-font 'Google Sans' || true"
+run_cmd "gsettings set com.deepin.dde.appearance monospace-font 'Google Sans Code' || true"
+run_cmd "gsettings set com.deepin.dde.appearance gtk-theme 'deepin-dark' || true"
 run_cmd "gsettings set com.deepin.dde.dock display-mode 'efficient' || true"
 run_cmd "gsettings set com.deepin.dde.dock position 'bottom' || true"
 run_cmd "gsettings set com.deepin.dde.appearance opacity 1.0 || true"
 
-echo "[3/4] Register .exe double-click handler & Edu Store desktop entries:"
+echo "[4/5] Register .exe handler, Edu Store, Focus Guard & EduCode IDE entries:"
 run_cmd "sudo cp '${REPO_ROOT}/demo-kit/desktop/eduos-exe-handler.desktop' /usr/share/applications/"
 run_cmd "sudo cp '${REPO_ROOT}/demo-kit/desktop/edu-store.desktop' /usr/share/applications/"
 run_cmd "sudo cp '${REPO_ROOT}/demo-kit/desktop/eduos-focus-guard.desktop' /usr/share/applications/"
+run_cmd "sudo cp '${REPO_ROOT}/demo-kit/desktop/eduos-ide.desktop' /usr/share/applications/"
 run_cmd "sudo update-desktop-database /usr/share/applications || true"
 
-echo "[4/4] Apply i3-7100 / 4GB RAM / 1TB HDD optimizer:"
+echo "[5/5] Apply i3-7100 / 4GB RAM / 1TB HDD optimizer:"
 run_cmd "bash '${REPO_ROOT}/desktop-winlike/scripts/optimize_lab_hardware.sh' --${MODE}"
 
-echo "Done (mode=${MODE}). Deepin OS 23.1 + EduOS ready."
+echo "Done (mode=${MODE}). Deepin OS 23.1 Dark + Google Sans + EduCode IDE ready."

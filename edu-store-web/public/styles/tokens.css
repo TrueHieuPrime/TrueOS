@@ -1,122 +1,128 @@
 /* ==========================================================================
-   EduOS Fluent 2 Solid — Design Tokens (Zero-Blur)
-   Source of truth: desktop-winlike/DESIGN_PLAN.md §1
-   Target: Intel i3-7100 · 4GB RAM · 1TB HDD · XFCE · use_compositing=false
-
-   Rules:
-   - Mica = solid hex, never alpha.
-   - Elevation = --shadow-* + --border-subtle only. No backdrop-filter, no blur.
-   - Radius: card 8px · dialog 10px · pill 999px · input 6px.
-   - Spacing scale: 4 / 8 / 12 / 16 / 24 px only.
+   EduOS — Authentic Deepin OS 23 DDE Palette + Google Sans (Zero-Blur)
+   Default: Deepin 23 Charcoal-Obsidian Dark Mode (#17181B / #202226 / #2CA7F8)
+   Switch : Crisp Deepin 23 Light Mode (body[data-theme="light"])
+   Fonts  : Google Sans + Google Sans Code (OFL, bundled offline)
    ========================================================================== */
 
-:root {
-  /* ---- Surfaces ---- */
-  --bg-mica-solid: #f3f3f3;
-  --bg-canvas: #fafafa;
-  --surface-card: #ffffff;
-  --surface-card-hover: #f5f5f5;
-  --surface-elevated: #ffffff;
-  --surface-sidebar: #f7f7f7;
-
-  /* ---- Borders ---- */
-  --border-subtle: #e5e5e5;
-  --border-strong: #c8c8c8;
-
-  /* ---- Text ---- */
-  --text-primary: #1a1a1a;
-  --text-secondary: #5c5c5c;
-  --text-disabled: #9e9e9e;
-
-  /* ---- Accent & semantic ---- */
-  --accent: #0067c0;
-  --accent-hover: #005ba8;
-  --accent-pressed: #004e8f;
-  --on-accent: #ffffff;
-  --success: #0f7b0f;
-  --warning: #9d5d00;
-  --danger: #c42b1c;
-
-  /* ---- Elevation (solid, compositor-free) ---- */
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.08);
-  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.12);
-  --shadow-3: 0 8px 24px rgba(0, 0, 0, 0.16);
-
-  /* ---- Radius ---- */
-  --radius-card: 8px;
-  --radius-dialog: 10px;
-  --radius-pill: 999px;
-  --radius-input: 6px;
-  --radius-nav: 6px;
-
-  /* ---- Spacing scale (nothing outside this) ---- */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-
-  /* ---- Typography ---- */
-  --font-sans: "Segoe UI", Roboto, system-ui, sans-serif;
-  --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
-  --font-size-base: 14px;
-  --line-height-base: 1.5;
-
-  /* ---- Layout metrics (§4.1, §4.2) ---- */
-  --sidebar-width: 240px;
-  --store-max-width: 1440px;
-  --search-height: 40px;
-  --chip-height: 32px;
-  --hero-height: 180px;
-  --drawer-width: 400px;
-  --cartbar-height: 56px;
-
-  /* ---- Icon tint backgrounds (derived, solid) ---- */
-  --success-soft: #e8f4e8;
-  --warning-soft: #fcf0e1;
-  --danger-soft: #fbe9e7;
-  --accent-soft: #e5f0f9;
-  --warning-text-on-soft: #7a4800;
-
-  color-scheme: light;
+@font-face {
+  font-family: "Google Sans";
+  src: url("/fonts/GoogleSans.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans";
+  src: url("/fonts/GoogleSans-Italic.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("/fonts/GoogleSansCode.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
 }
 
-/* Dark mode: also applied via .theme-dark on the desktop preview (body.theme-dark
-   wraps an iframe that cannot see its parent's theme, so the shell toggles this
-   class from inside the frame as well). */
-body[data-theme="dark"],
-.theme-dark {
-  --bg-mica-solid: #202020;
-  --bg-canvas: #1a1a1a;
-  --surface-card: #2b2b2b;
-  --surface-card-hover: #333333;
-  --surface-elevated: #2d2d2d;
-  --surface-sidebar: #242424;
+:root,
+body[data-theme="dark"] {
+  /* ---- Deepin OS 23 Dark Surfaces (Solid, Zero Blur) ---- */
+  --paper: #17181b;
+  --sheet: #202226;
+  --sheet-hover: #272a30;
+  --surface-elevated: #2a2d34;
+  --surface-sidebar: #1b1c20;
+  --rule: #2d3038;
+  --rule-strong: #3d424d;
+  --ink: #f3f5f8;
+  --ink-soft: #9ca3b0;
+  --ink-faint: #6c7380;
 
-  --border-subtle: #3a3a3a;
-  --border-strong: #565656;
+  /* ---- Deepin Electric Blue Accent ---- */
+  --accent: #2ca7f8;
+  --accent-hover: #4bb6fb;
+  --accent-pressed: #0081ff;
+  --accent-soft: #1a2f44;
+  --on-accent: #08131e;
 
-  --text-primary: #f5f5f5;
-  --text-secondary: #b0b0b0;
-  --text-disabled: #6e6e6e;
+  /* ---- Semantic ---- */
+  --ok: #38c976;
+  --ok-soft: #173324;
+  --warn: #f4b740;
+  --warn-soft: #382c16;
+  --danger: #ff6b6b;
+  --danger-soft: #3a1f23;
 
-  --accent: #4cc2ff;
-  --accent-hover: #6fd0ff;
-  --accent-pressed: #3aaee8;
-  --on-accent: #0a0a0a;
-  --success: #6ccb5f;
-  --warning: #fce100;
-  --danger: #ff99a4;
+  /* ---- App Icon Accent Tints ---- */
+  --sub-all: #f3f5f8;
+  --sub-math: #2ca7f8;
+  --sub-sci: #2dd4bf;
+  --sub-code: #38c976;
+  --sub-lang: #fb923c;
+  --sub-exam: #a78bfa;
 
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
-  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.55);
-  --shadow-3: 0 8px 24px rgba(0, 0, 0, 0.65);
+  /* ---- Floating Selection Bar ---- */
+  --tray: #2a2d34;
+  --on-tray: #f3f5f8;
 
-  --success-soft: #1f3320;
-  --warning-soft: #3d3212;
-  --danger-soft: #3d2327;
-  --accent-soft: #1b2f3d;
-  --warning-text-on-soft: #fce100;
+  /* ---- Deepin 23 Shape & Elevation ---- */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-pill: 999px;
+  --shadow-1: 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.38);
+  --shadow-3: 0 18px 44px rgba(0, 0, 0, 0.52);
+
+  /* ---- Typography ---- */
+  --font: "Google Sans", "Be Vietnam Pro", "Segoe UI", Roboto, system-ui, sans-serif;
+  --mono: "Google Sans Code", "JetBrains Mono", Consolas, monospace;
 
   color-scheme: dark;
+}
+
+/* Deepin OS 23 Light Mode */
+body[data-theme="light"] {
+  --paper: #f4f5f7;
+  --sheet: #ffffff;
+  --sheet-hover: #f8f9fb;
+  --surface-elevated: #ffffff;
+  --surface-sidebar: #f8f9fb;
+  --rule: #e3e6eb;
+  --rule-strong: #c8cdd6;
+  --ink: #1b1e24;
+  --ink-soft: #5c6370;
+  --ink-faint: #8b92a0;
+
+  --accent: #0081ff;
+  --accent-hover: #006ee0;
+  --accent-pressed: #005ec4;
+  --accent-soft: #e6f2ff;
+  --on-accent: #ffffff;
+
+  --ok: #18a058;
+  --ok-soft: #e6f6ed;
+  --warn: #c77c00;
+  --warn-soft: #fef3dc;
+  --danger: #d9363e;
+  --danger-soft: #fdeceb;
+
+  --sub-all: #1b1e24;
+  --sub-math: #0081ff;
+  --sub-sci: #0d9488;
+  --sub-code: #18a058;
+  --sub-lang: #ea580c;
+  --sub-exam: #7c3aed;
+
+  --tray: #202226;
+  --on-tray: #f3f5f8;
+
+  --shadow-1: 0 1px 4px rgba(27, 30, 36, 0.06);
+  --shadow-2: 0 8px 22px rgba(27, 30, 36, 0.10);
+  --shadow-3: 0 18px 40px rgba(27, 30, 36, 0.16);
+
+  color-scheme: light;
 }

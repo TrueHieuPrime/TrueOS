@@ -60,6 +60,8 @@ rm -f "$SQUASH_IN"
 echo "=== [5/7] Injecting EduOS binaries, Edu Store Web (:8090), Bloom branding & i3-7100/4GB/HDD tuning ==="
 mkdir -p \
     "$ROOTFS/usr/local/bin" \
+    "$ROOTFS/usr/local/share/fonts/google-sans" \
+    "$ROOTFS/etc/fonts/conf.d" \
     "$ROOTFS/opt/eduos" \
     "$ROOTFS/etc/systemd/system/multi-user.target.wants" \
     "$ROOTFS/etc/systemd/journald.conf.d" \
@@ -73,6 +75,29 @@ mkdir -p \
     "$ROOTFS/etc/chromium/policies/managed" \
     "$ROOTFS/etc/opt/chrome/policies/managed" \
     "$ROOTFS/etc/firefox/policies"
+
+# System-wide Google Sans + Google Sans Code fonts + fontconfig defaults
+cp "$WORK_DIR/edu-store-web/public/fonts/"GoogleSans*.ttf "$ROOTFS/usr/local/share/fonts/google-sans/"
+cat > "$ROOTFS/etc/fonts/conf.d/60-eduos-google-sans.conf" <<'EOF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <alias>
+    <family>sans-serif</family>
+    <prefer>
+      <family>Google Sans</family>
+      <family>Noto Sans</family>
+    </prefer>
+  </alias>
+  <alias>
+    <family>monospace</family>
+    <prefer>
+      <family>Google Sans Code</family>
+      <family>DejaVu Sans Mono</family>
+    </prefer>
+  </alias>
+</fontconfig>
+EOF
 
 # Rust binaries
 cp "$PREBUILT_DIR/edu-exe-runner" "$ROOTFS/usr/local/bin/edu-exe-runner"
@@ -146,10 +171,10 @@ WantedBy=multi-user.target
 EOF
 ln -sf /etc/systemd/system/edu-store.service "$ROOTFS/etc/systemd/system/multi-user.target.wants/edu-store.service"
 
-# Edu Store launcher (supports Deepin Browser / Chromium / Firefox / xdg-open)
+# Edu Store & EduCode IDE launchers (supports Deepin Browser / Chromium / Firefox / xdg-open)
 cat > "$ROOTFS/usr/local/bin/edu-store-launch" <<'EOF'
 #!/usr/bin/env sh
-URL="http://127.0.0.1:8090/"
+URL="${1:-http://127.0.0.1:8090/}"
 if ! curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
     nohup python3 /opt/eduos/edu-store-web/server.py --host 0.0.0.0 --port 8090 >/dev/null 2>&1 &
     sleep 2
@@ -162,9 +187,18 @@ done
 EOF
 chmod 0755 "$ROOTFS/usr/local/bin/edu-store-launch"
 
+cat > "$ROOTFS/usr/local/bin/edu-ide-launch" <<'EOF'
+#!/usr/bin/env sh
+exec /usr/local/bin/edu-store-launch "http://127.0.0.1:8090/desktop#ide"
+EOF
+chmod 0755 "$ROOTFS/usr/local/bin/edu-ide-launch"
+
 cat > "$ROOTFS/usr/local/bin/eduos-autostart-browser.sh" <<'EOF'
 #!/usr/bin/env sh
-# Apply DDE Windows-like Efficient Mode & Solid opacity (best-effort)
+# Apply Deepin DDE Dark Mode, Google Sans typography, Efficient Dock & Solid opacity (best-effort)
+gsettings set com.deepin.dde.appearance standard-font 'Google Sans' 2>/dev/null || true
+gsettings set com.deepin.dde.appearance monospace-font 'Google Sans Code' 2>/dev/null || true
+gsettings set com.deepin.dde.appearance gtk-theme 'deepin-dark' 2>/dev/null || true
 gsettings set com.deepin.dde.dock display-mode 'efficient' 2>/dev/null || true
 gsettings set com.deepin.dde.dock position 'bottom' 2>/dev/null || true
 gsettings set com.deepin.dde.appearance opacity 1.0 2>/dev/null || true
@@ -175,7 +209,7 @@ for _ in $(seq 1 25); do
     fi
     sleep 1
 done
-exec /usr/local/bin/edu-store-launch
+exec /usr/local/bin/edu-store-launch "http://127.0.0.1:8090/"
 EOF
 chmod 0755 "$ROOTFS/usr/local/bin/eduos-autostart-browser.sh"
 
@@ -213,6 +247,7 @@ EOF
 cp "$WORK_DIR/demo-kit/desktop/eduos-exe-handler.desktop" "$ROOTFS/usr/share/applications/eduos-exe-handler.desktop"
 cp "$WORK_DIR/demo-kit/desktop/edu-store.desktop" "$ROOTFS/usr/share/applications/edu-store.desktop"
 cp "$WORK_DIR/demo-kit/desktop/eduos-focus-guard.desktop" "$ROOTFS/usr/share/applications/eduos-focus-guard.desktop"
+cp "$WORK_DIR/demo-kit/desktop/eduos-ide.desktop" "$ROOTFS/usr/share/applications/eduos-ide.desktop"
 
 cat > "$ROOTFS/etc/xdg/mimeapps.list" <<'EOF'
 [Default Applications]
@@ -234,20 +269,23 @@ EOF
 
 # Desktop icons in /etc/skel/Desktop
 cp "$ROOTFS/usr/share/applications/edu-store.desktop" "$ROOTFS/etc/skel/Desktop/Edu-Store.desktop"
+cp "$ROOTFS/usr/share/applications/eduos-ide.desktop" "$ROOTFS/etc/skel/Desktop/EduCode-IDE.desktop"
 cp "$ROOTFS/usr/share/applications/eduos-focus-guard.desktop" "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop"
 cp "$WORK_DIR/demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe" "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
 cat > "$ROOTFS/etc/skel/Desktop/Thong_Tin_EduOS.txt" <<'EOF'
 === EDUOS DEEPIN EDITION (THPT XUAN PHUONG) ===
-Nen tang   : Deepin OS 23.1 Community (DDE - Efficient Windows Mode)
+Nen tang   : Deepin OS 23.1 Community (DDE Dark + Google Sans)
 Toi uu cho : Intel Core i3-7100 | 4GB RAM DDR4 | 1TB HDD
 Edu Store  : http://127.0.0.1:8090/
+EduCode IDE: http://127.0.0.1:8090/desktop#ide
 Desktop UI : http://127.0.0.1:8090/desktop
 Tai khoan  : Hoc sinh: hocsinh / 123456 | Giao vien: giaovien / EduOS@2026
 EOF
 chmod 0755 "$ROOTFS/etc/skel/Desktop/"*.desktop
 
-# Update desktop DB & create lab accounts in rootfs (best-effort, no apt network needed)
+# Update desktop DB, font cache & create lab accounts in rootfs (best-effort, no apt network needed)
 chroot "$ROOTFS" /bin/sh -c '
+  fc-cache -f || true
   update-desktop-database /usr/share/applications || true
   if ! id -u hocsinh >/dev/null 2>&1; then
     useradd -m -s /bin/bash -c "Hoc sinh EduOS" -G sudo,audio,video hocsinh || true
