@@ -306,13 +306,24 @@ mksquashfs "$ROOTFS" "$SQUASH_OUT" -comp zstd -Xcompression-level 3 -b 1M -noapp
 rm -rf "$ROOTFS"
 ls -lh "$SQUASH_OUT"
 
-echo "=== [7/7] Replaying original Deepin BIOS+UEFI boot sectors into EduOS-Deepin-v1.0-amd64.iso ==="
-xorriso \
-    -indev "$BASE_ISO" \
-    -outdev "$OUT_ISO" \
-    -boot_image any replay \
-    -volid "EDUOS_DEEPIN_V1" \
-    -update "$SQUASH_OUT" "$ISO_SQUASH_PATH"
+echo "=== [7/7] Rebuilding bootable BIOS+UEFI EduOS-Deepin-v1.0-amd64.iso via xorriso -as mkisofs ==="
+ISO_TREE="$BUILD_DIR/iso-tree"
+mkdir -p "$ISO_TREE"
+xorriso -osirrox on -indev "$BASE_ISO" -extract / "$ISO_TREE"
+chmod -R u+w "$ISO_TREE"
+rm -f "$ISO_TREE$ISO_SQUASH_PATH"
+mv "$SQUASH_OUT" "$ISO_TREE$ISO_SQUASH_PATH"
+
+{
+  printf 'xorriso -as mkisofs -iso-level 3 -r -J -joliet-long \\\n'
+  xorriso -indev "$BASE_ISO" -report_el_torito as_mkisofs 2>/dev/null | grep -v '^-V ' | sed 's/$/ \\/'
+  printf '  -V "EDUOS_DEEPIN_V1" \\\n'
+  printf '  -o "%s" \\\n' "$OUT_ISO"
+  printf '  "%s"\n' "$ISO_TREE"
+} > "$BUILD_DIR/run_mkisofs.sh"
+
+cat "$BUILD_DIR/run_mkisofs.sh"
+bash "$BUILD_DIR/run_mkisofs.sh"
 
 rm -rf "$BUILD_DIR"
 test -s "$OUT_ISO" || { echo "Expected ISO not found: $OUT_ISO" >&2; exit 1; }
