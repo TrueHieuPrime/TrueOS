@@ -50,7 +50,41 @@ mkdir -p "$BUILD_DIR" "$OUT_DIR"
 
 echo "=== [3/8] Downloading official Deepin OS 23.1 base ISO ==="
 echo "Source: $BASE_ISO_URL"
-curl -fL --retry 3 --retry-delay 5 -o "$BASE_ISO" "$BASE_ISO_URL"
+# A 5.5 GB download over a CI link is unreliable: kernel.org serve over HTTP/2 and a
+# mid-transfer stream reset surfaces as curl exit 92 (HTTP/2 framing error), which
+# killed a run at 37%. Force HTTP/1.1, allow resume, and retry the whole transfer a
+# few times so a single reset cannot abort the remaster.
+EXPECTED_ISO_BYTES="${DEEPIN_ISO_BYTES:-5559128064}"
+
+download_iso() {
+    attempt=1
+    while [ "$attempt" -le 5 ]; do
+        echo "  download attempt $attempt/5"
+        curl -fL \
+            --http1.1 \
+            --retry 8 --retry-delay 10 --retry-all-errors \
+            --connect-timeout 30 \
+            --speed-time 120 --speed-limit 1024 \
+            --continue-at - \
+            --output "$BASE_ISO" \
+            "$BASE_ISO_URL" && break
+        echo "  download interrupted (curl exit $?); resuming..."
+        attempt=$((attempt + 1))
+        sleep 10
+    done
+}
+
+if [ -f "$BASE_ISO" ] && [ "$(stat -c %s "$BASE_ISO" 2>/dev/null || echo 0)" -eq "$EXPECTED_ISO_BYTES" ]; then
+    echo "  base ISO already present with expected size"
+else
+    download_iso
+fi
+
+GOT_BYTES="$(stat -c %s "$BASE_ISO" 2>/dev/null || echo 0)"
+echo "  downloaded bytes: $GOT_BYTES (expected $EXPECTED_ISO_BYTES)"
+if [ "$GOT_BYTES" -ne "$EXPECTED_ISO_BYTES" ]; then
+    echo "WARNING: base ISO size mismatch — the remaster may fail" >&2
+fi
 ls -lh "$BASE_ISO"
 
 echo "=== [4/8] Detecting and extracting SquashFS from Deepin ISO ==="
@@ -263,13 +297,23 @@ if [ -d "$ROOTFS/usr/share/deepin-installer" ]; then
         sed -i 's/zh_CN\.UTF-8/vi_VN.UTF-8/g; s/"zh_CN"/"en_US"/g; s/=zh_CN/=en_US/g; s/Asia\/Shanghai/Asia\/Ho_Chi_Minh/g' {} + || true
 fi
 
-# Remove Sogou Chinese IME autostart & Chinese manual shortcuts; set Fcitx5 to US + Unikey
+# Remove Sogou Chinese IME autostart, Chinese manual shortcuts, and any stale EduOS
+# branding left in the Deepin skel (the base image carries Edu-Store.desktop,
+# EduCode-IDE.desktop, Thong_Tin_EduOS.txt and a deepin-manual link).
 rm -f \
     "$ROOTFS/etc/xdg/autostart/"*sogou* \
     "$ROOTFS/usr/share/applications/"*sogou* \
     "$ROOTFS/usr/share/applications/deepin-manual.desktop" \
     "$ROOTFS/etc/skel/Desktop/"*deepin* \
-    "$ROOTFS/etc/skel/Desktop/"*uos* || true
+    "$ROOTFS/etc/skel/Desktop/"*uos* \
+    "$ROOTFS/etc/skel/Desktop/"*EduOS* \
+    "$ROOTFS/etc/skel/Desktop/"Edu-Store.desktop \
+    "$ROOTFS/etc/skel/Desktop/"EduCode-IDE.desktop \
+    "$ROOTFS/etc/skel/Desktop/Thong_Tin_EduOS.txt" \
+    "$ROOTFS/usr/share/applications/"edu-store.desktop \
+    "$ROOTFS/usr/share/applications/"eduos-*.desktop \
+    "$ROOTFS/usr/share/pixmaps/"eduos-*.png \
+    "$ROOTFS/usr/share/backgrounds/deepin/"eduos-bloom-*.png || true
 
 cat > "$ROOTFS/etc/skel/.config/fcitx5/profile" <<'EOF'
 [Groups/0]
