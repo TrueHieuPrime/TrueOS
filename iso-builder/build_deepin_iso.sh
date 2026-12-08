@@ -223,20 +223,23 @@ fi
 grep -q "^vi_VN.UTF-8 UTF-8" "$ROOTFS/etc/locale.gen" 2>/dev/null || echo "vi_VN.UTF-8 UTF-8" >> "$ROOTFS/etc/locale.gen"
 grep -q "^en_US.UTF-8 UTF-8" "$ROOTFS/etc/locale.gen" 2>/dev/null || echo "en_US.UTF-8 UTF-8" >> "$ROOTFS/etc/locale.gen"
 
+# In Deepin these two paths are symlinked to each other (locale.conf -> default/locale
+# on some builds, default/locale -> locale.conf on others). Writing through either one
+# and then removing the other leaves a dangling link, and the next cp dies under set -e.
+# Unlink BOTH first, then write two independent real files.
+rm -f "$ROOTFS/etc/locale.conf" "$ROOTFS/etc/default/locale"
+mkdir -p "$ROOTFS/etc/default"
 cat > "$ROOTFS/etc/default/locale" <<'EOF'
 LANG=vi_VN.UTF-8
 LANGUAGE=vi_VN:vi:en_US:en
 LC_ALL=vi_VN.UTF-8
 EOF
-# In Deepin /etc/locale.conf is a symlink to /etc/default/locale, so copying onto it
-# makes cp fail with "are the same file" and aborts the build under set -e.
-# Write the file directly instead of copying.
-if [ -L "$ROOTFS/etc/locale.conf" ] && [ "$(readlink "$ROOTFS/etc/locale.conf")" = "/etc/default/locale" ]; then
-    echo "  /etc/locale.conf already links to /etc/default/locale — no copy needed"
-else
-    rm -f "$ROOTFS/etc/locale.conf"
-    cp "$ROOTFS/etc/default/locale" "$ROOTFS/etc/locale.conf"
-fi
+cat > "$ROOTFS/etc/locale.conf" <<'EOF'
+LANG=vi_VN.UTF-8
+LANGUAGE=vi_VN:vi:en_US:en
+LC_ALL=vi_VN.UTF-8
+EOF
+echo "  wrote real /etc/default/locale and /etc/locale.conf (symlinks removed)"
 
 cat > "$ROOTFS/etc/profile.d/trueos-locale.sh" <<'EOF'
 export LANG=vi_VN.UTF-8
