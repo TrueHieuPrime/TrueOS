@@ -24,11 +24,13 @@ echo "=== [1/7] Checking prebuilt EduOS Rust binaries ==="
 test -x "$PREBUILT_DIR/edu-exe-runner" || { echo "Missing edu-exe-runner" >&2; exit 1; }
 test -x "$PREBUILT_DIR/focus-guard" || { echo "Missing focus-guard" >&2; exit 1; }
 
-echo "=== [2/7] Installing ISO remastering tools (squashfs-tools, xorriso, curl, pillow) ==="
+echo "=== [2/7] Installing ISO remastering tools (squashfs-tools, xorriso, dosfstools, mtools, curl, pillow) ==="
 apt-get update
 apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
+    dosfstools \
+    mtools \
     rsync \
     squashfs-tools \
     xorriso \
@@ -306,24 +308,57 @@ mksquashfs "$ROOTFS" "$SQUASH_OUT" -comp zstd -Xcompression-level 3 -b 1M -noapp
 rm -rf "$ROOTFS"
 ls -lh "$SQUASH_OUT"
 
-echo "=== [7/7] Rebuilding bootable BIOS+UEFI EduOS-Deepin-v1.0-amd64.iso via xorriso -as mkisofs ==="
+echo "=== [7/7] Rebuilding bootable BIOS+UEFI EduOS-Deepin-v1.0-amd64.iso via loop-mount + xorriso -as mkisofs ==="
+ISO_MNT="$BUILD_DIR/iso-mnt"
 ISO_TREE="$BUILD_DIR/iso-tree"
-mkdir -p "$ISO_TREE"
-xorriso -osirrox on -indev "$BASE_ISO" -extract / "$ISO_TREE"
+mkdir -p "$ISO_MNT" "$ISO_TREE"
+mount -o loop,ro "$BASE_ISO" "$ISO_MNT"
+rsync -a --exclude='filesystem.squashfs' "$ISO_MNT/" "$ISO_TREE/"
+umount "$ISO_MNT"
 chmod -R u+w "$ISO_TREE"
-rm -f "$ISO_TREE$ISO_SQUASH_PATH"
+mkdir -p "$(dirname "$ISO_TREE$ISO_SQUASH_PATH")"
 mv "$SQUASH_OUT" "$ISO_TREE$ISO_SQUASH_PATH"
+find "$ISO_TREE" -maxdepth 3
 
-{
-  printf 'xorriso -as mkisofs -iso-level 3 -r -J -joliet-long \\\n'
-  xorriso -indev "$BASE_ISO" -report_el_torito as_mkisofs 2>/dev/null | grep -v '^-V ' | sed 's/$/ \\/'
-  printf '  -V "EDUOS_DEEPIN_V1" \\\n'
-  printf '  -o "%s" \\\n' "$OUT_ISO"
-  printf '  "%s"\n' "$ISO_TREE"
-} > "$BUILD_DIR/run_mkisofs.sh"
+dd if="$BASE_ISO" bs=1 count=432 of="$BUILD_DIR/mbr.bin" status=none
+rm -f "$BASE_ISO"
 
-cat "$BUILD_DIR/run_mkisofs.sh"
-bash "$BUILD_DIR/run_mkisofs.sh"
+BIOS_ARGS=()
+if [[ -f "$ISO_TREE/isolinux/isolinux.bin" ]]; then
+    BIOS_ARGS=(-isohybrid-mbr "$BUILD_DIR/mbr.bin" -c isolinux/boot.cat -b isolinux/isolinux.bin -no-emul-boot -boot-load-size 4 -boot-info-table)
+else
+    BIOS_FOUND="$(find "$ISO_TREE" -maxdepth 4 \( -name 'eltorito.img' -o -name 'bios.img' \) | head -n 1 || true)"
+    if [[ -n "$BIOS_FOUND" ]]; then
+        BIOS_REL="${BIOS_FOUND#"$ISO_TREE/"}"
+        mkdir -p "$ISO_TREE/boot"
+        BIOS_ARGS=(--grub2-mbr "$BUILD_DIR/mbr.bin" -c boot/boot.cat -b "$BIOS_REL" -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info)
+    fi
+fi
+
+EFI_ARGS=()
+EFI_FOUND="$(find "$ISO_TREE" -maxdepth 4 \( -name 'efi.img' -o -name 'efiboot.img' \) | head -n 1 || true)"
+EFI_REL=""
+if [[ -n "$EFI_FOUND" ]]; then
+    EFI_REL="${EFI_FOUND#"$ISO_TREE/"}"
+elif [[ -d "$ISO_TREE/EFI" ]]; then
+    mkdir -p "$ISO_TREE/boot/grub"
+    dd if=/dev/zero of="$ISO_TREE/boot/grub/efi.img" bs=1M count=16 status=none
+    mkfs.vfat -n EDUOS_EFI "$ISO_TREE/boot/grub/efi.img" >/dev/null
+    mcopy -s -i "$ISO_TREE/boot/grub/efi.img" "$ISO_TREE/EFI" ::/
+    EFI_REL="boot/grub/efi.img"
+fi
+if [[ -n "$EFI_REL" ]]; then
+    EFI_ARGS=(-eltorito-alt-boot -e "$EFI_REL" -no-emul-boot -isohybrid-gpt-basdat)
+fi
+
+xorriso -as mkisofs \
+    -iso-level 3 \
+    -r -J -joliet-long \
+    -V "EDUOS_DEEPIN_V1" \
+    "${BIOS_ARGS[@]}" \
+    "${EFI_ARGS[@]}" \
+    -o "$OUT_ISO" \
+    "$ISO_TREE"
 
 rm -rf "$BUILD_DIR"
 test -s "$OUT_ISO" || { echo "Expected ISO not found: $OUT_ISO" >&2; exit 1; }
