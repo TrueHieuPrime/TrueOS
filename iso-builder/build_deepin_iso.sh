@@ -323,42 +323,34 @@ find "$ISO_TREE" -maxdepth 3
 dd if="$BASE_ISO" bs=1 count=432 of="$BUILD_DIR/mbr.bin" status=none
 rm -f "$BASE_ISO"
 
-BIOS_ARGS=()
-if [[ -f "$ISO_TREE/isolinux/isolinux.bin" ]]; then
-    BIOS_ARGS=(-isohybrid-mbr "$BUILD_DIR/mbr.bin" -c isolinux/boot.cat -b isolinux/isolinux.bin -no-emul-boot -boot-load-size 4 -boot-info-table)
+set -- -iso-level 3 -r -J -joliet-long -V "EDUOS_DEEPIN_V1"
+if [ -f "$ISO_TREE/isolinux/isolinux.bin" ]; then
+    set -- "$@" -isohybrid-mbr "$BUILD_DIR/mbr.bin" -c isolinux/boot.cat -b isolinux/isolinux.bin -no-emul-boot -boot-load-size 4 -boot-info-table
 else
     BIOS_FOUND="$(find "$ISO_TREE" -maxdepth 4 \( -name 'eltorito.img' -o -name 'bios.img' \) | head -n 1 || true)"
-    if [[ -n "$BIOS_FOUND" ]]; then
+    if [ -n "$BIOS_FOUND" ]; then
         BIOS_REL="${BIOS_FOUND#"$ISO_TREE/"}"
         mkdir -p "$ISO_TREE/boot"
-        BIOS_ARGS=(--grub2-mbr "$BUILD_DIR/mbr.bin" -c boot/boot.cat -b "$BIOS_REL" -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info)
+        set -- "$@" --grub2-mbr "$BUILD_DIR/mbr.bin" -c boot/boot.cat -b "$BIOS_REL" -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info
     fi
 fi
 
-EFI_ARGS=()
 EFI_FOUND="$(find "$ISO_TREE" -maxdepth 4 \( -name 'efi.img' -o -name 'efiboot.img' \) | head -n 1 || true)"
 EFI_REL=""
-if [[ -n "$EFI_FOUND" ]]; then
+if [ -n "$EFI_FOUND" ]; then
     EFI_REL="${EFI_FOUND#"$ISO_TREE/"}"
-elif [[ -d "$ISO_TREE/EFI" ]]; then
+elif [ -d "$ISO_TREE/EFI" ]; then
     mkdir -p "$ISO_TREE/boot/grub"
-    dd if=/dev/zero of="$ISO_TREE/boot/grub/efi.img" bs=1M count=16 status=none
+    dd if=/dev/zero of="$ISO_TREE/boot/grub/efi.img" bs=1M count=24 status=none
     mkfs.vfat -n EDUOS_EFI "$ISO_TREE/boot/grub/efi.img" >/dev/null
     mcopy -s -i "$ISO_TREE/boot/grub/efi.img" "$ISO_TREE/EFI" ::/
     EFI_REL="boot/grub/efi.img"
 fi
-if [[ -n "$EFI_REL" ]]; then
-    EFI_ARGS=(-eltorito-alt-boot -e "$EFI_REL" -no-emul-boot -isohybrid-gpt-basdat)
+if [ -n "$EFI_REL" ]; then
+    set -- "$@" -eltorito-alt-boot -e "$EFI_REL" -no-emul-boot -isohybrid-gpt-basdat
 fi
 
-xorriso -as mkisofs \
-    -iso-level 3 \
-    -r -J -joliet-long \
-    -V "EDUOS_DEEPIN_V1" \
-    "${BIOS_ARGS[@]}" \
-    "${EFI_ARGS[@]}" \
-    -o "$OUT_ISO" \
-    "$ISO_TREE"
+xorriso -as mkisofs "$@" -o "$OUT_ISO" "$ISO_TREE"
 
 rm -rf "$BUILD_DIR"
 test -s "$OUT_ISO" || { echo "Expected ISO not found: $OUT_ISO" >&2; exit 1; }

@@ -52,11 +52,11 @@ jobs:
       - name: Verify Edu Store web app, scripts, and configs
         run: |
           python3 edu-store-web/server.py --check
-          sh -n desktop-deepin/apply_eduos_on_deepin.sh
-          sh -n desktop-winlike/scripts/install_fluent_theme_linux.sh
-          sh -n desktop-winlike/scripts/optimize_lab_hardware.sh
-          sh -n scripts/run_demo.sh
-          sh -n iso-builder/build_deepin_iso.sh
+          bash -n desktop-deepin/apply_eduos_on_deepin.sh
+          bash -n desktop-winlike/scripts/install_fluent_theme_linux.sh
+          bash -n desktop-winlike/scripts/optimize_lab_hardware.sh
+          bash -n scripts/run_demo.sh
+          bash -n iso-builder/build_deepin_iso.sh
 
       - name: Remaster Deepin OS 23.1 into EduOS Live ISO
         run: |
