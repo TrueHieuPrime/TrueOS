@@ -1,4 +1,4 @@
-name: Build EduOS Deepin Edition Live ISO (Deepin OS 23.1 DDE + Lab i3-7100/4GB/HDD)
+name: Build TrueOS v1.0 Live ISO (Powered by Deepin 23.1 + Google Sans + Dark Mode)
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-iso:
-    name: Remaster Deepin OS 23.1 into EduOS Live ISO (amd64)
+    name: Remaster Deepin OS 23.1 into TrueOS v1.0 Live ISO (amd64)
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -40,7 +40,7 @@ jobs:
             target/
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Test and build EduOS Rust binaries (Linux release)
+      - name: Test and build TrueOS Rust binaries (Linux release)
         run: |
           cargo test --workspace
           cargo build --release --workspace
@@ -49,7 +49,7 @@ jobs:
           cp target/release/focus-guard iso-builder/prebuilt/
           chmod +x iso-builder/prebuilt/edu-exe-runner iso-builder/prebuilt/focus-guard
 
-      - name: Verify Edu Store web app, scripts, and configs
+      - name: Verify TrueOS Store web app, scripts, and branding generator
         run: |
           python3 edu-store-web/server.py --check
           bash -n desktop-deepin/apply_eduos_on_deepin.sh
@@ -58,7 +58,7 @@ jobs:
           bash -n scripts/run_demo.sh
           bash -n iso-builder/build_deepin_iso.sh
 
-      - name: Remaster Deepin OS 23.1 into EduOS Live ISO
+      - name: Remaster Deepin OS 23.1 into TrueOS v1.0 Live ISO
         run: |
           docker run --privileged --rm \
             -v "${{ github.workspace }}:/work" \
@@ -68,18 +68,18 @@ jobs:
       - name: Verify ISO output, split parts, and SHA-256
         run: |
           ls -lh iso-builder/out/
-          test -s iso-builder/out/EduOS-Deepin-v1.0-amd64.iso
-          cat iso-builder/out/EduOS-Deepin-v1.0-amd64.iso.sha256
+          test -s iso-builder/out/TrueOS-v1.0-amd64.iso
+          cat iso-builder/out/TrueOS-v1.0-amd64.iso.sha256
 
-      - name: Publish EduOS Deepin ISO parts to GitHub Release v3.0.0-deepin-iso
+      - name: Publish TrueOS v1.0 ISO parts to GitHub Release v1.0.0-trueos
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          FILES=(iso-builder/out/EduOS-Deepin-v1.0-amd64.iso.sha256 iso-builder/out/EduOS-Deepin-v1.0-amd64.iso.part.*)
-          if gh release view v3.0.0-deepin-iso >/dev/null 2>&1; then
-            gh release upload v3.0.0-deepin-iso "${FILES[@]}" --clobber
+          FILES=(iso-builder/out/TrueOS-v1.0-amd64.iso.sha256 iso-builder/out/TrueOS-v1.0-amd64.iso.part.*)
+          if gh release view v1.0.0-trueos >/dev/null 2>&1; then
+            gh release upload v1.0.0-trueos "${FILES[@]}" --clobber
           else
-            gh release create v3.0.0-deepin-iso "${FILES[@]}" \
-              --title "EduOS Deepin Edition v1.0 Live ISO (Deepin OS 23.1 DDE + Edu Store)" \
-              --notes "Remastered from official Deepin OS 23.1 Community (DDE Efficient Mode) with Edu Store (:8090), Focus Guard, Zero-Terminal .exe Runner, Bloom branding, and Intel i3-7100/4GB RAM/1TB HDD tuning. Reassemble parts with: copy /b EduOS-Deepin-v1.0-amd64.iso.part.* EduOS-Deepin-v1.0-amd64.iso (Windows) or cat EduOS-Deepin-v1.0-amd64.iso.part.* > EduOS-Deepin-v1.0-amd64.iso (Linux)."
+            gh release create v1.0.0-trueos "${FILES[@]}" \
+              --title "TrueOS v1.0 Live ISO — Powered by Deepin (Google Sans + Eye-Care Dark + TrueCode IDE)" \
+              --notes "TrueOS v1.0 (Powered by Deepin 23.1 Community) with animated TrueOS Loading Screen, Vietnamese default locale (Zero Chinese), VM/Intel HD 630 safe graphics (Zero Black Screen), Google Sans & Google Sans Code typography, TrueOS Store (:8090), TrueCode IDE, Focus Guard, Zero-Terminal .exe Runner, and Intel i3-7100 / 4GB RAM / 1TB HDD optimizations. Reassemble parts with: copy /b TrueOS-v1.0-amd64.iso.part.* TrueOS-v1.0-amd64.iso (Windows) or cat TrueOS-v1.0-amd64.iso.part.* > TrueOS-v1.0-amd64.iso (Linux)."
           fi

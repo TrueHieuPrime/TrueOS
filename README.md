@@ -1,78 +1,74 @@
-# EduOS – Hệ Điều Hành Học Tập Chuẩn Windows, Chạy `.exe` Zero-Terminal & Kho Phần Mềm Edu Store
+# TrueOS — Hệ Điều Hành Học Tập & Lập Trình Hiện Đại (Powered by Deepin)
 
-**Dự án tham gia cuộc thi SV-STARTUP cấp trường – Trường THPT Xuân Phương (2026)**
+<p align="center">
+  <img src="edu-store-web/public/trueos-logo.png" alt="TrueOS Logo" width="220" />
+</p>
 
-**EduOS** là môi trường hệ điều hành học tập nhẹ trên nền Linux (Debian 12 Bookworm + XFCE tùy biến kiểu Windows), loại bỏ hoàn toàn thành phần AI nặng nề để tập trung tối đa cho tính ổn định, giao diện quen thuộc với học sinh và vận hành mượt mà trên phần cứng phòng tin học phổ thông (**Intel Core i3-7100 | 4GB DDR4 RAM | 1TB SATA HDD**).
+<p align="center">
+  <strong>TrueOS Powered by Deepin</strong> · Google Sans Typography · Eye-Care Dark Mode · TrueCode IDE · Zero-Terminal <code>.exe</code> Runner
+</p>
 
-## 4 Trụ Cột Kiến Trúc
+---
 
-1. **Giao diện chuẩn Windows tối ưu phần cứng yếu (`desktop-winlike/`)**:
-   - Taskbar cố định ở cạnh dưới (`44px`), nút **Start / Tìm kiếm**, cửa sổ nút phải (`Thu nhỏ | Phóng to | Đóng`), kéo bám cạnh (Aero Snap).
-   - Bộ theme **Fluent Solid (`Fluent-round-Light-compact` / `--tweaks solid round`) + Papirus Icons + Bibata Cursor + Roboto 10**, **tắt hoàn toàn compositor và hiệu ứng blur diện rộng** để Intel HD 630 chạy mượt và nhẹ RAM.
-   - Tối ưu 1TB HDD & 4GB RAM (`zram zstd 50%`, `vm.swappiness=15`, `dirty_writeback_centisecs=1500`, `journald Storage=volatile 32MB`).
-2. **Kho Phần Mềm Học Tập Độc Lập (`edu-store-web/`)**:
-   - Ứng dụng web chạy độc lập (`python edu-store-web/server.py`, mặc định cổng `8090`, không cần thư viện ngoài).
-   - Duyệt **16 phần mềm học tập chọn lọc** theo 5 nhóm môn (`Toán học`, `Vật lý & Hóa học`, `Tin học & Lập trình`, `Tiếng Anh & Ghi nhớ`, `Văn phòng & Ôn thi`), tìm kiếm tức thì, lọc định dạng `wine_exe` (`.exe`) và `apt` (`Linux APT`), xem chi tiết từng phần mềm, chọn hàng loạt & xuất script cài đặt, đồng thời tích hợp trang mô phỏng **`/desktop` (`EduOS Desktop Preview`)**.
+**TrueOS** là hệ điều hành mở được tùy biến chuyên sâu trên nền tảng **Deepin OS 23.1 Community (DDE)**, thiết kế hiện đại, thân thiện với học sinh – sinh viên Việt Nam và tối ưu hóa triệt để cho phần cứng phổ thông (**Intel Core i3-7100 | 4GB DDR4 RAM | 1TB SATA HDD**).
+
+## Điểm nổi bật của TrueOS v1.0
+
+1. **Giao diện DDE Eye-Care Dark Mode & Phông chữ Google Sans toàn hệ thống**:
+   - Đồng bộ bộ phông **`Google Sans`** và **`Google Sans Code`** từ giao diện hệ thống, trình duyệt đến IDE lập trình.
+   - Tông tối dịu mắt (`#17181b` / `#2ca7f8` / `#00c9bc`), **tắt hoàn toàn `backdrop-filter: blur` và OpenGL compositing nặng** (`XRender` + tự động nhận diện máy ảo QEMU/VirtualBox/VMware để tránh lỗi màn hình đen).
+   - Màn hình khởi động **Plymouth Loading Screen động** với hiệu ứng xuất hiện Logo **TrueOS** tách nền trong suốt cùng dòng ghi nhận **`TrueOS Powered by Deepin`**.
+   - **100% chuẩn Tiếng Việt (`vi_VN.UTF-8` + Fcitx5 Unikey)** ngay từ menu Boot GRUB/ISOLINUX và trình cài đặt `deepin-installer` (loại bỏ hoàn toàn chữ tiếng Trung mặc định).
+2. **TrueOS Store (`:8090`) & TrueCode IDE (`/desktop#ide`)**:
+   - Kho phần mềm **TrueOS Store** gồm **16 ứng dụng học tập & lập trình chọn lọc** (`wine_exe` & `Linux APT`), bộ cài nhanh theo tổ hợp môn, xuất kịch bản `.sh` cho phòng máy.
+   - Tích hợp **TrueCode IDE** chạy thử trực tiếp **Python 3** (sandbox cô lập `-I`, giới hạn thời gian an toàn) và xem trước **HTML/CSS** tức thì.
 3. **Trình chạy `.exe` Zero-Terminal (`crates/edu-exe-runner`)**:
-   - Chạy từng phần mềm Windows vào Wine prefix cô lập riêng (`~/.local/share/eduos/prefixes/<app_slug>/`), tự cấu hình tiếng Việt (`vi_VN.UTF-8`), chặn path traversal.
-   - Mặc định bật chế độ **`--low-ram`** (`WINEDEBUG=-all`, `MESA_GLSL_CACHE_DISABLE=1`, `WINE_LARGE_ADDRESS_AWARE=0`, `EDUOS_LOW_RAM=1`) và ghi **idempotent** file `.desktop` + metadata prefix để tránh ghi file nhỏ trùng lặp lên HDD.
+   - Cô lập từng ứng dụng Windows vào Wine prefix riêng (`--low-ram`, `WINEDEBUG=-all`, `MESA_GLSL_CACHE_DISABLE=1`), ghi file `.desktop` **idempotent** bảo vệ tuổi thọ ổ cứng HDD 1TB.
 4. **Bộ bảo vệ phiên học (`crates/focus-guard`)**:
-   - Quản lý phiên học (`start`, `status`, `stop`, `check-target`, `logs`) với danh sách chặn/cho phép từ `config/focus_policy.toml`.
-   - Tích hợp **`log_cooldown_secs = 30`**, **`log_only_blocked`** (`--log-blocks-only`) và xoay vòng file log tối đa **`262144` bytes (256 KiB)** để bảo vệ ổ HDD 1TB.
+   - Quản lý phiên tập trung theo môn học với cơ chế **`log_cooldown_secs = 30`** và xoay vòng nhật ký **`256 KiB`**.
 
 ---
 
 ## Cấu trúc thư mục
 
 ```text
-eduos/
-├── Cargo.toml                           # Rust workspace + release size profile (opt-level="z", LTO)
-├── config/
-│   └── focus_policy.toml                # Luật whitelist/blacklist & ngưỡng cooldown bảo vệ HDD
+TrueOS/
+├── Cargo.toml                           # Rust workspace (opt-level="z", LTO)
+├── config/focus_policy.toml             # Luật whitelist/blacklist & cooldown bảo vệ HDD
 ├── crates/
-│   ├── edu-exe-runner/                  # Rust CLI/lib chạy .exe cô lập Wine (--low-ram, idempotent HDD)
-│   └── focus-guard/                     # Rust CLI/lib bảo vệ phiên học (cooldown + xoay log 256 KiB)
+│   ├── edu-exe-runner/                  # Rust CLI/lib chạy .exe cô lập Wine (--low-ram)
+│   └── focus-guard/                     # Rust CLI/lib bảo vệ phiên tập trung
+├── desktop-deepin/
+│   └── apply_eduos_on_deepin.sh         # Script áp dụng cấu hình TrueOS trên Deepin 23.1
 ├── desktop-winlike/
-│   ├── configs/                         # xfce4-panel.xml, xfwm4.xml (O|HMC, no compositor), xsettings.xml, whiskermenu-1.rc
-│   ├── desktop-shell/eduos_desktop_preview.html
+│   ├── desktop-shell/eduos_desktop_preview.html  # Mô phỏng TrueOS Desktop + Boot Splash + TrueCode IDE
 │   ├── profiles/hardware_i3_4gb_hdd.toml
-│   └── scripts/                         # install_fluent_theme_linux.sh, optimize_lab_hardware.sh
-├── edu-store-web/                       # Ứng dụng Web App Store độc lập + API kết nối Rust CLI
-│   ├── data/catalog.json                # 16 phần mềm học tập chọn lọc
-│   ├── public/                          # index.html, app.js, styles.css (Solid Fluent, Zero-Blur)
-│   └── server.py                        # HTTP server + chế độ tự kiểm tra (--check)
-├── demo-kit/
-│   ├── assets/sample_app/GeoGebra_VN_Setup.exe
-│   └── desktop/                         # edu-store.desktop, eduos-exe-handler.desktop, eduos-focus-guard.desktop
-├── scripts/
-│   ├── run_demo.sh                      # Demo 3 bước trên Linux / macOS
-│   └── run_demo.ps1                     # Demo 3 bước trên Windows PowerShell
-└── iso-builder/                         # Đóng gói Debian 12 Live ISO qua Docker / GitHub Actions
+│   └── scripts/                         # optimize_lab_hardware.sh
+├── edu-store-web/                       # TrueOS Store + TrueCode IDE Backend (:8090)
+│   ├── data/catalog.json                # 16 ứng dụng học tập & lập trình
+│   ├── public/                          # index.html, store.js, fonts/GoogleSans*, trueos-logo.png
+│   └── server.py                        # HTTP server độc lập + tự kiểm tra (--check)
+├── demo-kit/                            # File .desktop & bộ cài mẫu GeoGebra_VN_Setup.exe
+└── iso-builder/                         # Pipeline đóng gói TrueOS-v1.0-amd64.iso & QEMU/noVNC
 ```
 
 ---
 
-## Cách chạy kiểm thử & Demo bản đầy đủ
+## Chạy kiểm thử & Trải nghiệm nhanh
 
-1. **Chạy toàn bộ Unit Test & Integration Test (Rust):**
+1. **Kiểm thử Rust Workspace & Web Service:**
    ```powershell
-   cargo check --workspace --all-targets
    cargo test --workspace
+   python edu-store-web/server.py --check
    ```
-
-2. **Chạy Demo 3 bước nối tiếp (`Focus Guard` -> `edu-exe-runner` -> `Edu Store & Tối ưu HDD`):**
-   - Trên Windows:
-     ```powershell
-     powershell -ExecutionPolicy Bypass -File scripts\run_demo.ps1 -Fast
-     ```
-   - Trên Linux:
-     ```bash
-     bash scripts/run_demo.sh --fast
-     ```
-
-3. **Mở Kho Phần Mềm (`Edu Store`) & Giao diện Windows Preview (`EduOS Desktop`):**
+2. **Mở TrueOS Store, TrueCode IDE & Màn hình TrueOS Desktop (kèm hiệu ứng Loading Screen):**
    ```powershell
-   python edu-store-web\server.py --port 8090
+   python edu-store-web/server.py --port 8090
    ```
-   - Kho phần mềm **Edu Store**: [http://127.0.0.1:8090/](http://127.0.0.1:8090/)
-   - Mô phỏng **EduOS Desktop chuẩn Windows**: [http://127.0.0.1:8090/desktop](http://127.0.0.1:8090/desktop)
+   - **TrueOS Store**: `http://127.0.0.1:8090/`
+   - **TrueOS Desktop & Loading Screen**: `http://127.0.0.1:8090/desktop`
+   - **TrueCode IDE**: `http://127.0.0.1:8090/desktop#ide`
+3. **Khởi chạy Live ISO trên QEMU + noVNC (`-vga vmware`):**
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File iso-builder/scripts/start_novnc_vm.ps1 -IsoPath D:\TrueEdu-ISO\TrueOS-v1.0-amd64.iso
+   ```

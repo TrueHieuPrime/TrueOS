@@ -1,8 +1,8 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=EduCode IDE
-Comment=Trinh soan thao & chay thu Python, HTML/CSS cho hoc sinh (Google Sans Code)
+Name=TrueCode IDE
+Comment=Trinh soan thao & chay thu Python, HTML/CSS tren TrueOS (Google Sans Code)
 Exec=edu-ide-launch
 Icon=accessories-text-editor
 Terminal=false

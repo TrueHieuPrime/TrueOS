@@ -280,6 +280,12 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
             if p == "/data/catalog.json":
                 self._send_file(paths.catalog_path, "application/json; charset=utf-8")
                 return
+            if p == "/trueos-logo.png":
+                self._send_file(paths.public_dir / "trueos-logo.png", "image/png")
+                return
+            if p == "/trueos-mark.png":
+                self._send_file(paths.public_dir / "trueos-mark.png", "image/png")
+                return
             if p.startswith("/fonts/"):
                 name = p[len("/fonts/"):]
                 # Only plain font filenames, no traversal
@@ -579,7 +585,11 @@ def run_self_check() -> int:
         try:
             base = f"http://127.0.0.1:{port}"
             with urllib.request.urlopen(f"{base}/", timeout=5) as r:
-                assert r.status == 200 and "Edu Store" in r.read().decode("utf-8")
+                assert r.status == 200 and "TrueOS Store" in r.read().decode("utf-8")
+            with urllib.request.urlopen(f"{base}/trueos-logo.png", timeout=5) as r:
+                assert r.status == 200 and len(r.read()) > 10000
+            with urllib.request.urlopen(f"{base}/trueos-mark.png", timeout=5) as r:
+                assert r.status == 200 and len(r.read()) > 5000
             with urllib.request.urlopen(f"{base}/api/catalog", timeout=5) as r:
                 cat = json.loads(r.read().decode("utf-8"))
                 assert len(cat["apps"]) >= 16
@@ -611,14 +621,16 @@ def run_self_check() -> int:
 
             ide_py = post("/api/ide/run", {"language": "python", "code": "print(2 + 40)"})
             assert ide_py["ok"] is True and "42" in ide_py["stdout"]
-            ide_html = post("/api/ide/run", {"language": "html", "code": "<h1>EduOS</h1>"})
+            ide_html = post("/api/ide/run", {"language": "html", "code": "<h1>TrueOS</h1>"})
             assert ide_html["ok"] is True and ide_html["preview_supported"] is True
 
             if real.desktop_preview_path.exists():
                 with urllib.request.urlopen(f"{base}/desktop", timeout=5) as r:
-                    assert r.status == 200 and "EduOS Desktop" in r.read().decode("utf-8")
+                    desk_html = r.read().decode("utf-8")
+                    assert r.status == 200 and "TrueOS Desktop" in desk_html
+                    assert "TrueOS Powered by Deepin" in desk_html
 
-            print(f"[edu-store-web Check] OK (HTTP 200 tren tat ca endpoint, port={port})")
+            print(f"[trueos-store-web Check] OK (HTTP 200 tren tat ca endpoint, port={port})")
             return 0
         finally:
             server.shutdown()
@@ -626,7 +638,7 @@ def run_self_check() -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Edu Store Web Server")
+    parser = argparse.ArgumentParser(description="TrueOS Store Web Server")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--open", action="store_true")
@@ -644,13 +656,13 @@ def main() -> None:
         create_handler(paths, allow_live_apt=args.allow_live_apt),
     )
     url = f"http://{args.host}:{args.port}/"
-    print(f"Edu Store Web dang chay tai: {url} (Desktop Preview: {url}desktop)")
+    print(f"TrueOS Store Web dang chay tai: {url} (Desktop Preview: {url}desktop)")
     if args.open:
         webbrowser.open(url)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nDa dung Edu Store Web.")
+        print("\nDa dung TrueOS Store Web.")
     finally:
         server.server_close()
 

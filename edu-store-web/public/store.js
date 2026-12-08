@@ -214,7 +214,7 @@ function renderView() {
     hero.style.display = 'flex';
     headEl.style.display = 'none';
     titleEl.textContent = STORE.currentSubject === 'Tất cả'
-      ? 'Kho Phần Mềm Học Tập EduOS'
+      ? 'Kho Phần Mềm Học Tập TrueOS'
       : 'Chuyên mục: ' + STORE.currentSubject;
     subEl.textContent = 'Hiển thị ' + apps.length + ' phần mềm kiểm tra tương thích Intel i3-7100 - 4GB RAM - 1TB HDD.';
   }
@@ -472,19 +472,19 @@ function downloadLabScript() {
   var lines = [
     '#!/usr/bin/env sh',
     'set -eu',
-    '# Kịch bản cài đặt hàng loạt cho phòng tin học EduOS (i3-7100 / 4GB RAM / 1TB HDD)',
+    '# Kịch bản cài đặt hàng loạt cho phòng tin học TrueOS (i3-7100 / 4GB RAM / 1TB HDD)',
     ''
   ];
   if (aptPkgs.length > 0) {
     lines.push('sudo apt-get update && sudo apt-get install -y --no-install-recommends ' + aptPkgs.join(' '));
   }
   exeApps.forEach(function (exe) {
-    lines.push('edu-exe-runner "/opt/eduos/apps/' + exe + '" --low-ram --dry-run');
+    lines.push('edu-exe-runner "/opt/trueos/apps/' + exe + '" --low-ram --dry-run');
   });
   var blob = new Blob([lines.join('\n') + '\n'], { type: 'text/x-shellscript' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'cai_phong_may_eduos.sh';
+  a.download = 'cai_phong_may_trueos.sh';
   a.click();
   URL.revokeObjectURL(a.href);
 }

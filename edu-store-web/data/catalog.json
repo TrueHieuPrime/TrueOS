@@ -16,14 +16,14 @@
       "grades": "10, 11, 12",
       "icon_key": "math",
       "summary": "Vẽ đồ thị hàm số, hình học phẳng và hình học không gian Oxyz tiếng Việt.",
-      "description": "Phiên bản Windows quen thuộc với giáo viên và học sinh THPT Việt Nam. Được EduOS tự động cô lập trong Wine prefix riêng, cấu hình locale vi_VN.UTF-8 và tắt cache shader để bảo vệ ổ HDD 1TB.",
+      "description": "Phiên bản Windows quen thuộc với giáo viên và học sinh THPT Việt Nam. Được TrueOS tự động cô lập trong Wine prefix riêng, cấu hình locale vi_VN.UTF-8 và tắt cache shader để bảo vệ ổ HDD 1TB.",
       "features": [
         "Vẽ đồ thị 2D/3D, khảo sát hàm số lớp 10–12",
         "Hỗ trợ giao diện và gõ công thức Tiếng Việt đầy đủ",
-        "Tạo shortcut 1 chạm ngay trên Desktop EduOS"
+        "Tạo shortcut 1 chạm ngay trên Desktop TrueOS"
       ],
       "install_guide": [
-        "Nhấn 'Tải / Cài đặt ngay' trên Edu Store.",
+        "Nhấn 'Tải / Cài đặt ngay' trên TrueOS Store.",
         "edu-exe-runner tự tạo sandbox riêng tại ~/.local/share/eduos/prefixes/geogebra-vn-setup/.",
         "Lần sau mở trực tiếp bằng biểu tượng ngoài màn hình, không cần gõ lệnh."
       ]
@@ -196,7 +196,7 @@
         "Tích hợp sẵn Python 3"
       ],
       "install_guide": [
-        "Cài sẵn trong EduOS hoặc nhấn 'Tải / Cài đặt ngay' để cập nhật."
+        "Cài sẵn trong TrueOS hoặc nhấn 'Tải / Cài đặt ngay' để cập nhật."
       ]
     },
     {
@@ -213,7 +213,7 @@
       "grades": "10, 11, 12",
       "icon_key": "code",
       "summary": "Biên dịch C/C++ quen thuộc dùng luyện thi học sinh giỏi Tin học.",
-      "description": "Đáp ứng thói quen sử dụng Dev-C++ của học sinh đội tuyển Tin học THPT khi chuyển từ Windows sang EduOS mà không cần làm quen công cụ mới.",
+      "description": "Đáp ứng thói quen sử dụng Dev-C++ của học sinh đội tuyển Tin học THPT khi chuyển từ Windows sang TrueOS mà không cần làm quen công cụ mới.",
       "features": [
         "Tích hợp sẵn trình biên dịch MinGW GCC",
         "Giao diện giống hệt bản Windows phòng tin",

@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>EduOS Desktop — Deepin 23 DDE</title>
+<title>TrueOS Desktop — Powered by Deepin</title>
+<link rel="icon" type="image/png" href="/trueos-mark.png" />
 <style>
 /* ============ FONTS ============ */
 @font-face {
@@ -313,9 +314,143 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
 .quick-actions button:hover { border-color: var(--accent); color: var(--accent); }
 .user-chip { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 10px; background: var(--tile); font-size: 12.5px; font-weight: 600; }
 .user-chip .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+
+/* ============ ANIMATED TRUEOS LOADING SCREEN (ZERO BLUR) ============ */
+#trueosBootSplash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: radial-gradient(circle at 50% 41%, #162744 0%, #0d1119 56%, #080a0f 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+#trueosBootSplash.hide {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+.splash-stage {
+  position: relative;
+  width: 320px;
+  height: 320px;
+  display: grid;
+  place-items: center;
+}
+.splash-aura {
+  position: absolute;
+  width: 310px;
+  height: 310px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(44, 167, 248, 0.24) 0%, rgba(0, 201, 188, 0.10) 44%, rgba(13, 17, 25, 0) 72%);
+  opacity: 0;
+  animation: trueosAuraArrive 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+             trueosAuraPulse 2.6s ease-in-out 0.95s infinite alternate;
+}
+.splash-ring {
+  position: absolute;
+  width: 264px;
+  height: 264px;
+  border-radius: 50%;
+  border: 1px solid rgba(44, 167, 248, 0.24);
+  opacity: 0;
+  animation: trueosRingExpand 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
+}
+.splash-logo {
+  position: relative;
+  z-index: 2;
+  width: 224px;
+  height: 224px;
+  object-fit: contain;
+  opacity: 0;
+  animation: trueosLogoArrive 0.92s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards;
+}
+.splash-progress-track {
+  width: 220px;
+  height: 5px;
+  border-radius: 999px;
+  background: #1e2636;
+  overflow: hidden;
+  margin-top: 8px;
+  opacity: 0;
+  animation: trueosCreditRise 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards;
+}
+.splash-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1d72f5 0%, #2ca7f8 55%, #00c9bc 100%);
+  animation: trueosProgressFill 1.85s cubic-bezier(0.32, 0.72, 0, 1) 0.3s forwards;
+}
+.splash-credit {
+  position: absolute;
+  bottom: 42px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: 0.35px;
+  color: #dce6f5;
+  opacity: 0;
+  animation: trueosCreditRise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.34s forwards;
+}
+.splash-credit-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00c9bc;
+  box-shadow: 0 0 0 4px rgba(0, 201, 188, 0.16);
+}
+@keyframes trueosLogoArrive {
+  0% { opacity: 0; transform: translateY(32px) scale(0.82); }
+  68% { opacity: 1; transform: translateY(-4px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes trueosAuraArrive {
+  0% { opacity: 0; transform: scale(0.65); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes trueosAuraPulse {
+  0% { transform: scale(0.96); opacity: 0.78; }
+  100% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes trueosRingExpand {
+  0% { opacity: 0; transform: scale(0.72); }
+  55% { opacity: 0.85; }
+  100% { opacity: 0.32; transform: scale(1.05); }
+}
+@keyframes trueosCreditRise {
+  0% { opacity: 0; transform: translateY(16px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes trueosProgressFill {
+  0% { width: 0%; }
+  100% { width: 100%; }
+}
 </style>
 </head>
 <body data-theme="dark">
+
+<div id="trueosBootSplash" title="Nhấn để vào ngay TrueOS Desktop">
+  <div class="splash-stage" id="splashStage">
+    <div class="splash-aura"></div>
+    <div class="splash-ring"></div>
+    <img class="splash-logo" src="/trueos-logo.png" alt="TrueOS Logo" />
+  </div>
+  <div class="splash-progress-track">
+    <div class="splash-progress-fill"></div>
+  </div>
+  <div class="splash-credit">
+    <span class="splash-credit-dot"></span>
+    <span>TrueOS Powered by Deepin</span>
+  </div>
+</div>
 
 <div id="wallpaper">
   <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -344,7 +479,10 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
 </div>
 
 <div id="desktop">
-  <div class="brand-badge"><span class="dot"></span>EduOS Desktop <small>· Deepin 23</small></div>
+  <div class="brand-badge" id="replaySplashBadge" style="cursor:pointer" title="Nhấn để xem lại hiệu ứng TrueOS Loading Screen">
+    <img src="/trueos-mark.png" alt="TrueOS" style="width:18px;height:18px;object-fit:contain" />
+    TrueOS Desktop <small>· Powered by Deepin</small>
+  </div>
   <div class="shortcut-col" id="shortcutCol"></div>
 </div>
 
@@ -353,14 +491,15 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
   <div class="launcher-grid" id="launcherGrid"></div>
   <div class="quick-actions">
     <button data-quick="focus">⏱ Bắt đầu tập trung 45p</button>
-    <button data-quick="ide">⌨ Mở EduCode IDE</button>
+    <button data-quick="ide">⌨ Mở TrueCode IDE</button>
+    <button data-quick="splash">✨ Xem hiệu ứng Boot Loading Screen</button>
   </div>
-  <div class="user-chip"><span class="avatar">H</span>hocsinh</div>
+  <div class="user-chip"><span class="avatar">H</span>hocsinh · TrueOS</div>
 </div>
 
 <div id="dock">
-  <button class="dock-item" id="launcherBtn" title="Trình khởi chạy">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="7" r="2.2"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg>
+  <button class="dock-item" id="launcherBtn" title="Trình khởi chạy TrueOS">
+    <img src="/trueos-mark.png" alt="TrueOS" style="width:24px;height:24px;object-fit:contain" />
   </button>
   <div class="dock-sep"></div>
   <div id="dockApps" style="display:flex;gap:4px"></div>
@@ -376,8 +515,8 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
 
 <script>
 const APPS = [
-  { id:'win-store', name:'Edu Store', icon:'store' },
-  { id:'win-ide', name:'EduCode IDE', icon:'ide' },
+  { id:'win-store', name:'TrueOS Store', icon:'store' },
+  { id:'win-ide', name:'TrueCode IDE', icon:'ide' },
   { id:'win-focus', name:'Focus Guard', icon:'focus' },
   { id:'win-exe', name:'Chạy .exe', icon:'exe' },
   { id:'win-hw', name:'Tối ưu máy', icon:'hw' }
@@ -498,6 +637,7 @@ document.getElementById('launcherSearch').addEventListener('input', e => {
 document.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.quick === 'ide') openWindow('win-ide');
   if (b.dataset.quick === 'focus') { openWindow('win-focus'); startFocus(45); }
+  if (b.dataset.quick === 'splash') playBootSplash();
   closeLauncher();
 }));
 document.getElementById('showDesktopBtn').addEventListener('click', () => {
@@ -506,8 +646,8 @@ document.getElementById('showDesktopBtn').addEventListener('click', () => {
 
 /* ---------- Window HTML injection ---------- */
 const winDefs = {
-  'win-store': { title:'Edu Store', icon:'store', body:`<iframe id="storeIframe" src="/" title="Edu Store"></iframe>` },
-  'win-ide': { title:'EduCode IDE', icon:'ide', body:`
+  'win-store': { title:'TrueOS Store', icon:'store', body:`<iframe id="storeIframe" src="/" title="TrueOS Store"></iframe>` },
+  'win-ide': { title:'TrueCode IDE', icon:'ide', body:`
     <div class="ide-toolbar">
       <select id="ideLang"><option value="python">python</option><option value="html">html</option></select>
       <select id="ideSnippet"><option value="py_basic">Python cơ bản</option><option value="py_algo">Kiểm tra số nguyên tố</option><option value="html_card">Trang giới thiệu</option></select>
@@ -567,7 +707,7 @@ Object.entries(winDefs).forEach(([id, def]) => {
 const SNIPPETS = {
   py_basic: `# Tính tổng và in bảng cửu chương\ntong = sum(range(1, 11))\nprint("Tổng 1..10 =", tong)\nfor i in range(1, 6):\n    print(f"3 x {i} = {3*i}")`,
   py_algo: `def la_nguyen_to(n):\n    if n < 2:\n        return False\n    for i in range(2, int(n**0.5) + 1):\n        if n % i == 0:\n            return False\n    return True\n\nfor n in range(1, 30):\n    if la_nguyen_to(n):\n        print(n, "là số nguyên tố")`,
-  html_card: `<!DOCTYPE html>\n<html lang="vi">\n<head><meta charset="utf-8"><style>\n  body { font-family: sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; height: 100vh; margin: 0; }\n  .card { background: #1e293b; padding: 28px 36px; border-radius: 18px; text-align: center; border: 1px solid #334155; }\n  h1 { color: #38bdf8; margin: 0 0 8px; }\n</style></head>\n<body><div class="card"><h1>Xin chào! 👋</h1><p>Mình là học sinh EduOS.</p></div></body>\n</html>`
+  html_card: `<!DOCTYPE html>\n<html lang="vi">\n<head><meta charset="utf-8"><style>\n  body { font-family: sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; height: 100vh; margin: 0; }\n  .card { background: #1e293b; padding: 28px 36px; border-radius: 18px; text-align: center; border: 1px solid #334155; }\n  h1 { color: #38bdf8; margin: 0 0 8px; }\n</style></head>\n<body><div class="card"><h1>Xin chào! 👋</h1><p>Mình đang lập trình trên TrueOS Powered by Deepin.</p></div></body>\n</html>`
 };
 const ideEditor = document.getElementById('ideEditor');
 const ideGutter = document.getElementById('ideGutter');
@@ -713,6 +853,25 @@ async function loadHw() {
     document.getElementById('hwToml').textContent = d.toml || '';
   } catch { box.innerHTML = '<span class="meta">Không tải được hồ sơ.</span>'; }
 }
+
+/* ---------- Boot Splash Entrance Animation ---------- */
+const bootSplash = document.getElementById('trueosBootSplash');
+let splashTimer = null;
+function hideBootSplash() {
+  if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
+  bootSplash.classList.add('hide');
+}
+function playBootSplash() {
+  if (splashTimer) clearTimeout(splashTimer);
+  // Clone inner contents to restart CSS keyframe animations cleanly from 0ms
+  const clone = bootSplash.innerHTML;
+  bootSplash.classList.remove('hide');
+  bootSplash.innerHTML = clone;
+  splashTimer = setTimeout(hideBootSplash, 2300);
+}
+bootSplash.addEventListener('click', hideBootSplash);
+document.getElementById('replaySplashBadge').addEventListener('click', playBootSplash);
+splashTimer = setTimeout(hideBootSplash, 2300);
 
 /* ---------- Startup ---------- */
 if (window.location.hash === '#ide') openWindow('win-ide');

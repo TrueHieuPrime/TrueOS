@@ -1,9 +1,10 @@
 param(
-    [string]$IsoPath = 'D:\TrueEdu-ISO\TrueEdu-OS-v1.0-amd64.iso',
+    [string]$IsoPath = 'D:\TrueEdu-ISO\TrueOS-v1.0-amd64.iso',
     [int]$VncPort = 5900,
     [int]$WebPort = 6080,
     [int]$RamMB = 4096,
-    [int]$Cpus = 2
+    [int]$Cpus = 2,
+    [string]$VgaType = 'vmware'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,22 +33,23 @@ function Build-QemuArgs {
         '-smp', "$Cpus",
         '-cdrom', $ResolvedIso,
         '-boot', 'd',
-        '-vga', 'std',
+        '-vga', $VgaType,
         '-usb',
         '-device', 'usb-tablet',
         '-device', 'virtio-net-pci,netdev=net0',
-        '-netdev', 'user,id=net0,hostfwd=tcp:127.0.0.1:8766-:8765',
+        '-netdev', 'user,id=net0,hostfwd=tcp:127.0.0.1:8091-:8090',
         '-vnc', "127.0.0.1:$VncDisplay"
     )
 }
 
-$logDir = Join-Path $env:TEMP 'trueedu-novnc'
+$logDir = Join-Path $env:TEMP 'trueos-novnc'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $errLog = Join-Path $logDir 'qemu-stderr.log'
 $outLog = Join-Path $logDir 'qemu-stdout.log'
 
-[Console]::WriteLine('=== TrueEdu OS QEMU + noVNC Launcher ===')
+[Console]::WriteLine('=== TrueOS (Powered by Deepin) QEMU + noVNC Launcher ===')
 [Console]::WriteLine("ISO      : $ResolvedIso")
+[Console]::WriteLine("VGA      : $VgaType (KMS + Xorg 2D safe)")
 [Console]::WriteLine("BIOS Dir : $BiosDir")
 [Console]::WriteLine('Thu khoi dong QEMU voi WHPX (tang toc phan cung)...')
 
@@ -71,7 +73,7 @@ if ($qemuProc.HasExited) {
 
 [Console]::WriteLine("QEMU dang chay (PID=$($qemuProc.Id), accel=$chosenAccel, VNC=127.0.0.1:$VncPort)")
 [Console]::WriteLine("Mo noVNC tai: http://127.0.0.1:$WebPort/vnc.html?autoconnect=true&resize=scale")
-[Console]::WriteLine("TrueEdu Hub (sau khi boot xong): http://127.0.0.1:8766/")
+[Console]::WriteLine("TrueOS Store (sau khi boot xong): http://127.0.0.1:8091/")
 [Console]::WriteLine('Nhan Ctrl+C de dung ca websockify va QEMU.')
 
 try {

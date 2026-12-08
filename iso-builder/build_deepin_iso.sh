@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# EduOS Deepin Edition ISO Remasterer
+# TrueOS v1.0 (Powered by Deepin) Live ISO Remasterer
 # Base OS: Official Deepin OS 23.1 Community (amd64, DDE — Deepin Desktop Environment)
-# Method : Download base ISO -> auto-detect squashfs path -> unsquashfs -> inject EduOS Rust binaries,
-#          standalone Edu Store (:8090), Bloom wallpapers, .exe MIME handler, DDE Efficient Mode &
-#          i3-7100/4GB/1TB HDD tuning -> mksquashfs (zstd) -> xorriso -boot_image any replay.
+# Fixes  :
+#   1. Animated Plymouth Loading Screen with transparent TrueOS logo + "TrueOS Powered by Deepin"
+#      injected into BOTH rootfs AND live/initrd-6.6 + live/initrd (including script.so).
+#   2. Zero Chinese (zh_CN): GRUB, ISOLINUX, /etc/default/locale, locale-gen, deepin-installer,
+#      fcitx5 (Unikey Vietnamese + English fallback, Sogou removed).
+#   3. Zero Black Screen on QEMU/noVNC/VM & Intel HD 630: X11 session forced, KWin XRender
+#      compositing disabled, automatic QT_QUICK_BACKEND=software inside VMs, auto-boot timeout.
 
 export DEBIAN_FRONTEND=noninteractive
 
@@ -13,23 +17,26 @@ WORK_DIR="${WORK_DIR:-/work}"
 PREBUILT_DIR="$WORK_DIR/iso-builder/prebuilt"
 OUT_DIR="$WORK_DIR/iso-builder/out"
 BASE_ISO_URL="${DEEPIN_ISO_URL:-https://mirrors.edge.kernel.org/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso}"
-BUILD_DIR="/tmp/eduos-deepin-build"
+BUILD_DIR="/tmp/trueos-deepin-build"
 BASE_ISO="$BUILD_DIR/deepin-base.iso"
 SQUASH_IN="$BUILD_DIR/filesystem.squashfs.orig"
 ROOTFS="$BUILD_DIR/squashfs-root"
 SQUASH_OUT="$BUILD_DIR/filesystem.squashfs"
-OUT_ISO="$OUT_DIR/EduOS-Deepin-v1.0-amd64.iso"
+ISO_NAME="TrueOS-v1.0-amd64.iso"
+OUT_ISO="$OUT_DIR/$ISO_NAME"
 
-echo "=== [1/7] Checking prebuilt EduOS Rust binaries ==="
+echo "=== [1/8] Checking prebuilt TrueOS Rust binaries ==="
 test -x "$PREBUILT_DIR/edu-exe-runner" || { echo "Missing edu-exe-runner" >&2; exit 1; }
 test -x "$PREBUILT_DIR/focus-guard" || { echo "Missing focus-guard" >&2; exit 1; }
 
-echo "=== [2/7] Installing ISO remastering tools (squashfs-tools, xorriso, dosfstools, mtools, curl, pillow) ==="
+echo "=== [2/8] Installing ISO remastering tools (squashfs-tools, xorriso, cpio, gzip, pillow) ==="
 apt-get update
 apt-get install -y --no-install-recommends \
     ca-certificates \
+    cpio \
     curl \
     dosfstools \
+    gzip \
     mtools \
     rsync \
     squashfs-tools \
@@ -41,15 +48,14 @@ apt-get install -y --no-install-recommends \
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR" "$OUT_DIR"
 
-echo "=== [3/7] Downloading official Deepin OS 23.1 base ISO ==="
+echo "=== [3/8] Downloading official Deepin OS 23.1 base ISO ==="
 echo "Source: $BASE_ISO_URL"
 curl -fL --retry 3 --retry-delay 5 -o "$BASE_ISO" "$BASE_ISO_URL"
 ls -lh "$BASE_ISO"
 
-echo "=== [4/7] Detecting and extracting SquashFS from Deepin ISO ==="
+echo "=== [4/8] Detecting and extracting SquashFS from Deepin ISO ==="
 ISO_SQUASH_PATH="$(xorriso -indev "$BASE_ISO" -find / -name '*squashfs*' 2>/dev/null | grep -E "filesystem\.squashfs|root\.squashfs" | head -n 1 | tr -d "'")"
 if [[ -z "${ISO_SQUASH_PATH}" ]]; then
-    echo "Listing ISO /live contents for diagnostics:"
     xorriso -indev "$BASE_ISO" -ls /live 2>/dev/null || true
     echo "ERROR: Could not locate SquashFS inside Deepin ISO!" >&2
     exit 1
@@ -59,28 +65,37 @@ xorriso -osirrox on -indev "$BASE_ISO" -extract "$ISO_SQUASH_PATH" "$SQUASH_IN"
 unsquashfs -d "$ROOTFS" "$SQUASH_IN"
 rm -f "$SQUASH_IN"
 
-echo "=== [5/7] Injecting EduOS binaries, Edu Store Web (:8090), Bloom branding & i3-7100/4GB/HDD tuning ==="
+echo "=== [5/8] Injecting TrueOS branding, Google Sans, Store/IDE (:8090), Locale & Graphics fixes ==="
 mkdir -p \
     "$ROOTFS/usr/local/bin" \
     "$ROOTFS/usr/local/share/fonts/google-sans" \
     "$ROOTFS/etc/fonts/conf.d" \
-    "$ROOTFS/opt/eduos" \
+    "$ROOTFS/opt/trueos" \
     "$ROOTFS/etc/systemd/system/multi-user.target.wants" \
     "$ROOTFS/etc/systemd/journald.conf.d" \
     "$ROOTFS/etc/sysctl.d" \
     "$ROOTFS/etc/xdg/autostart" \
+    "$ROOTFS/etc/profile.d" \
+    "$ROOTFS/etc/X11/xorg.conf.d" \
+    "$ROOTFS/etc/lightdm/lightdm.conf.d" \
+    "$ROOTFS/etc/deepin-installer" \
+    "$ROOTFS/etc/plymouth" \
+    "$ROOTFS/usr/share/plymouth/themes/trueos" \
     "$ROOTFS/usr/share/applications" \
     "$ROOTFS/usr/share/backgrounds/deepin" \
     "$ROOTFS/usr/share/pixmaps" \
     "$ROOTFS/etc/skel/Desktop" \
-    "$ROOTFS/etc/skel/.config" \
+    "$ROOTFS/etc/skel/.config/fcitx5" \
     "$ROOTFS/etc/chromium/policies/managed" \
     "$ROOTFS/etc/opt/chrome/policies/managed" \
     "$ROOTFS/etc/firefox/policies"
 
-# System-wide Google Sans + Google Sans Code fonts + fontconfig defaults
+# Keep /opt/eduos symlink to /opt/trueos for backward compatibility
+ln -sfn /opt/trueos "$ROOTFS/opt/eduos"
+
+# 5.1 System-wide Google Sans + Google Sans Code fonts
 cp "$WORK_DIR/edu-store-web/public/fonts/"GoogleSans*.ttf "$ROOTFS/usr/local/share/fonts/google-sans/"
-cat > "$ROOTFS/etc/fonts/conf.d/60-eduos-google-sans.conf" <<'EOF'
+cat > "$ROOTFS/etc/fonts/conf.d/60-trueos-google-sans.conf" <<'EOF'
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
 <fontconfig>
@@ -101,29 +116,192 @@ cat > "$ROOTFS/etc/fonts/conf.d/60-eduos-google-sans.conf" <<'EOF'
 </fontconfig>
 EOF
 
-# Rust binaries
+# 5.2 Rust binaries
 cp "$PREBUILT_DIR/edu-exe-runner" "$ROOTFS/usr/local/bin/edu-exe-runner"
 cp "$PREBUILT_DIR/focus-guard" "$ROOTFS/usr/local/bin/focus-guard"
 chmod 0755 "$ROOTFS/usr/local/bin/edu-exe-runner" "$ROOTFS/usr/local/bin/focus-guard"
 
-# EduOS standalone App Store, configs & scripts (Zero-AI)
-rsync -a --exclude '__pycache__' --exclude '.runtime' "$WORK_DIR/edu-store-web" "$ROOTFS/opt/eduos/"
-rsync -a "$WORK_DIR/desktop-winlike" "$ROOTFS/opt/eduos/"
-rsync -a "$WORK_DIR/desktop-deepin" "$ROOTFS/opt/eduos/"
-rsync -a "$WORK_DIR/config" "$ROOTFS/opt/eduos/"
-rsync -a --exclude '.demo_runtime' "$WORK_DIR/demo-kit" "$ROOTFS/opt/eduos/"
-rsync -a "$WORK_DIR/scripts" "$ROOTFS/opt/eduos/"
-chmod +x "$ROOTFS/opt/eduos/desktop-winlike/scripts/"*.sh "$ROOTFS/opt/eduos/desktop-deepin/"*.sh "$ROOTFS/opt/eduos/scripts/run_demo.sh"
+# 5.3 TrueOS standalone App Store, IDE, Desktop Preview & configs
+rsync -a --exclude '__pycache__' --exclude '.runtime' "$WORK_DIR/edu-store-web" "$ROOTFS/opt/trueos/"
+rsync -a "$WORK_DIR/desktop-winlike" "$ROOTFS/opt/trueos/"
+rsync -a "$WORK_DIR/desktop-deepin" "$ROOTFS/opt/trueos/"
+rsync -a "$WORK_DIR/config" "$ROOTFS/opt/trueos/"
+rsync -a --exclude '.demo_runtime' "$WORK_DIR/demo-kit" "$ROOTFS/opt/trueos/"
+rsync -a "$WORK_DIR/scripts" "$ROOTFS/opt/trueos/"
+chmod +x "$ROOTFS/opt/trueos/desktop-winlike/scripts/"*.sh "$ROOTFS/opt/trueos/desktop-deepin/"*.sh "$ROOTFS/opt/trueos/scripts/run_demo.sh"
 
-# Generate Bloom wallpapers & icons (pure Pillow, no numpy)
-python3 "$WORK_DIR/iso-builder/assets/generate_branding.py" --out-dir /tmp/eduos-branding
-cp /tmp/eduos-branding/eduos-bloom-light.png "$ROOTFS/usr/share/backgrounds/deepin/eduos-bloom-light.png"
-cp /tmp/eduos-branding/eduos-bloom-dark.png "$ROOTFS/usr/share/backgrounds/deepin/eduos-bloom-dark.png"
-cp /tmp/eduos-branding/eduos-start.png "$ROOTFS/usr/share/pixmaps/"
-cp /tmp/eduos-branding/eduos-avatar.png "$ROOTFS/usr/share/pixmaps/"
+# 5.4 Generate TrueOS wallpapers, icons, boot splash & animated Plymouth theme
+BRAND_OUT="$BUILD_DIR/trueos-branding"
+python3 "$WORK_DIR/iso-builder/assets/generate_branding.py" --out-dir "$BRAND_OUT"
+cp "$BRAND_OUT/trueos-bloom-light.png" "$ROOTFS/usr/share/backgrounds/deepin/trueos-bloom-light.png"
+cp "$BRAND_OUT/trueos-bloom-dark.png" "$ROOTFS/usr/share/backgrounds/deepin/trueos-bloom-dark.png"
+# Override Deepin default desktop wallpaper symlink if present
+if [ -d "$ROOTFS/usr/share/wallpapers/deepin" ]; then
+    cp "$BRAND_OUT/trueos-bloom-dark.png" "$ROOTFS/usr/share/wallpapers/deepin/desktop.jpg" || true
+    cp "$BRAND_OUT/trueos-bloom-dark.png" "$ROOTFS/usr/share/wallpapers/deepin/desktop.png" || true
+fi
+cp "$BRAND_OUT/trueos-start.png" "$ROOTFS/usr/share/pixmaps/trueos-start.png"
+cp "$BRAND_OUT/trueos-avatar.png" "$ROOTFS/usr/share/pixmaps/trueos-avatar.png"
 
-# Hardware optimizations for Intel i3-7100 | 4GB RAM | 1TB HDD
-cat > "$ROOTFS/etc/sysctl.d/99-eduos-lab-hdd.conf" <<'EOF'
+# Install animated Plymouth theme ("TrueOS Powered by Deepin")
+cp -a "$BRAND_OUT/plymouth/"* "$ROOTFS/usr/share/plymouth/themes/trueos/"
+if [ -d "$ROOTFS/usr/share/plymouth/themes/deepin-logo" ]; then
+    cp "$BRAND_OUT/plymouth/logo.png" "$ROOTFS/usr/share/plymouth/themes/deepin-logo/logo.png" || true
+fi
+cat > "$ROOTFS/etc/plymouth/plymouthd.conf" <<'EOF'
+[Daemon]
+Theme=trueos
+ShowDelay=0
+DeviceTimeout=8
+EOF
+ln -sfn /usr/share/plymouth/themes/trueos/trueos.plymouth "$ROOTFS/etc/alternatives/default.plymouth"
+
+# 5.5 OS Branding (preserve ID=deepin & VERSION_CODENAME for APT compatibility)
+if [ -f "$ROOTFS/etc/os-release" ]; then
+    sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="TrueOS 1.0 (Powered by Deepin)"/' "$ROOTFS/etc/os-release"
+    sed -i 's/^NAME=.*/NAME="TrueOS"/' "$ROOTFS/etc/os-release"
+fi
+if [ -f "$ROOTFS/usr/lib/os-release" ]; then
+    sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="TrueOS 1.0 (Powered by Deepin)"/' "$ROOTFS/usr/lib/os-release"
+    sed -i 's/^NAME=.*/NAME="TrueOS"/' "$ROOTFS/usr/lib/os-release"
+fi
+
+# 5.6 Eliminate Chinese (zh_CN) -> Lock default locale to Vietnamese + English fallback
+if [ -f "$ROOTFS/etc/locale.gen" ]; then
+    sed -i 's/^zh_CN/# zh_CN/g' "$ROOTFS/etc/locale.gen"
+    sed -i 's/^# *vi_VN\.UTF-8 UTF-8/vi_VN.UTF-8 UTF-8/g' "$ROOTFS/etc/locale.gen"
+    sed -i 's/^# *en_US\.UTF-8 UTF-8/en_US.UTF-8 UTF-8/g' "$ROOTFS/etc/locale.gen"
+fi
+grep -q "^vi_VN.UTF-8 UTF-8" "$ROOTFS/etc/locale.gen" 2>/dev/null || echo "vi_VN.UTF-8 UTF-8" >> "$ROOTFS/etc/locale.gen"
+grep -q "^en_US.UTF-8 UTF-8" "$ROOTFS/etc/locale.gen" 2>/dev/null || echo "en_US.UTF-8 UTF-8" >> "$ROOTFS/etc/locale.gen"
+
+cat > "$ROOTFS/etc/default/locale" <<'EOF'
+LANG=vi_VN.UTF-8
+LANGUAGE=vi_VN:vi:en_US:en
+LC_ALL=vi_VN.UTF-8
+EOF
+cp "$ROOTFS/etc/default/locale" "$ROOTFS/etc/locale.conf"
+
+cat > "$ROOTFS/etc/profile.d/trueos-locale.sh" <<'EOF'
+export LANG=vi_VN.UTF-8
+export LANGUAGE=vi_VN:vi:en_US:en
+EOF
+chmod 0644 "$ROOTFS/etc/profile.d/trueos-locale.sh"
+echo "Asia/Ho_Chi_Minh" > "$ROOTFS/etc/timezone"
+ln -sfn /usr/share/zoneinfo/Asia/Ho_Chi_Minh "$ROOTFS/etc/localtime"
+
+# Patch Deepin Installer defaults from zh_CN -> en_US / vi_VN & Asia/Ho_Chi_Minh
+cat > "$ROOTFS/etc/deepin-installer/deepin-installer.conf" <<'EOF'
+DI_LOCALE="vi_VN.UTF-8"
+DI_TIMEZONE="Asia/Ho_Chi_Minh"
+DI_LIVE_USER="hocsinh"
+EOF
+cp "$ROOTFS/etc/deepin-installer/deepin-installer.conf" "$ROOTFS/etc/deepin-installer.conf"
+
+if [ -d "$ROOTFS/usr/share/deepin-installer" ]; then
+    find "$ROOTFS/usr/share/deepin-installer" -type f \( -name '*.ini' -o -name '*.conf' -o -name '*.json' \) -exec \
+        sed -i 's/zh_CN\.UTF-8/vi_VN.UTF-8/g; s/"zh_CN"/"en_US"/g; s/=zh_CN/=en_US/g; s/Asia\/Shanghai/Asia\/Ho_Chi_Minh/g' {} + || true
+fi
+
+# Remove Sogou Chinese IME autostart & Chinese manual shortcuts; set Fcitx5 to US + Unikey
+rm -f \
+    "$ROOTFS/etc/xdg/autostart/"*sogou* \
+    "$ROOTFS/usr/share/applications/"*sogou* \
+    "$ROOTFS/usr/share/applications/deepin-manual.desktop" \
+    "$ROOTFS/etc/skel/Desktop/"*deepin* \
+    "$ROOTFS/etc/skel/Desktop/"*uos* || true
+
+cat > "$ROOTFS/etc/skel/.config/fcitx5/profile" <<'EOF'
+[Groups/0]
+Name=TrueOS
+Default Layout=us
+DefaultIM=unikey
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[Groups/0/Items/1]
+Name=unikey
+Layout=
+
+[GroupOrder]
+0=TrueOS
+EOF
+
+# 5.7 Fix Black Screen in QEMU/noVNC/VirtualBox & optimize KWin on Intel HD 630
+cat > "$ROOTFS/etc/xdg/kwinrc" <<'EOF'
+[Compositing]
+Backend=XRender
+Enabled=false
+GLCore=false
+OpenGLIsUnsafe=true
+WindowsBlockCompositing=true
+
+[Plugins]
+blurEnabled=false
+kwin4_effect_blurEnabled=false
+EOF
+cp "$ROOTFS/etc/xdg/kwinrc" "$ROOTFS/etc/skel/.config/kwinrc"
+
+# Disable X11 screen blanking / DPMS black screen
+cat > "$ROOTFS/etc/X11/xorg.conf.d/90-trueos-nodpms.conf" <<'EOF'
+Section "ServerFlags"
+    Option "BlankTime" "0"
+    Option "StandbyTime" "0"
+    Option "SuspendTime" "0"
+    Option "OffTime" "0"
+    Option "DPMS" "false"
+EndSection
+EOF
+
+# Detect X11 session name in /usr/share/xsessions (force X11 over Wayland/Treeland in VMs)
+XSESSION_NAME="deepin"
+if [ -d "$ROOTFS/usr/share/xsessions" ]; then
+    DETECTED_XS="$(find "$ROOTFS/usr/share/xsessions" -maxdepth 1 -name '*.desktop' | sort | head -n 1)"
+    if [ -n "$DETECTED_XS" ]; then
+        XSESSION_NAME="$(basename "$DETECTED_XS" .desktop)"
+    fi
+fi
+echo "Detected X11 session for LightDM: $XSESSION_NAME"
+
+cat > "$ROOTFS/etc/lightdm/lightdm.conf.d/99-trueos-live.conf" <<EOF
+[Seat:*]
+user-session=$XSESSION_NAME
+autologin-user-timeout=0
+xserver-command=X -s 0 -dpms
+EOF
+
+# Automatic software Qt Quick rendering inside QEMU/VirtualBox/VMware to prevent QML OpenGL black screen
+cat > "$ROOTFS/etc/profile.d/trueos-gfx-safe.sh" <<'EOF'
+export KWIN_COMPOSE=N
+export KWIN_DIRECT_GL=0
+export QSG_RENDER_LOOP=basic
+if [ -r /sys/class/dmi/id/sys_vendor ] || [ -r /sys/class/dmi/id/product_name ]; then
+    _DMI="$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null || true)"
+    case "$_DMI" in
+        *QEMU*|*Bochs*|*VirtualBox*|*innotek*|*VMware*|*KVM*)
+            export QT_QUICK_BACKEND=software
+            export LIBGL_ALWAYS_SOFTWARE=1
+            ;;
+    esac
+fi
+EOF
+chmod 0644 "$ROOTFS/etc/profile.d/trueos-gfx-safe.sh"
+
+# LightDM greeter wrapper hook for VM software rendering
+if [ -f "$ROOTFS/etc/lightdm/lightdm-deepin-greeter.conf" ] || [ -d "$ROOTFS/etc/deepin" ]; then
+    mkdir -p "$ROOTFS/etc/systemd/system/lightdm.service.d"
+    cat > "$ROOTFS/etc/systemd/system/lightdm.service.d/99-trueos-vm-gfx.conf" <<'EOF'
+[Service]
+Environment="KWIN_COMPOSE=N"
+Environment="QSG_RENDER_LOOP=basic"
+Environment="QT_QUICK_BACKEND=software"
+EOF
+fi
+
+# 5.8 Hardware optimizations for Intel i3-7100 | 4GB RAM | 1TB HDD
+cat > "$ROOTFS/etc/sysctl.d/99-trueos-lab-hdd.conf" <<'EOF'
 vm.swappiness=15
 vm.vfs_cache_pressure=75
 vm.dirty_ratio=15
@@ -132,7 +310,7 @@ vm.dirty_writeback_centisecs=1500
 vm.page-cluster=0
 EOF
 
-cat > "$ROOTFS/etc/systemd/journald.conf.d/99-eduos-volatile.conf" <<'EOF'
+cat > "$ROOTFS/etc/systemd/journald.conf.d/99-trueos-volatile.conf" <<'EOF'
 [Journal]
 Storage=volatile
 RuntimeMaxUse=32M
@@ -148,37 +326,41 @@ swap-priority = 100
 EOF
 
 cat >> "$ROOTFS/etc/environment" <<'EOF'
+LANG=vi_VN.UTF-8
+LANGUAGE=vi_VN:vi:en_US:en
 WINEDEBUG=-all
 MESA_GLSL_CACHE_DISABLE=1
 WINE_LARGE_ADDRESS_AWARE=0
+KWIN_COMPOSE=N
+QSG_RENDER_LOOP=basic
 EDUOS_LOW_RAM=1
-EDUOS_HDD_OPTIMIZED=1
+TRUEOS_LOW_RAM=1
+TRUEOS_HDD_OPTIMIZED=1
 EOF
 
-# Edu Store systemd service (0.0.0.0:8090 for both in-VM browser and QEMU hostfwd)
-cat > "$ROOTFS/etc/systemd/system/edu-store.service" <<'EOF'
+# 5.9 TrueOS Store & Desktop Web Service (:8090)
+cat > "$ROOTFS/etc/systemd/system/trueos-store.service" <<'EOF'
 [Unit]
-Description=EduOS Standalone App Store & Desktop Preview Web Service
+Description=TrueOS Standalone App Store, TrueCode IDE & Desktop Web Service
 After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/eduos
-ExecStart=/usr/bin/python3 /opt/eduos/edu-store-web/server.py --host 0.0.0.0 --port 8090
+WorkingDirectory=/opt/trueos
+ExecStart=/usr/bin/python3 /opt/trueos/edu-store-web/server.py --host 0.0.0.0 --port 8090
 Restart=always
 RestartSec=3
 
 [Install]
 WantedBy=multi-user.target
 EOF
-ln -sf /etc/systemd/system/edu-store.service "$ROOTFS/etc/systemd/system/multi-user.target.wants/edu-store.service"
+ln -sf /etc/systemd/system/trueos-store.service "$ROOTFS/etc/systemd/system/multi-user.target.wants/trueos-store.service"
 
-# Edu Store & EduCode IDE launchers (supports Deepin Browser / Chromium / Firefox / xdg-open)
 cat > "$ROOTFS/usr/local/bin/edu-store-launch" <<'EOF'
 #!/usr/bin/env sh
 URL="${1:-http://127.0.0.1:8090/}"
 if ! curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
-    nohup python3 /opt/eduos/edu-store-web/server.py --host 0.0.0.0 --port 8090 >/dev/null 2>&1 &
+    nohup python3 /opt/trueos/edu-store-web/server.py --host 0.0.0.0 --port 8090 >/dev/null 2>&1 &
     sleep 2
 fi
 for browser in org.deepin.browser browser chromium firefox xdg-open; do
@@ -188,22 +370,25 @@ for browser in org.deepin.browser browser chromium firefox xdg-open; do
 done
 EOF
 chmod 0755 "$ROOTFS/usr/local/bin/edu-store-launch"
+ln -sfn /usr/local/bin/edu-store-launch "$ROOTFS/usr/local/bin/trueos-store-launch"
 
 cat > "$ROOTFS/usr/local/bin/edu-ide-launch" <<'EOF'
 #!/usr/bin/env sh
 exec /usr/local/bin/edu-store-launch "http://127.0.0.1:8090/desktop#ide"
 EOF
 chmod 0755 "$ROOTFS/usr/local/bin/edu-ide-launch"
+ln -sfn /usr/local/bin/edu-ide-launch "$ROOTFS/usr/local/bin/trueos-ide-launch"
 
-cat > "$ROOTFS/usr/local/bin/eduos-autostart-browser.sh" <<'EOF'
+cat > "$ROOTFS/usr/local/bin/trueos-autostart-browser.sh" <<'EOF'
 #!/usr/bin/env sh
-# Apply Deepin DDE Dark Mode, Google Sans typography, Efficient Dock & Solid opacity (best-effort)
+xset s off -dpms 2>/dev/null || true
 gsettings set com.deepin.dde.appearance standard-font 'Google Sans' 2>/dev/null || true
 gsettings set com.deepin.dde.appearance monospace-font 'Google Sans Code' 2>/dev/null || true
 gsettings set com.deepin.dde.appearance gtk-theme 'deepin-dark' 2>/dev/null || true
 gsettings set com.deepin.dde.dock display-mode 'efficient' 2>/dev/null || true
 gsettings set com.deepin.dde.dock position 'bottom' 2>/dev/null || true
 gsettings set com.deepin.dde.appearance opacity 1.0 2>/dev/null || true
+gsettings set com.deepin.wrap.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/deepin/trueos-bloom-dark.png' 2>/dev/null || true
 
 for _ in $(seq 1 25); do
     if curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
@@ -213,10 +398,10 @@ for _ in $(seq 1 25); do
 done
 exec /usr/local/bin/edu-store-launch "http://127.0.0.1:8090/"
 EOF
-chmod 0755 "$ROOTFS/usr/local/bin/eduos-autostart-browser.sh"
+chmod 0755 "$ROOTFS/usr/local/bin/trueos-autostart-browser.sh"
 
-# Default browser homepage policies (Chromium/Deepin Browser + Firefox)
-cat > "$ROOTFS/etc/chromium/policies/managed/eduos-policy.json" <<'EOF'
+# Browser policies
+cat > "$ROOTFS/etc/chromium/policies/managed/trueos-policy.json" <<'EOF'
 {
   "HomepageLocation": "http://127.0.0.1:8090/",
   "HomepageIsNewTabPage": false,
@@ -224,15 +409,16 @@ cat > "$ROOTFS/etc/chromium/policies/managed/eduos-policy.json" <<'EOF'
   "RestoreOnStartupURLs": ["http://127.0.0.1:8090/"],
   "BookmarkBarEnabled": true,
   "ManagedBookmarks": [
-    {"toplevel_name": "EduOS Học Tập"},
-    {"name": "Edu Store", "url": "http://127.0.0.1:8090/"},
-    {"name": "EduOS Desktop Preview", "url": "http://127.0.0.1:8090/desktop"},
+    {"toplevel_name": "TrueOS Học Tập"},
+    {"name": "TrueOS Store", "url": "http://127.0.0.1:8090/"},
+    {"name": "TrueCode IDE", "url": "http://127.0.0.1:8090/desktop#ide"},
+    {"name": "TrueOS Desktop", "url": "http://127.0.0.1:8090/desktop"},
     {"name": "OLM.VN", "url": "https://olm.vn"},
     {"name": "GeoGebra Web", "url": "https://www.geogebra.org/classic"}
   ]
 }
 EOF
-cp "$ROOTFS/etc/chromium/policies/managed/eduos-policy.json" "$ROOTFS/etc/opt/chrome/policies/managed/eduos-policy.json"
+cp "$ROOTFS/etc/chromium/policies/managed/trueos-policy.json" "$ROOTFS/etc/opt/chrome/policies/managed/trueos-policy.json"
 
 cat > "$ROOTFS/etc/firefox/policies/policies.json" <<'EOF'
 {
@@ -259,56 +445,83 @@ application/x-msdownload=eduos-exe-handler.desktop;
 EOF
 cp "$ROOTFS/etc/xdg/mimeapps.list" "$ROOTFS/etc/skel/.config/mimeapps.list"
 
-cat > "$ROOTFS/etc/xdg/autostart/eduos-welcome.desktop" <<'EOF'
+cat > "$ROOTFS/etc/xdg/autostart/trueos-welcome.desktop" <<'EOF'
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=EduOS Edu Store
-Comment=Mo kho phan mem Edu Store tu dong khi dang nhap
-Exec=/usr/local/bin/eduos-autostart-browser.sh
+Name=TrueOS Store
+Comment=Mo kho phan mem TrueOS Store tu dong khi dang nhap
+Exec=/usr/local/bin/trueos-autostart-browser.sh
 Terminal=false
 EOF
 
 # Desktop icons in /etc/skel/Desktop
-cp "$ROOTFS/usr/share/applications/edu-store.desktop" "$ROOTFS/etc/skel/Desktop/Edu-Store.desktop"
-cp "$ROOTFS/usr/share/applications/eduos-ide.desktop" "$ROOTFS/etc/skel/Desktop/EduCode-IDE.desktop"
+cp "$ROOTFS/usr/share/applications/edu-store.desktop" "$ROOTFS/etc/skel/Desktop/TrueOS-Store.desktop"
+cp "$ROOTFS/usr/share/applications/eduos-ide.desktop" "$ROOTFS/etc/skel/Desktop/TrueCode-IDE.desktop"
 cp "$ROOTFS/usr/share/applications/eduos-focus-guard.desktop" "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop"
 cp "$WORK_DIR/demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe" "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
-cat > "$ROOTFS/etc/skel/Desktop/Thong_Tin_EduOS.txt" <<'EOF'
-=== EDUOS DEEPIN EDITION (THPT XUAN PHUONG) ===
-Nen tang   : Deepin OS 23.1 Community (DDE Dark + Google Sans)
-Toi uu cho : Intel Core i3-7100 | 4GB RAM DDR4 | 1TB HDD
-Edu Store  : http://127.0.0.1:8090/
-EduCode IDE: http://127.0.0.1:8090/desktop#ide
-Desktop UI : http://127.0.0.1:8090/desktop
-Tai khoan  : Hoc sinh: hocsinh / 123456 | Giao vien: giaovien / EduOS@2026
+cat > "$ROOTFS/etc/skel/Desktop/Thong_Tin_TrueOS.txt" <<'EOF'
+=== TRUEOS v1.0 — POWERED BY DEEPIN ===
+Nen tang     : Deepin OS 23.1 Community (DDE Dark + Google Sans)
+Toi uu cho   : Intel Core i3-7100 | 4GB RAM DDR4 | 1TB HDD
+TrueOS Store : http://127.0.0.1:8090/
+TrueCode IDE : http://127.0.0.1:8090/desktop#ide
+Desktop UI   : http://127.0.0.1:8090/desktop
+Tai khoan    : Hoc sinh: hocsinh / 123456 | Giao vien: giaovien / TrueOS@2026
 EOF
 chmod 0755 \
-    "$ROOTFS/etc/skel/Desktop/Edu-Store.desktop" \
-    "$ROOTFS/etc/skel/Desktop/EduCode-IDE.desktop" \
+    "$ROOTFS/etc/skel/Desktop/TrueOS-Store.desktop" \
+    "$ROOTFS/etc/skel/Desktop/TrueCode-IDE.desktop" \
     "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop"
 
-# Update desktop DB, font cache & create lab accounts in rootfs (best-effort, no apt network needed)
+# Generate locales, set Plymouth theme, update font cache & create lab accounts inside rootfs
 chroot "$ROOTFS" /bin/sh -c '
+  locale-gen >/dev/null 2>&1 || true
+  update-locale LANG=vi_VN.UTF-8 LANGUAGE="vi_VN:vi:en_US:en" >/dev/null 2>&1 || true
+  plymouth-set-default-theme trueos >/dev/null 2>&1 || true
   fc-cache -f || true
   update-desktop-database /usr/share/applications || true
   if ! id -u hocsinh >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -c "Hoc sinh EduOS" -G sudo,audio,video hocsinh || true
+    useradd -m -s /bin/bash -c "Hoc sinh TrueOS" -G sudo,audio,video hocsinh || true
     echo "hocsinh:123456" | chpasswd || true
   fi
   if ! id -u giaovien >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -c "Giao vien Quan tri EduOS" -G sudo,audio,video giaovien || true
-    echo "giaovien:EduOS@2026" | chpasswd || true
+    useradd -m -s /bin/bash -c "Giao vien Quan tri TrueOS" -G sudo,audio,video giaovien || true
+    echo "giaovien:TrueOS@2026" | chpasswd || true
   fi
-  chmod -R a+rX /opt/eduos
+  chmod -R a+rX /opt/trueos
 '
 
-echo "=== [6/7] Repacking SquashFS with zstd (fast + low RAM decompression) ==="
+echo "=== [6/8] Preparing early-boot initramfs Plymouth cpio overlay (before deleting ROOTFS) ==="
+INITRD_OVL="$BUILD_DIR/initrd-plymouth-ovl"
+mkdir -p \
+    "$INITRD_OVL/usr/share/plymouth/themes/trueos" \
+    "$INITRD_OVL/etc/plymouth" \
+    "$INITRD_OVL/etc/alternatives"
+cp -a "$ROOTFS/usr/share/plymouth/themes/trueos/"* "$INITRD_OVL/usr/share/plymouth/themes/trueos/"
+cp "$ROOTFS/etc/plymouth/plymouthd.conf" "$INITRD_OVL/etc/plymouth/plymouthd.conf"
+ln -sfn /usr/share/plymouth/themes/trueos/trueos.plymouth "$INITRD_OVL/etc/alternatives/default.plymouth"
+if [ -d "$ROOTFS/usr/share/plymouth/themes/deepin-logo" ]; then
+    mkdir -p "$INITRD_OVL/usr/share/plymouth/themes/deepin-logo"
+    cp -a "$ROOTFS/usr/share/plymouth/themes/deepin-logo/"* "$INITRD_OVL/usr/share/plymouth/themes/deepin-logo/" || true
+fi
+# Bundle Plymouth script.so plugin & label.so into initramfs overlay so animated script theme always loads
+for ply_mod in script.so two-step.so label.so label-pango.so label-freetype.so; do
+    if [ -f "$ROOTFS/usr/lib/x86_64-linux-gnu/plymouth/$ply_mod" ]; then
+        mkdir -p "$INITRD_OVL/usr/lib/x86_64-linux-gnu/plymouth"
+        cp "$ROOTFS/usr/lib/x86_64-linux-gnu/plymouth/$ply_mod" "$INITRD_OVL/usr/lib/x86_64-linux-gnu/plymouth/$ply_mod"
+    fi
+done
+PLY_CPIO_GZ="$BUILD_DIR/trueos-plymouth-overlay.cpio.gz"
+(cd "$INITRD_OVL" && find . | LC_ALL=C sort | cpio -o -H newc --quiet | gzip -9 > "$PLY_CPIO_GZ")
+ls -lh "$PLY_CPIO_GZ"
+
+echo "=== [7/8] Repacking SquashFS with zstd ==="
 mksquashfs "$ROOTFS" "$SQUASH_OUT" -comp zstd -Xcompression-level 3 -b 1M -noappend
 rm -rf "$ROOTFS"
 ls -lh "$SQUASH_OUT"
 
-echo "=== [7/7] Rebuilding bootable BIOS+UEFI EduOS-Deepin-v1.0-amd64.iso via loop-mount + xorriso -as mkisofs ==="
+echo "=== [8/8] Patching GRUB/ISOLINUX (vi_VN, auto-boot, TrueOS splash, initrd overlay) & building $ISO_NAME ==="
 ISO_MNT="$BUILD_DIR/iso-mnt"
 ISO_TREE="$BUILD_DIR/iso-tree"
 mkdir -p "$ISO_MNT" "$ISO_TREE"
@@ -318,12 +531,127 @@ umount "$ISO_MNT"
 chmod -R u+w "$ISO_TREE"
 mkdir -p "$(dirname "$ISO_TREE$ISO_SQUASH_PATH")"
 mv "$SQUASH_OUT" "$ISO_TREE$ISO_SQUASH_PATH"
-find "$ISO_TREE" -maxdepth 3
+
+# Append animated TrueOS Plymouth overlay onto live initramfs images
+for initrd_file in "$ISO_TREE/live/initrd-6.6" "$ISO_TREE/live/initrd"; do
+    if [ -f "$initrd_file" ]; then
+        cat "$PLY_CPIO_GZ" >> "$initrd_file"
+        echo "Appended TrueOS animated Plymouth overlay to $initrd_file"
+    fi
+done
+
+# Replace GRUB & ISOLINUX boot splash images with TrueOS Logo + "TrueOS Powered by Deepin"
+[ -d "$ISO_TREE/boot/grub" ] && cp "$BRAND_OUT/grub-background.png" "$ISO_TREE/boot/grub/background.png"
+if [ -d "$ISO_TREE/isolinux" ]; then
+    cp "$BRAND_OUT/isolinux-background.png" "$ISO_TREE/isolinux/background.png"
+    cp "$BRAND_OUT/isolinux-background1.png" "$ISO_TREE/isolinux/background1.png"
+    cp "$BRAND_OUT/isolinux-splash.png" "$ISO_TREE/isolinux/splash.png"
+fi
+
+# Rewrite UEFI GRUB menu: auto-boot in 4s, Vietnamese locale, Zero Chinese, TrueOS branding + Safe Graphics
+if [ -f "$ISO_TREE/boot/grub/grub.cfg" ]; then
+    cat > "$ISO_TREE/boot/grub/grub.cfg" <<'EOF'
+if loadfont /boot/grub/unicode.pf2 ; then
+	set gfxmode=1280x800,1024x768,auto
+	insmod efi_gop
+	insmod efi_uga
+	insmod gfxterm
+	insmod png
+	terminal_output gfxterm
+fi
+
+set default=0
+set timeout=4
+set menu_color_normal=white/black
+set menu_color_highlight=black/light-cyan
+background_image /boot/grub/background.png
+
+menuentry "Try TrueOS v1.0 Live Desktop (Powered by Deepin)" {
+	set gfxpayload=keep
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash union=overlay locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
+	initrd	/live/initrd-6.6
+}
+menuentry "Try TrueOS v1.0 Live Desktop (Safe Graphics / nomodeset)" {
+	set gfxpayload=1024x768x32,keep
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash nomodeset union=overlay locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
+	initrd	/live/initrd-6.6
+}
+menuentry "Install TrueOS v1.0 to Disk (Kernel 6.6 LTS)" {
+	set gfxpayload=keep
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash union=overlay livecd-installer locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
+	initrd	/live/initrd-6.6
+}
+menuentry "Install TrueOS v1.0 to Disk (Safe Graphics / nomodeset)" {
+	set gfxpayload=1024x768x32,keep
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash nomodeset union=overlay livecd-installer locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
+	initrd	/live/initrd-6.6
+}
+menuentry "Check TrueOS ISO SHA256 Integrity" {
+	set gfxpayload=keep
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash union=overlay locales=vi_VN.UTF-8 init=/usr/bin/deepinisocheck.sh --
+	initrd	/live/initrd-6.6
+}
+EOF
+fi
+
+# Rewrite BIOS ISOLINUX menu: 4s auto-boot timeout, Vietnamese locale, Zero Chinese, TrueOS branding
+if [ -d "$ISO_TREE/isolinux" ]; then
+    cat > "$ISO_TREE/isolinux/isolinux.cfg" <<'EOF'
+include menu.cfg
+default vesamenu.c32
+prompt 0
+timeout 40
+EOF
+    cp "$ISO_TREE/isolinux/isolinux.cfg" "$ISO_TREE/isolinux/syslinux.cfg"
+
+    cat > "$ISO_TREE/isolinux/menu.cfg" <<'EOF'
+menu hshift 0
+menu width 82
+
+menu title TrueOS v1.0 Boot Menu (Powered by Deepin)
+include stdmenu.cfg
+include live.cfg
+menu clear
+EOF
+
+    cat > "$ISO_TREE/isolinux/live.cfg" <<'EOF'
+label live
+	menu label ^Try TrueOS v1.0 Live Desktop (Powered by Deepin)
+	menu default
+	linux /live/vmlinuz-6.6
+	initrd /live/initrd-6.6
+	append boot=live components quiet splash vga=791 union=overlay locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
+
+label live-safe
+	menu label Try TrueOS v1.0 Live (^Safe Graphics / nomodeset)
+	linux /live/vmlinuz-6.6
+	initrd /live/initrd-6.6
+	append boot=live components quiet splash nomodeset vga=791 union=overlay locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
+
+label install
+	menu label ^Install TrueOS v1.0 to Disk (Kernel 6.6 LTS)
+	linux /live/vmlinuz-6.6
+	initrd /live/initrd-6.6
+	append boot=live components quiet splash vga=791 union=overlay livecd-installer locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
+
+label install-safe
+	menu label Install TrueOS v1.0 (Safe Graphics / nomodeset)
+	linux /live/vmlinuz-6.6
+	initrd /live/initrd-6.6
+	append boot=live components quiet splash nomodeset vga=791 union=overlay livecd-installer locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
+
+label live-sha256check
+	menu label ^Check TrueOS ISO SHA256
+	linux /live/vmlinuz-6.6
+	initrd /live/initrd-6.6
+	append boot=live components quiet splash union=overlay locales=vi_VN.UTF-8 init=/usr/bin/deepinisocheck.sh
+EOF
+fi
 
 dd if="$BASE_ISO" bs=1 count=432 of="$BUILD_DIR/mbr.bin" status=none
 rm -f "$BASE_ISO"
 
-set -- -iso-level 3 -r -J -joliet-long -V "EDUOS_DEEPIN_V1"
+set -- -iso-level 3 -r -J -joliet-long -V "TRUEOS_V1"
 if [ -f "$ISO_TREE/isolinux/isolinux.bin" ]; then
     set -- "$@" -isohybrid-mbr "$BUILD_DIR/mbr.bin" -c isolinux/boot.cat -b isolinux/isolinux.bin -no-emul-boot -boot-load-size 4 -boot-info-table
 else
@@ -342,7 +670,7 @@ if [ -n "$EFI_FOUND" ]; then
 elif [ -d "$ISO_TREE/EFI" ]; then
     mkdir -p "$ISO_TREE/boot/grub"
     dd if=/dev/zero of="$ISO_TREE/boot/grub/efi.img" bs=1M count=24 status=none
-    mkfs.vfat -n EDUOS_EFI "$ISO_TREE/boot/grub/efi.img" >/dev/null
+    mkfs.vfat -n TRUEOS_EFI "$ISO_TREE/boot/grub/efi.img" >/dev/null
     mcopy -s -i "$ISO_TREE/boot/grub/efi.img" "$ISO_TREE/EFI" ::/
     EFI_REL="boot/grub/efi.img"
 fi
@@ -354,8 +682,8 @@ xorriso -as mkisofs "$@" -o "$OUT_ISO" "$ISO_TREE"
 
 rm -rf "$BUILD_DIR"
 test -s "$OUT_ISO" || { echo "Expected ISO not found: $OUT_ISO" >&2; exit 1; }
-(cd "$OUT_DIR" && sha256sum EduOS-Deepin-v1.0-amd64.iso > EduOS-Deepin-v1.0-amd64.iso.sha256)
+(cd "$OUT_DIR" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256")
 # Split into 1800M parts for GitHub Release (2GB per-asset cap)
-(cd "$OUT_DIR" && rm -f EduOS-Deepin-v1.0-amd64.iso.part.* && split -b 1800M -d EduOS-Deepin-v1.0-amd64.iso EduOS-Deepin-v1.0-amd64.iso.part.)
+(cd "$OUT_DIR" && rm -f "$ISO_NAME.part."* && split -b 1800M -d "$ISO_NAME" "$ISO_NAME.part.")
 ls -lh "$OUT_DIR"
-cat "$OUT_DIR/EduOS-Deepin-v1.0-amd64.iso.sha256"
+cat "$OUT_DIR/$ISO_NAME.sha256"
