@@ -1019,17 +1019,28 @@ chroot "$ROOTFS" /bin/sh -c '
   _Q=$(printf \\047)
   _SCHEMA_DIR=/usr/share/glib-2.0/schemas
   if [ -d "$_SCHEMA_DIR" ]; then
+    # Deepin ships its own 90_deepin_base.gschema.override and
+    # 91_deepin_product.gschema.override, and glib-compile-schemas applies overrides
+    # in NAME ORDER. Our earlier 50_* file therefore lost to 90_*/91_*, which is why
+    # picture-uri stayed at default_background.jpg even though our override compiled
+    # cleanly. Use a 99_ prefix so this one is applied last.
+    for _old in "$_SCHEMA_DIR"/50_trueos-wallpaper.gschema.override "$_SCHEMA_DIR"/9?_trueos-wallpaper.gschema.override; do
+      [ -f "$_old" ] && rm -f "$_old"
+    done
     {
       echo "[com.deepin.dde.appearance]"
       echo "wallpaper-uris=$_Q$_WP$_Q"
       echo "background-uris=[$_Q$_WP$_Q]"
       echo ""
+      # Address the wrap schema by SCHEMA ID, exactly like the Deepin 90 base override.
+      # Verified live: that base file sets picture-uri to default_background.jpg, and a
+      # path-addressed section lost to it; an id-addressed 99_ section wins.
       echo "[com.deepin.wrap.gnome.desktop.background]"
       echo "picture-uri=$_Q$_WP$_Q"
-      echo "picture-options=$_Q zoom $_Q"
-    } > "$_SCHEMA_DIR/50_trueos-wallpaper.gschema.override"
+      echo "picture-options=${_Q}zoom${_Q}"
+    } > "$_SCHEMA_DIR/99_trueos-wallpaper.gschema.override"
     if glib-compile-schemas "$_SCHEMA_DIR"; then
-      echo "  compiled wallpaper schema override (wallpaper survives a fresh account)"
+      echo "  compiled 99_trueos-wallpaper override (applied after the Deepin 9x files)"
     else
       echo "  WARNING: glib-compile-schemas rejected the wallpaper override"
     fi
@@ -1037,12 +1048,17 @@ chroot "$ROOTFS" /bin/sh -c '
     echo "  WARNING: $_SCHEMA_DIR missing; cannot seed the wallpaper default"
   fi
 
-  # Also clear any per-user wallpaper cache so a stale image cannot win.
+  # Also clear any per-user state that can pin the OLD wallpaper:
+  #  - ~/.config/dconf/user is the per-user key database. DDE wrote picture-uri =
+  #    default_background.jpg into it during an earlier boot, and a user value always
+  #    beats the schema default, so it has to go.
+  #  - the DDE wallpaper cache keeps the decoded image in memory/disk.
   for _home in /home/hocsinh /home/giaovien /root; do
     [ -d "$_home" ] || continue
+    rm -f "$_home/.config/dconf/user" 2>/dev/null || true
     rm -rf "$_home/.cache/deepin/dde-daemon" "$_home/.cache/dde-daemon" 2>/dev/null || true
     rm -f "$_home/.config/deepin/dde-daemon.conf" 2>/dev/null || true
-    echo "  cleared DDE wallpaper cache in $_home"
+    echo "  reset user dconf + DDE wallpaper cache in $_home"
   done
 '
 
