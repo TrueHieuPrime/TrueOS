@@ -915,32 +915,41 @@ chroot "$ROOTFS" /bin/sh -c '
   done
 
   # ---------------------------------------------------------------------------
-  # DDE reads the wallpaper through org.deepin.dde.Appearance1, which is backed by
-  # dconf. Seed the key for every user so the TrueOS wallpaper is active on the very
-  # first login instead of Deepin's blue default. File path verified to exist.
+  # DDE 23 stores the active wallpaper in the dconf key
+  # com.deepin.dde.appearance wallpaper-uris. Verified in a live boot: that key was
+  # EMPTY while background-uris pointed at the TrueOS jpg, which is exactly why the
+  # desktop kept painting Deepin's blue default. Seed both keys for every account.
   # ---------------------------------------------------------------------------
-  _WP='file:///usr/share/backgrounds/deepin/desktop.jpg'
+  _WP=file:///usr/share/backgrounds/deepin/desktop.jpg
+  # Build the GVariant string-array literal without embedding a single quote in this
+  # single-quoted chroot script (that would terminate the whole -c argument).
+  _Q=$(printf \\047)
+  _WP_LIST="[$_Q$_WP$_Q]"
   for _home in /home/hocsinh /home/giaovien /root; do
     [ -d "$_home" ] || continue
     mkdir -p "$_home/.config/dconf" "$_home/.config/deepin"
-    HOME="$_home" gsettings set com.deepin.dde.appearance background-uris "['$_WP']" 2>/dev/null || true
+    HOME="$_home" gsettings set com.deepin.dde.appearance wallpaper-uris "$_WP_LIST" 2>/dev/null || true
+    HOME="$_home" gsettings set com.deepin.dde.appearance background-uris "$_WP_LIST" 2>/dev/null || true
     HOME="$_home" gsettings set com.deepin.wrap.gnome.desktop.background picture-uri "$_WP" 2>/dev/null || true
     HOME="$_home" gsettings set com.deepin.wrap.gnome.desktop.background picture-uri-dark "$_WP" 2>/dev/null || true
+    HOME="$_home" gsettings set com.deepin.wrap.gnome.desktop.background picture-options zoom 2>/dev/null || true
     # A stale per-user wallpaper cache makes DDE keep drawing the old image.
     rm -rf "$_home/.cache/deepin/dde-daemon" "$_home/.cache/dde-daemon" 2>/dev/null || true
     rm -f "$_home/.config/deepin/dde-daemon.conf" 2>/dev/null || true
-    chown -R "$(stat -c %u:%g "$_home"):$(stat -c %u:%g "$_home")" \
-        "$_home/.config" 2>/dev/null || true
+    _uid=$(stat -c %u "$_home")
+    _gid=$(stat -c %g "$_home")
+    chown -R "$_uid:$_gid" "$_home/.config" 2>/dev/null || true
     echo "  seeded wallpaper + cleared DDE cache in $_home"
   done
 
   # System-wide dconf default so brand-new accounts inherit the wallpaper too.
   mkdir -p /etc/dconf/db/local.d /etc/dconf/profile
-  printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
-  cat > /etc/dconf/db/local.d/00-trueos-wallpaper <<DEOF
-[com/deepin/dde/appearance]
-background-uris=['$_WP']
-DEOF
+  printf "user-db:user\nsystem-db:local\n" > /etc/dconf/profile/user
+  {
+    echo "[com/deepin/dde/appearance]"
+    echo "wallpaper-uris=$_WP_LIST"
+    echo "background-uris=$_WP_LIST"
+  } > /etc/dconf/db/local.d/00-trueos-wallpaper
   dconf update 2>/dev/null || true
   echo "  wrote system dconf default for the TrueOS wallpaper"
 '
