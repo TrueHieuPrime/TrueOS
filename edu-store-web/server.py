@@ -254,14 +254,6 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
             if p in ("/", "/index.html"):
                 self._send_file(paths.public_dir / "index.html", "text/html; charset=utf-8")
                 return
-            if p == "/styles.css":
-                self._send_file(paths.public_dir / "styles.css", "text/css; charset=utf-8")
-                return
-            if p == "/app.js":
-                self._send_file(
-                    paths.public_dir / "app.js", "application/javascript; charset=utf-8"
-                )
-                return
             if p == "/store.js":
                 self._send_file(
                     paths.public_dir / "store.js", "application/javascript; charset=utf-8"
