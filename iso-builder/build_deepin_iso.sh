@@ -135,31 +135,58 @@ BRAND_OUT="$BUILD_DIR/trueos-branding"
 python3 "$WORK_DIR/iso-builder/assets/generate_branding.py" --out-dir "$BRAND_OUT"
 cp "$BRAND_OUT/trueos-bloom-light.png" "$ROOTFS/usr/share/backgrounds/deepin/trueos-bloom-light.png"
 cp "$BRAND_OUT/trueos-bloom-dark.png" "$ROOTFS/usr/share/backgrounds/deepin/trueos-bloom-dark.png"
-# Override Deepin default desktop wallpaper symlink if present
+# Override Deepin default desktop wallpaper symlink if present.
+# These paths are often dangling symlinks in Deepin 23.1, so unlink before writing.
 if [ -d "$ROOTFS/usr/share/wallpapers/deepin" ]; then
-    cp "$BRAND_OUT/trueos-bloom-dark.png" "$ROOTFS/usr/share/wallpapers/deepin/desktop.jpg" || true
-    cp "$BRAND_OUT/trueos-bloom-dark.png" "$ROOTFS/usr/share/wallpapers/deepin/desktop.png" || true
+    for _wp in "$ROOTFS/usr/share/wallpapers/deepin/desktop.jpg" "$ROOTFS/usr/share/wallpapers/deepin/desktop.png"; do
+        [ -L "$_wp" ] && rm -f "$_wp"
+    done
+    cp -f "$BRAND_OUT/trueos-bloom-dark.png" "$ROOTFS/usr/share/wallpapers/deepin/desktop.jpg" || true
+    cp -f "$BRAND_OUT/trueos-bloom-dark.png" "$ROOTFS/usr/share/wallpapers/deepin/desktop.png" || true
 fi
 
 # 5.4b TrueOS default wallpaper (real photo asset) — overrides every Deepin default path
 TRUEOS_WP_JPG="$WORK_DIR/iso-builder/assets/trueos-default-wallpaper.jpg"
 TRUEOS_WP_PNG="$WORK_DIR/iso-builder/assets/trueos-default-wallpaper.png"
+
+# Deepin 23.1 ships several background paths as *dangling* symlinks. `cp` refuses to
+# write through a broken symlink ("not writing through dangling symlink"), and under
+# `set -e` that aborted the whole ISO build. Remove the target first, then copy.
+sanitize_dest() {
+    _d="$1"
+    if [ -L "$_d" ]; then
+        rm -f "$_d"
+    fi
+    mkdir -p "$(dirname "$_d")"
+}
+
+install_wallpaper() {
+    _src="$1"; _dst="$2"
+    [ -f "$_src" ] || return 0
+    sanitize_dest "$_dst"
+    # A wallpaper must never abort the whole ISO build.
+    if cp -f "$_src" "$_dst"; then
+        echo "  wallpaper -> ${_dst#$ROOTFS}"
+    else
+        echo "  WARNING: could not install wallpaper to ${_dst#$ROOTFS} (continuing)"
+    fi
+    return 0
+}
+
 if [ -f "$TRUEOS_WP_JPG" ]; then
-    mkdir -p "$ROOTFS/usr/share/backgrounds/deepin" "$ROOTFS/usr/share/wallpapers/deepin"
-    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/backgrounds/deepin/desktop.jpg"
-    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/backgrounds/default_background.jpg"
-    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/wallpapers/deepin/desktop.jpg"
-    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/backgrounds/deepin/trueos-default.jpg"
-    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/pixmaps/trueos-default-wallpaper.jpg"
+    install_wallpaper "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/backgrounds/deepin/desktop.jpg"
+    install_wallpaper "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/backgrounds/default_background.jpg"
+    install_wallpaper "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/wallpapers/deepin/desktop.jpg"
+    install_wallpaper "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/backgrounds/deepin/trueos-default.jpg"
+    install_wallpaper "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/pixmaps/trueos-default-wallpaper.jpg"
 fi
 if [ -f "$TRUEOS_WP_PNG" ]; then
-    mkdir -p "$ROOTFS/usr/share/backgrounds/deepin" "$ROOTFS/usr/share/wallpapers/deepin"
-    cp -f "$TRUEOS_WP_PNG" "$ROOTFS/usr/share/backgrounds/deepin/trueos-default.png"
-    cp -f "$TRUEOS_WP_PNG" "$ROOTFS/usr/share/wallpapers/deepin/desktop.png"
+    install_wallpaper "$TRUEOS_WP_PNG" "$ROOTFS/usr/share/backgrounds/deepin/trueos-default.png"
+    install_wallpaper "$TRUEOS_WP_PNG" "$ROOTFS/usr/share/wallpapers/deepin/desktop.png"
 fi
 # Ship the wallpaper into the web store public dir too (Web Preview parity)
 if [ -f "$TRUEOS_WP_JPG" ] && [ -d "$ROOTFS/opt/trueos/edu-store-web/public" ]; then
-    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/opt/trueos/edu-store-web/public/trueos-wallpaper.jpg"
+    install_wallpaper "$TRUEOS_WP_JPG" "$ROOTFS/opt/trueos/edu-store-web/public/trueos-wallpaper.jpg"
 fi
 cp "$BRAND_OUT/trueos-start.png" "$ROOTFS/usr/share/pixmaps/trueos-start.png"
 cp "$BRAND_OUT/trueos-avatar.png" "$ROOTFS/usr/share/pixmaps/trueos-avatar.png"
@@ -384,11 +411,23 @@ if ! curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
     nohup python3 /opt/trueos/edu-store-web/server.py --host 0.0.0.0 --port 8090 >/dev/null 2>&1 &
     sleep 2
 fi
-for browser in org.deepin.browser browser chromium firefox xdg-open; do
+
+BROWSERS="org.deepin.browser deepin-browser chromium chromium-browser google-chrome
+firefox firefox-esr epiphany epiphany-browser midori netsurf xdg-open"
+for browser in $BROWSERS; do
     if command -v "$browser" >/dev/null 2>&1; then
         exec "$browser" "$URL"
     fi
 done
+
+MSG="Khong tim thay trinh duyet tren TrueOS. Hay chay: sudo apt install firefox-esr"
+echo "$MSG" >&2
+if command -v notify-send >/dev/null 2>&1; then
+    notify-send "TrueOS Store" "$MSG" 2>/dev/null || true
+elif command -v zenity >/dev/null 2>&1; then
+    zenity --error --text="$MSG" 2>/dev/null || true
+fi
+exit 1
 EOF
 chmod 0755 "$ROOTFS/usr/local/bin/edu-store-launch"
 ln -sfn /usr/local/bin/edu-store-launch "$ROOTFS/usr/local/bin/trueos-store-launch"
@@ -402,17 +441,35 @@ ln -sfn /usr/local/bin/edu-ide-launch "$ROOTFS/usr/local/bin/trueos-ide-launch"
 
 cat > "$ROOTFS/usr/local/bin/trueos-browser" <<'EOF'
 #!/usr/bin/env sh
-# TrueOS Web Browser — study/research browser with TrueOS home page
+# TrueOS Web Browser — study/research browser with TrueOS home page.
+# The base Deepin image ships no browser; the build apt-installs one. Cover every
+# binary name those packages can provide (firefox-esr provides /usr/bin/firefox-esr,
+# epiphany-browser provides /usr/bin/epiphany, deepin's own browser may register
+# only its app-id), then report clearly instead of exiting silently.
 URL="${1:-http://127.0.0.1:8090/}"
 if ! curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
     nohup python3 /opt/trueos/edu-store-web/server.py --host 0.0.0.0 --port 8090 >/dev/null 2>&1 &
     sleep 2
 fi
-for browser in org.deepin.browser browser chromium firefox xdg-open; do
+
+BROWSERS="org.deepin.browser deepin-browser chromium chromium-browser google-chrome
+firefox firefox-esr epiphany epiphany-browser midori netsurf xdg-open"
+
+for browser in $BROWSERS; do
     if command -v "$browser" >/dev/null 2>&1; then
         exec "$browser" "$URL"
     fi
 done
+
+# Nothing worked: tell the user instead of dying quietly.
+MSG="Khong tim thay trinh duyet tren TrueOS. Hay chay: sudo apt install firefox-esr"
+echo "$MSG" >&2
+if command -v notify-send >/dev/null 2>&1; then
+    notify-send "TrueOS" "$MSG" 2>/dev/null || true
+elif command -v zenity >/dev/null 2>&1; then
+    zenity --error --text="$MSG" 2>/dev/null || true
+fi
+exit 1
 EOF
 chmod 0755 "$ROOTFS/usr/local/bin/trueos-browser"
 
@@ -446,18 +503,35 @@ gsettings set com.deepin.dde.appearance opacity 1.0 2>/dev/null || true
 gsettings set com.deepin.wrap.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/deepin/trueos-default.png' 2>/dev/null || true
 
 # DDE 23 keeps its wallpaper in the Appearance1 service, not only in gsettings.
-# Push it through both DBus paths so the TrueOS wallpaper wins on the very first boot.
-for _svc in org.deepin.dde.Appearance1 com.deepin.daemon.Appearance; do
-    for _mth in Set /com/deepin/daemon/Appearance Set; do
-        dbus-send --session --print-reply --dest=$_svc /$_mth "$_svc.Set" \
-            string:background string:'file:///usr/share/backgrounds/deepin/desktop.jpg' \
-            >/dev/null 2>&1 && break 2
-    done
+# Wait for the session bus + Appearance1 to actually appear (the autostart hook can
+# run before dde-daemon is ready), then set the wallpaper with well-formed object
+# paths only — an earlier draft built "/Set" and "//com/..." which can never work.
+WALLPAPER_URI='file:///usr/share/backgrounds/deepin/desktop.jpg'
+for _ in $(seq 1 30); do
+    if dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus.NameHasOwner string:org.deepin.dde.Appearance1 2>/dev/null \
+            | grep -q 'boolean true'; then
+        break
+    fi
+    sleep 1
 done
-dbus-send --session --print-reply --dest=org.deepin.dde.Appearance1 \
-    /org/deepin/dde/Appearance1 org.deepin.dde.Appearance1.Set \
-    string:background string:'file:///usr/share/backgrounds/deepin/desktop.jpg' \
-    >/dev/null 2>&1 || true
+
+set_wallpaper() {
+    _svc="$1"; _path="$2"
+    dbus-send --session --print-reply --dest="$_svc" "$_path" "$_svc.Set" \
+        string:background string:"$WALLPAPER_URI" >/dev/null 2>&1 || return 1
+
+    # Newer DDE builds also accept an explicit list-of-URIs property.
+    dbus-send --session --print-reply --dest="$_svc" "$_path" "$_svc.Set" \
+        string:background-uris string:"['$WALLPAPER_URI']" >/dev/null 2>&1 || true
+    return 0
+}
+
+set_wallpaper org.deepin.dde.Appearance1 /org/deepin/dde/Appearance1 || \
+set_wallpaper com.deepin.daemon.Appearance /com/deepin/daemon/Appearance || true
+
+# Seed the user's dconf too, for the next login on systems where Appearance1 lags.
+gsettings set com.deepin.dde.appearance background-uris "['$WALLPAPER_URI']" 2>/dev/null || true
 
 for _ in $(seq 1 25); do
     if curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
@@ -549,19 +623,19 @@ chmod 0755 \
     "$ROOTFS/etc/skel/Desktop/Trinh_Duyet_Web.desktop" \
     "$ROOTFS/etc/skel/Desktop/May_Tinh_Khoa_Hoc.desktop"
 
-# Extra study-tool shortcuts, only when the underlying app actually exists in the rootfs
+# Extra study-tool shortcuts. Defined here, invoked AFTER section 5.10 installs the
+# packages — otherwise /usr/share/applications/*.desktop does not exist yet and every
+# icon would be skipped silently.
 link_if_present() {
     _src="$1"; _dst="$2"
     if [ -f "$ROOTFS$_src" ]; then
-        cp -f "$ROOTFS$_src" "$ROOTFS/etc/skel/Desktop/$(basename "$_dst")"
-        chmod 0755 "$ROOTFS/etc/skel/Desktop/$(basename "$_dst")"
+        cp -f "$ROOTFS$_src" "$ROOTFS/etc/skel/Desktop/$_dst"
+        chmod 0755 "$ROOTFS/etc/skel/Desktop/$_dst"
+        echo "  + desktop icon: $_dst"
+    else
+        echo "  - skipped (missing $_src)"
     fi
 }
-link_if_present /usr/share/applications/gperiodic.desktop        Gperiodic.desktop
-link_if_present /usr/share/applications/geany.desktop            Geany.desktop
-link_if_present /usr/share/applications/libreoffice-writer.desktop LibreOffice-Writer.desktop
-link_if_present /usr/share/applications/libreoffice-math.desktop   LibreOffice-Math.desktop
-link_if_present /usr/share/applications/thonny.desktop           Thonny-Python.desktop
 
 # 5.10 Preinstall a real web browser + study tools inside the rootfs.
 # The Deepin 23.1 base image ships no browser at all, so without this step every
@@ -569,10 +643,18 @@ link_if_present /usr/share/applications/thonny.desktop           Thonny-Python.d
 # builds when a mirror is unreachable.
 echo "--- [5.10] Installing TrueOS browser & study tools into rootfs ---"
 if [ -x "$ROOTFS/usr/bin/apt-get" ]; then
+    mkdir -p "$ROOTFS/proc" "$ROOTFS/sys" "$ROOTFS/dev/pts"
     mount -t proc proc "$ROOTFS/proc" 2>/dev/null || true
     mount -t sysfs sys "$ROOTFS/sys" 2>/dev/null || true
-    mkdir -p "$ROOTFS/dev/pts"
     mount -t devpts devpts "$ROOTFS/dev/pts" 2>/dev/null || true
+
+    # Never leave the rootfs with live mounts if anything below aborts the script.
+    cleanup_rootfs_mounts() {
+        umount -lf "$ROOTFS/dev/pts" 2>/dev/null || true
+        umount -lf "$ROOTFS/sys" 2>/dev/null || true
+        umount -lf "$ROOTFS/proc" 2>/dev/null || true
+    }
+    trap cleanup_rootfs_mounts EXIT
 
     # Give the chroot temporary DNS so apt can resolve the Deepin mirror.
     if [ -f /etc/resolv.conf ]; then
@@ -599,9 +681,10 @@ if [ -x "$ROOTFS/usr/bin/apt-get" ]; then
         echo "WARNING: no browser package found in the Deepin repo"
       fi
 
-      # Study tools: scientific calculator, periodic table, editor/compiler stack.
+      # Study tools: scientific calculator, periodic table, editor/compiler stack,
+      # plus the xdg/desktop helpers the launchers and icon indexing rely on.
       TOOL_PKGS=""
-      for pkg in qalculate-gtk galculator gperiodic geany g++ python3-tk gtk2-engines-pixbuf; do
+      for pkg in qalculate-gtk galculator gperiodic geany g++ python3-tk gtk2-engines-pixbuf xdg-utils desktop-file-utils; do
         if apt-cache show "$pkg" >/dev/null 2>&1; then
           TOOL_PKGS="$TOOL_PKGS $pkg"
         fi
@@ -621,13 +704,22 @@ if [ -x "$ROOTFS/usr/bin/apt-get" ]; then
       exit 0
     ' || echo "WARNING: in-rootfs package installation had errors (continuing)"
 
-    umount -lf "$ROOTFS/dev/pts" 2>/dev/null || true
-    umount -lf "$ROOTFS/sys" 2>/dev/null || true
-    umount -lf "$ROOTFS/proc" 2>/dev/null || true
+    cleanup_rootfs_mounts
+    trap - EXIT
     echo "--- [5.10] Browser/tool installation finished ---"
 else
     echo "WARNING: apt-get missing inside rootfs; skipping browser preinstall"
 fi
+
+# Study-tool desktop icons — now that 5.10 has installed (or failed to install) the apps.
+echo "--- Placing study-tool desktop icons (only for installed apps) ---"
+link_if_present /usr/share/applications/gperiodic.desktop          Gperiodic.desktop
+link_if_present /usr/share/applications/geany.desktop              Geany.desktop
+link_if_present /usr/share/applications/libreoffice-writer.desktop LibreOffice-Writer.desktop
+link_if_present /usr/share/applications/libreoffice-math.desktop   LibreOffice-Math.desktop
+link_if_present /usr/share/applications/thonny.desktop             Thonny-Python.desktop
+link_if_present /usr/share/applications/qalculate-gtk.desktop      Qalculate.desktop
+link_if_present /usr/share/applications/galculator.desktop         Galculator.desktop
 
 # Generate locales, set Plymouth theme, update font cache & create lab accounts inside rootfs
 chroot "$ROOTFS" /bin/sh -c '
@@ -672,7 +764,11 @@ PLY_CPIO_GZ="$BUILD_DIR/trueos-plymouth-overlay.cpio.gz"
 ls -lh "$PLY_CPIO_GZ"
 
 echo "=== [7/8] Repacking SquashFS with zstd ==="
-mksquashfs "$ROOTFS" "$SQUASH_OUT" -comp zstd -Xcompression-level 3 -b 1M -noappend
+# Belt-and-braces: never capture live /proc, /sys or /dev/pts contents even if a
+# stray mount survived the 5.10 cleanup.
+mksquashfs "$ROOTFS" "$SQUASH_OUT" \
+    -comp zstd -Xcompression-level 3 -b 1M -noappend \
+    -e proc sys dev/pts
 rm -rf "$ROOTFS"
 ls -lh "$SQUASH_OUT"
 
