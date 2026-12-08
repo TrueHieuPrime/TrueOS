@@ -140,6 +140,27 @@ if [ -d "$ROOTFS/usr/share/wallpapers/deepin" ]; then
     cp "$BRAND_OUT/trueos-bloom-dark.png" "$ROOTFS/usr/share/wallpapers/deepin/desktop.jpg" || true
     cp "$BRAND_OUT/trueos-bloom-dark.png" "$ROOTFS/usr/share/wallpapers/deepin/desktop.png" || true
 fi
+
+# 5.4b TrueOS default wallpaper (real photo asset) — overrides every Deepin default path
+TRUEOS_WP_JPG="$WORK_DIR/iso-builder/assets/trueos-default-wallpaper.jpg"
+TRUEOS_WP_PNG="$WORK_DIR/iso-builder/assets/trueos-default-wallpaper.png"
+if [ -f "$TRUEOS_WP_JPG" ]; then
+    mkdir -p "$ROOTFS/usr/share/backgrounds/deepin" "$ROOTFS/usr/share/wallpapers/deepin"
+    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/backgrounds/deepin/desktop.jpg"
+    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/backgrounds/default_background.jpg"
+    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/wallpapers/deepin/desktop.jpg"
+    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/backgrounds/deepin/trueos-default.jpg"
+    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/usr/share/pixmaps/trueos-default-wallpaper.jpg"
+fi
+if [ -f "$TRUEOS_WP_PNG" ]; then
+    mkdir -p "$ROOTFS/usr/share/backgrounds/deepin" "$ROOTFS/usr/share/wallpapers/deepin"
+    cp -f "$TRUEOS_WP_PNG" "$ROOTFS/usr/share/backgrounds/deepin/trueos-default.png"
+    cp -f "$TRUEOS_WP_PNG" "$ROOTFS/usr/share/wallpapers/deepin/desktop.png"
+fi
+# Ship the wallpaper into the web store public dir too (Web Preview parity)
+if [ -f "$TRUEOS_WP_JPG" ] && [ -d "$ROOTFS/opt/trueos/edu-store-web/public" ]; then
+    cp -f "$TRUEOS_WP_JPG" "$ROOTFS/opt/trueos/edu-store-web/public/trueos-wallpaper.jpg"
+fi
 cp "$BRAND_OUT/trueos-start.png" "$ROOTFS/usr/share/pixmaps/trueos-start.png"
 cp "$BRAND_OUT/trueos-avatar.png" "$ROOTFS/usr/share/pixmaps/trueos-avatar.png"
 
@@ -379,6 +400,40 @@ EOF
 chmod 0755 "$ROOTFS/usr/local/bin/edu-ide-launch"
 ln -sfn /usr/local/bin/edu-ide-launch "$ROOTFS/usr/local/bin/trueos-ide-launch"
 
+cat > "$ROOTFS/usr/local/bin/trueos-browser" <<'EOF'
+#!/usr/bin/env sh
+# TrueOS Web Browser — study/research browser with TrueOS home page
+URL="${1:-http://127.0.0.1:8090/}"
+if ! curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
+    nohup python3 /opt/trueos/edu-store-web/server.py --host 0.0.0.0 --port 8090 >/dev/null 2>&1 &
+    sleep 2
+fi
+for browser in org.deepin.browser browser chromium firefox xdg-open; do
+    if command -v "$browser" >/dev/null 2>&1; then
+        exec "$browser" "$URL"
+    fi
+done
+EOF
+chmod 0755 "$ROOTFS/usr/local/bin/trueos-browser"
+
+cat > "$ROOTFS/usr/local/bin/trueos-calculator" <<'EOF'
+#!/usr/bin/env sh
+# TrueOS Scientific Calculator — prefer native calculators, fall back to the web app.
+for calc in qalculate-gtk galculator deepin-calculator gnome-calculator kcalc; do
+    if command -v "$calc" >/dev/null 2>&1; then
+        exec "$calc"
+    fi
+done
+for app in /usr/bin/deepin-calculator /usr/lib/deepin-calculator/deepin-calculator; do
+    if [ -x "$app" ]; then
+        exec "$app"
+    fi
+done
+# Last resort: open the TrueOS desktop preview in a browser window.
+exec /usr/local/bin/trueos-browser "http://127.0.0.1:8090/desktop"
+EOF
+chmod 0755 "$ROOTFS/usr/local/bin/trueos-calculator"
+
 cat > "$ROOTFS/usr/local/bin/trueos-autostart-browser.sh" <<'EOF'
 #!/usr/bin/env sh
 xset s off -dpms 2>/dev/null || true
@@ -388,7 +443,21 @@ gsettings set com.deepin.dde.appearance gtk-theme 'deepin-dark' 2>/dev/null || t
 gsettings set com.deepin.dde.dock display-mode 'efficient' 2>/dev/null || true
 gsettings set com.deepin.dde.dock position 'bottom' 2>/dev/null || true
 gsettings set com.deepin.dde.appearance opacity 1.0 2>/dev/null || true
-gsettings set com.deepin.wrap.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/deepin/trueos-bloom-dark.png' 2>/dev/null || true
+gsettings set com.deepin.wrap.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/deepin/trueos-default.png' 2>/dev/null || true
+
+# DDE 23 keeps its wallpaper in the Appearance1 service, not only in gsettings.
+# Push it through both DBus paths so the TrueOS wallpaper wins on the very first boot.
+for _svc in org.deepin.dde.Appearance1 com.deepin.daemon.Appearance; do
+    for _mth in Set /com/deepin/daemon/Appearance Set; do
+        dbus-send --session --print-reply --dest=$_svc /$_mth "$_svc.Set" \
+            string:background string:'file:///usr/share/backgrounds/deepin/desktop.jpg' \
+            >/dev/null 2>&1 && break 2
+    done
+done
+dbus-send --session --print-reply --dest=org.deepin.dde.Appearance1 \
+    /org/deepin/dde/Appearance1 org.deepin.dde.Appearance1.Set \
+    string:background string:'file:///usr/share/backgrounds/deepin/desktop.jpg' \
+    >/dev/null 2>&1 || true
 
 for _ in $(seq 1 25); do
     if curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
@@ -436,6 +505,8 @@ cp "$WORK_DIR/demo-kit/desktop/eduos-exe-handler.desktop" "$ROOTFS/usr/share/app
 cp "$WORK_DIR/demo-kit/desktop/edu-store.desktop" "$ROOTFS/usr/share/applications/edu-store.desktop"
 cp "$WORK_DIR/demo-kit/desktop/eduos-focus-guard.desktop" "$ROOTFS/usr/share/applications/eduos-focus-guard.desktop"
 cp "$WORK_DIR/demo-kit/desktop/eduos-ide.desktop" "$ROOTFS/usr/share/applications/eduos-ide.desktop"
+cp "$WORK_DIR/demo-kit/desktop/trueos-browser.desktop" "$ROOTFS/usr/share/applications/trueos-browser.desktop"
+cp "$WORK_DIR/demo-kit/desktop/trueos-calculator.desktop" "$ROOTFS/usr/share/applications/trueos-calculator.desktop"
 
 cat > "$ROOTFS/etc/xdg/mimeapps.list" <<'EOF'
 [Default Applications]
@@ -459,6 +530,8 @@ EOF
 cp "$ROOTFS/usr/share/applications/edu-store.desktop" "$ROOTFS/etc/skel/Desktop/TrueOS-Store.desktop"
 cp "$ROOTFS/usr/share/applications/eduos-ide.desktop" "$ROOTFS/etc/skel/Desktop/TrueCode-IDE.desktop"
 cp "$ROOTFS/usr/share/applications/eduos-focus-guard.desktop" "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop"
+cp "$ROOTFS/usr/share/applications/trueos-browser.desktop" "$ROOTFS/etc/skel/Desktop/Trinh_Duyet_Web.desktop"
+cp "$ROOTFS/usr/share/applications/trueos-calculator.desktop" "$ROOTFS/etc/skel/Desktop/May_Tinh_Khoa_Hoc.desktop"
 cp "$WORK_DIR/demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe" "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
 cat > "$ROOTFS/etc/skel/Desktop/Thong_Tin_TrueOS.txt" <<'EOF'
 === TRUEOS v1.0 — POWERED BY DEEPIN ===
@@ -472,7 +545,89 @@ EOF
 chmod 0755 \
     "$ROOTFS/etc/skel/Desktop/TrueOS-Store.desktop" \
     "$ROOTFS/etc/skel/Desktop/TrueCode-IDE.desktop" \
-    "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop"
+    "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop" \
+    "$ROOTFS/etc/skel/Desktop/Trinh_Duyet_Web.desktop" \
+    "$ROOTFS/etc/skel/Desktop/May_Tinh_Khoa_Hoc.desktop"
+
+# Extra study-tool shortcuts, only when the underlying app actually exists in the rootfs
+link_if_present() {
+    _src="$1"; _dst="$2"
+    if [ -f "$ROOTFS$_src" ]; then
+        cp -f "$ROOTFS$_src" "$ROOTFS/etc/skel/Desktop/$(basename "$_dst")"
+        chmod 0755 "$ROOTFS/etc/skel/Desktop/$(basename "$_dst")"
+    fi
+}
+link_if_present /usr/share/applications/gperiodic.desktop        Gperiodic.desktop
+link_if_present /usr/share/applications/geany.desktop            Geany.desktop
+link_if_present /usr/share/applications/libreoffice-writer.desktop LibreOffice-Writer.desktop
+link_if_present /usr/share/applications/libreoffice-math.desktop   LibreOffice-Math.desktop
+link_if_present /usr/share/applications/thonny.desktop           Thonny-Python.desktop
+
+# 5.10 Preinstall a real web browser + study tools inside the rootfs.
+# The Deepin 23.1 base image ships no browser at all, so without this step every
+# "Open Browser" launcher would be dead. Failures are non-fatal so the ISO still
+# builds when a mirror is unreachable.
+echo "--- [5.10] Installing TrueOS browser & study tools into rootfs ---"
+if [ -x "$ROOTFS/usr/bin/apt-get" ]; then
+    mount -t proc proc "$ROOTFS/proc" 2>/dev/null || true
+    mount -t sysfs sys "$ROOTFS/sys" 2>/dev/null || true
+    mkdir -p "$ROOTFS/dev/pts"
+    mount -t devpts devpts "$ROOTFS/dev/pts" 2>/dev/null || true
+
+    # Give the chroot temporary DNS so apt can resolve the Deepin mirror.
+    if [ -f /etc/resolv.conf ]; then
+        cp -f /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || true
+    else
+        printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$ROOTFS/etc/resolv.conf"
+    fi
+
+    chroot "$ROOTFS" /bin/sh -c '
+      set +e
+      apt-get update -qq
+
+      # Pick whichever browser package this Deepin snapshot actually provides.
+      BROWSER_PKGS=""
+      for pkg in chromium firefox firefox-esr epiphany-browser org.deepin.browser; do
+        if apt-cache show "$pkg" >/dev/null 2>&1; then
+          BROWSER_PKGS="$BROWSER_PKGS $pkg"
+        fi
+      done
+      if [ -n "$BROWSER_PKGS" ]; then
+        echo "Installing browser packages:$BROWSER_PKGS"
+        apt-get install -y --no-install-recommends $BROWSER_PKGS
+      else
+        echo "WARNING: no browser package found in the Deepin repo"
+      fi
+
+      # Study tools: scientific calculator, periodic table, editor/compiler stack.
+      TOOL_PKGS=""
+      for pkg in qalculate-gtk galculator gperiodic geany g++ python3-tk gtk2-engines-pixbuf; do
+        if apt-cache show "$pkg" >/dev/null 2>&1; then
+          TOOL_PKGS="$TOOL_PKGS $pkg"
+        fi
+      done
+      if [ -n "$TOOL_PKGS" ]; then
+        echo "Installing study tools:$TOOL_PKGS"
+        apt-get install -y --no-install-recommends $TOOL_PKGS
+      fi
+
+      # thonny is optional (large); install only if the repo carries it.
+      if apt-cache show thonny >/dev/null 2>&1; then
+        apt-get install -y --no-install-recommends thonny || true
+      fi
+
+      apt-get clean
+      rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+      exit 0
+    ' || echo "WARNING: in-rootfs package installation had errors (continuing)"
+
+    umount -lf "$ROOTFS/dev/pts" 2>/dev/null || true
+    umount -lf "$ROOTFS/sys" 2>/dev/null || true
+    umount -lf "$ROOTFS/proc" 2>/dev/null || true
+    echo "--- [5.10] Browser/tool installation finished ---"
+else
+    echo "WARNING: apt-get missing inside rootfs; skipping browser preinstall"
+fi
 
 # Generate locales, set Plymouth theme, update font cache & create lab accounts inside rootfs
 chroot "$ROOTFS" /bin/sh -c '

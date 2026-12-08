@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Trình duyệt Web
+Name[vi]=Trình duyệt Web TrueOS
+Comment=Trinh duyet Web hoc tap & tra cuu tai lieu tren TrueOS
+Exec=/usr/local/bin/trueos-browser
+Icon=web-browser
+Terminal=false
+Categories=Network;WebBrowser;Education;
+StartupNotify=true

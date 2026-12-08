@@ -286,6 +286,9 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
             if p == "/trueos-mark.png":
                 self._send_file(paths.public_dir / "trueos-mark.png", "image/png")
                 return
+            if p == "/trueos-wallpaper.jpg":
+                self._send_file(paths.public_dir / "trueos-wallpaper.jpg", "image/jpeg")
+                return
             if p.startswith("/fonts/"):
                 name = p[len("/fonts/"):]
                 # Only plain font filenames, no traversal
@@ -590,6 +593,8 @@ def run_self_check() -> int:
                 assert r.status == 200 and len(r.read()) > 10000
             with urllib.request.urlopen(f"{base}/trueos-mark.png", timeout=5) as r:
                 assert r.status == 200 and len(r.read()) > 5000
+            with urllib.request.urlopen(f"{base}/trueos-wallpaper.jpg", timeout=5) as r:
+                assert r.status == 200 and len(r.read()) > 50000
             with urllib.request.urlopen(f"{base}/api/catalog", timeout=5) as r:
                 cat = json.loads(r.read().decode("utf-8"))
                 assert len(cat["apps"]) >= 16

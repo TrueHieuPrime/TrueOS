@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Máy tính Khoa học
+Name[vi]=Máy tính Khoa học
+Comment=May tinh cam tay khoa hoc (sin, cos, log, phuong trinh, doi don vi)
+Exec=/usr/local/bin/trueos-calculator
+Icon=accessories-calculator
+Terminal=false
+Categories=Utility;Calculator;Science;Education;
+StartupNotify=true
