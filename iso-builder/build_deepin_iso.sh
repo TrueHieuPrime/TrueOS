@@ -228,7 +228,15 @@ LANG=vi_VN.UTF-8
 LANGUAGE=vi_VN:vi:en_US:en
 LC_ALL=vi_VN.UTF-8
 EOF
-cp "$ROOTFS/etc/default/locale" "$ROOTFS/etc/locale.conf"
+# In Deepin /etc/locale.conf is a symlink to /etc/default/locale, so copying onto it
+# makes cp fail with "are the same file" and aborts the build under set -e.
+# Write the file directly instead of copying.
+if [ -L "$ROOTFS/etc/locale.conf" ] && [ "$(readlink "$ROOTFS/etc/locale.conf")" = "/etc/default/locale" ]; then
+    echo "  /etc/locale.conf already links to /etc/default/locale — no copy needed"
+else
+    rm -f "$ROOTFS/etc/locale.conf"
+    cp "$ROOTFS/etc/default/locale" "$ROOTFS/etc/locale.conf"
+fi
 
 cat > "$ROOTFS/etc/profile.d/trueos-locale.sh" <<'EOF'
 export LANG=vi_VN.UTF-8
@@ -244,6 +252,7 @@ DI_LOCALE="vi_VN.UTF-8"
 DI_TIMEZONE="Asia/Ho_Chi_Minh"
 DI_LIVE_USER="hocsinh"
 EOF
+rm -f "$ROOTFS/etc/deepin-installer.conf"
 cp "$ROOTFS/etc/deepin-installer/deepin-installer.conf" "$ROOTFS/etc/deepin-installer.conf"
 
 if [ -d "$ROOTFS/usr/share/deepin-installer" ]; then
@@ -290,6 +299,7 @@ WindowsBlockCompositing=true
 blurEnabled=false
 kwin4_effect_blurEnabled=false
 EOF
+rm -f "$ROOTFS/etc/skel/.config/kwinrc"
 cp "$ROOTFS/etc/xdg/kwinrc" "$ROOTFS/etc/skel/.config/kwinrc"
 
 # Disable X11 screen blanking / DPMS black screen
@@ -588,6 +598,7 @@ application/x-ms-dos-executable=eduos-exe-handler.desktop;
 application/x-dosexec=eduos-exe-handler.desktop;
 application/x-msdownload=eduos-exe-handler.desktop;
 EOF
+rm -f "$ROOTFS/etc/skel/.config/mimeapps.list"
 cp "$ROOTFS/etc/xdg/mimeapps.list" "$ROOTFS/etc/skel/.config/mimeapps.list"
 
 cat > "$ROOTFS/etc/xdg/autostart/trueos-welcome.desktop" <<'EOF'
@@ -601,11 +612,18 @@ Terminal=false
 EOF
 
 # Desktop icons in /etc/skel/Desktop
-cp "$ROOTFS/usr/share/applications/edu-store.desktop" "$ROOTFS/etc/skel/Desktop/TrueOS-Store.desktop"
-cp "$ROOTFS/usr/share/applications/eduos-ide.desktop" "$ROOTFS/etc/skel/Desktop/TrueCode-IDE.desktop"
-cp "$ROOTFS/usr/share/applications/eduos-focus-guard.desktop" "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop"
-cp "$ROOTFS/usr/share/applications/trueos-browser.desktop" "$ROOTFS/etc/skel/Desktop/Trinh_Duyet_Web.desktop"
-cp "$ROOTFS/usr/share/applications/trueos-calculator.desktop" "$ROOTFS/etc/skel/Desktop/May_Tinh_Khoa_Hoc.desktop"
+# Deepin's skel Desktop entries are plain files, but a stale symlink would still
+# make `cp` fail under set -e, so clear each target first.
+skel_copy() {
+    rm -f "$2"
+    cp -f "$1" "$2"
+}
+skel_copy "$ROOTFS/usr/share/applications/edu-store.desktop"          "$ROOTFS/etc/skel/Desktop/TrueOS-Store.desktop"
+skel_copy "$ROOTFS/usr/share/applications/eduos-ide.desktop"          "$ROOTFS/etc/skel/Desktop/TrueCode-IDE.desktop"
+skel_copy "$ROOTFS/usr/share/applications/eduos-focus-guard.desktop"  "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop"
+skel_copy "$ROOTFS/usr/share/applications/trueos-browser.desktop"     "$ROOTFS/etc/skel/Desktop/Trinh_Duyet_Web.desktop"
+skel_copy "$ROOTFS/usr/share/applications/trueos-calculator.desktop"  "$ROOTFS/etc/skel/Desktop/May_Tinh_Khoa_Hoc.desktop"
+rm -f "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
 cp "$WORK_DIR/demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe" "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
 cat > "$ROOTFS/etc/skel/Desktop/Thong_Tin_TrueOS.txt" <<'EOF'
 === TRUEOS v1.0 — POWERED BY DEEPIN ===
@@ -657,8 +675,14 @@ if [ -x "$ROOTFS/usr/bin/apt-get" ]; then
     trap cleanup_rootfs_mounts EXIT
 
     # Give the chroot temporary DNS so apt can resolve the Deepin mirror.
+    # /etc/resolv.conf is frequently a dangling symlink in Deepin, and plain `>`
+    # would follow it; unlink first. The original is restored below.
+    if [ -e "$ROOTFS/etc/resolv.conf" ] || [ -L "$ROOTFS/etc/resolv.conf" ]; then
+        cp -a "$ROOTFS/etc/resolv.conf" "$BUILD_DIR/resolv.conf.orig" 2>/dev/null || true
+    fi
+    rm -f "$ROOTFS/etc/resolv.conf"
     if [ -f /etc/resolv.conf ]; then
-        cp -f /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || true
+        cat /etc/resolv.conf > "$ROOTFS/etc/resolv.conf"
     else
         printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$ROOTFS/etc/resolv.conf"
     fi
@@ -706,6 +730,12 @@ if [ -x "$ROOTFS/usr/bin/apt-get" ]; then
 
     cleanup_rootfs_mounts
     trap - EXIT
+
+    # Restore the image's own resolver so the live system does not carry the CI DNS.
+    if [ -f "$BUILD_DIR/resolv.conf.orig" ]; then
+        rm -f "$ROOTFS/etc/resolv.conf"
+        cp -a "$BUILD_DIR/resolv.conf.orig" "$ROOTFS/etc/resolv.conf" 2>/dev/null || true
+    fi
     echo "--- [5.10] Browser/tool installation finished ---"
 else
     echo "WARNING: apt-get missing inside rootfs; skipping browser preinstall"

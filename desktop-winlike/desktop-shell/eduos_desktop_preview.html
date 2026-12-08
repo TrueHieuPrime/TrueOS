@@ -623,7 +623,9 @@ function closeWindow(id) {
   const w = document.getElementById(id);
   if (!w) return;
   w.classList.remove('open', 'maximized');
-  document.querySelectorAll('.dock-item').forEach(d => d.classList.remove('open'));
+  document.querySelectorAll('.dock-item').forEach(d => {
+    if (d.dataset.app === id) d.classList.remove('open');
+  });
 }
 function focusWin(w) { w.style.zIndex = ++zTop; }
 
@@ -880,7 +882,7 @@ document.querySelectorAll('[data-target]').forEach(c => c.addEventListener('clic
   const allowed = d.verdict === 'ALLOW';
   document.getElementById('focusStatus').innerHTML =
     `<span class="k">Kiểm tra</span><div class="v">${escapeHtml(c.dataset.target)}</div>` +
-    `<div class="v" style="color:${allowed ? 'var(--ok)' : 'var(--danger)'}">${escapeHtml(d.action || d.verdict || '')}</div>` +
+    `<div class="v" style="color:${allowed ? 'var(--ok)' : 'var(--err)'}">${escapeHtml(d.action || d.verdict || '')}</div>` +
     (d.reason ? `<span class="meta">${escapeHtml(d.reason)}</span>` : '');
 }));
 
