@@ -855,22 +855,24 @@ if [ -d "$WEBKIT_GIR_DIR" ] && [ ! -f "$WEBKIT_GIR_DIR/WebKit2-4.1.typelib" ]; t
     WEBKIT_OK=0
     POOL="http://deb.debian.org/debian/pool/main/w/webkit2gtk"
 
-    # Ask the pool directory which builds actually exist instead of guessing version
-    # strings (guessing produced 404s for 2.48.6 / 2.46.6 / 2.44.5 which are not in
-    # the archive). Take the newest bookworm build.
+    # The typelib MUST match the webkit release already in the image or the browser
+    # fails to link. A live boot reported libwebkit2gtk-4.1-0 2.46.3-1, so prefer the
+    # 2.46 series and only fall back to anything else if it is absent.
+    WEBKIT_SERIES="2.46"
+
     GIR_LIST="$ROOTFS/tmp/wk/list.html"
     if curl -fsSL --retry 2 --http1.1 -o "$GIR_LIST" "$POOL/" 2>/dev/null; then
-        GIR_CANDIDATES="$(grep -oE 'gir1\.2-webkit2-4\.1_2\.50\.[0-9]+-1~deb12u[0-9]+_amd64\.deb' "$GIR_LIST" \
+        GIR_CANDIDATES="$(grep -oE "gir1\.2-webkit2-4\.1_${WEBKIT_SERIES}[0-9.]*-[0-9~a-z+.]+_amd64\.deb" "$GIR_LIST" \
             | sort -u -V | tac)"
         if [ -z "$GIR_CANDIDATES" ]; then
-            GIR_CANDIDATES="$(grep -oE 'gir1\.2-webkit2-4\.1_2\.(5[0-9]|4[0-9])\.[0-9]+-[0-9~a-z+.]+_amd64\.deb' "$GIR_LIST" | sort -u -V | tac)"
+            echo "    no ${WEBKIT_SERIES} build listed; falling back to any bookworm build"
+            GIR_CANDIDATES="$(grep -oE 'gir1\.2-webkit2-4\.1_2\.50\.[0-9]+-1~deb12u[0-9]+_amd64\.deb' "$GIR_LIST" | sort -u -V | tac)"
         fi
     else
         GIR_CANDIDATES=""
     fi
-    # Known-good fallbacks if the listing could not be read.
     if [ -z "$GIR_CANDIDATES" ]; then
-        GIR_CANDIDATES="gir1.2-webkit2-4.1_2.50.6-1~deb12u2_amd64.deb gir1.2-webkit2-4.1_2.50.6-1~deb12u1_amd64.deb"
+        GIR_CANDIDATES="gir1.2-webkit2-4.1_2.46.1-2~bpo12+1_amd64.deb gir1.2-webkit2-4.1_2.50.6-1~deb12u2_amd64.deb"
     fi
 
     for GIR_DEB in $GIR_CANDIDATES; do
@@ -898,6 +900,57 @@ if [ -d "$WEBKIT_GIR_DIR" ] && [ ! -f "$WEBKIT_GIR_DIR/WebKit2-4.1.typelib" ]; t
 else
     echo "    WebKit2-4.1.typelib already present (or girepository dir missing) — nothing to do"
 fi
+
+# WebKit2 also needs these typelibs, and neither ships in this image. A live boot
+# showed the exact import error: "Typelib file for namespace Soup, version 3.0 not
+# found". libsoup-3.0.so itself IS present, only the .typelib is missing.
+echo "--- [5.10c] Ensuring WebKit2 dependency typelibs (Soup-3.0, JavaScriptCore-4.1) ---"
+gir_fetch_typelib() {
+    _name="$1"      # e.g. Soup-3.0
+    _pkg="$2"       # e.g. gir1.2-soup-3.0
+    _pool="$3"      # pool path e.g. http://deb.debian.org/debian/pool/main/libs/libsoup3
+    _series="${4:-}" # optional version prefix that must match the image ABI, e.g. 2.46
+    _dir="$ROOTFS/usr/lib/x86_64-linux-gnu/girepository-1.0"
+    [ -f "$_dir/$_name.typelib" ] && { echo "    $_name.typelib already present"; return 0; }
+    mkdir -p "$ROOTFS/tmp/gf"
+    _list="$ROOTFS/tmp/gf/list.html"
+    if ! curl -fsSL --retry 2 --http1.1 -o "$_list" "$_pool/" 2>/dev/null; then
+        echo "    WARNING: cannot list $_pool"
+        rm -rf "$ROOTFS/tmp/gf"
+        return 1
+    fi
+    # Prefer builds from the exact upstream series the image already ships.
+    if [ -n "$_series" ]; then
+        _cands="$(grep -oE "${_pkg}_${_series}[0-9.]*-[0-9~a-z+.]+_amd64\.deb" "$_list" | sort -u -V | tac)"
+    else
+        _cands=""
+    fi
+    if [ -z "$_cands" ]; then
+        _cands="$(grep -oE "${_pkg}_[0-9][0-9A-Za-z.+~-]*_amd64\.deb" "$_list" | grep -E 'deb12|_2\.|deb12u' | sort -u -V | tac)"
+    fi
+    [ -z "$_cands" ] && _cands="$(grep -oE "${_pkg}_[0-9][0-9A-Za-z.+~-]*_amd64\.deb" "$_list" | sort -u -V | tac)"
+    for _deb in $_cands; do
+        if curl -fsSL --retry 2 --http1.1 -o "$ROOTFS/tmp/gf/pkg.deb" "$_pool/$_deb"; then
+            rm -rf "$ROOTFS/tmp/gf/x"; mkdir -p "$ROOTFS/tmp/gf/x"
+            if dpkg-deb -x "$ROOTFS/tmp/gf/pkg.deb" "$ROOTFS/tmp/gf/x" 2>/dev/null; then
+                _tl="$(find "$ROOTFS/tmp/gf/x" -name "$_name.typelib" | head -n 1)"
+                if [ -n "$_tl" ]; then
+                    cp -f "$_tl" "$_dir/$_name.typelib"
+                    echo "    installed $_name.typelib ($(stat -c %s "$_dir/$_name.typelib") bytes) from $_deb"
+                    rm -rf "$ROOTFS/tmp/gf"
+                    return 0
+                fi
+            fi
+        fi
+    done
+    rm -rf "$ROOTFS/tmp/gf"
+    echo "    WARNING: could not install $_name.typelib"
+    return 1
+}
+
+gir_fetch_typelib "Soup-3.0"            "gir1.2-soup-3.0"              "http://deb.debian.org/debian/pool/main/libs/libsoup3" || true
+# JavaScriptCore must match the same upstream release as libwebkit2gtk (2.46.x).
+gir_fetch_typelib "JavaScriptCore-4.1"  "gir1.2-javascriptcoregtk-4.1" "http://deb.debian.org/debian/pool/main/w/webkit2gtk" "2.46" || true
 
 # Study-tool desktop icons — now that 5.10 has installed (or failed to install) the apps.
 echo "--- Placing study-tool desktop icons (only for installed apps) ---"
