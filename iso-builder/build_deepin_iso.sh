@@ -918,7 +918,7 @@ chroot "$ROOTFS" /bin/sh -c '
   # DDE 23 stores the active wallpaper in the dconf key
   # com.deepin.dde.appearance wallpaper-uris. Verified in a live boot: that key was
   # EMPTY while background-uris pointed at the TrueOS jpg, which is exactly why the
-  # desktop kept painting Deepin's blue default. Seed both keys for every account.
+  # desktop kept painting the Deepin blue default. Seed both keys for every account.
   # ---------------------------------------------------------------------------
   _WP=file:///usr/share/backgrounds/deepin/desktop.jpg
   # Build the GVariant string-array literal without embedding a single quote in this
