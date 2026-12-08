@@ -144,6 +144,9 @@ body {
 .shortcut-col {
   display: flex;
   flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  max-height: calc(100vh - 160px);
   gap: 4px;
 }
 .shortcut {
@@ -307,10 +310,11 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
 .calc-mem { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 0.5px; }
 .calc-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .calc-keys button {
-  font-family: inherit; font-size: 14px; font-weight: 600; padding: 11px 0;
+  font-family: inherit; font-size: 13.5px; font-weight: 600; padding: 8px 0;
   border-radius: 10px; border: 1px solid var(--border); background: var(--tile);
   color: var(--ink); cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
+#win-calc { width: 420px; }
 .calc-keys button:hover { background: var(--tile-hover); border-color: var(--accent); }
 .calc-keys button.fn { font-size: 12.5px; color: var(--muted); }
 .calc-keys button.fn:hover { color: var(--accent); }
@@ -356,7 +360,7 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
 #startMenu.open { display: flex; opacity: 1; transform: translateX(-50%) scale(1); }
 #startMenu input { font-family: inherit; font-size: 13px; padding: 9px 13px; border-radius: 10px; border: 1px solid var(--border); background: var(--tile); color: var(--ink); outline: none; }
 #startMenu input:focus { border-color: var(--accent); }
-.launcher-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.launcher-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .launcher-grid .shortcut { width: 100%; padding: 8px 2px; }
 .launcher-grid .shortcut .tile { width: 40px; height: 40px; }
 .launcher-grid .shortcut span { font-size: 10px; }
@@ -558,7 +562,7 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
   <div class="dock-tray">
     <span class="badge-live" id="focusBadge" style="display:none">Focus</span>
     <button class="tray-btn" id="themeToggle"><span id="desktopThemeLabel">Sáng</span></button>
-    <button class="tray-btn">VIE</button>
+    <span class="tray-btn" id="langBadge" style="cursor:default" title="Ngôn ngữ: Tiếng Việt">VIE</span>
     <div class="clock"><strong id="clockTime">--:--</strong><span id="clockDate">--/--/----</span></div>
     <button class="tray-btn" id="showDesktopBtn" title="Hiện màn hình nền">▭</button>
   </div>
@@ -568,6 +572,7 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
 const APPS = [
   { id:'win-store', name:'TrueOS Store', icon:'store' },
   { id:'win-ide', name:'TrueCode IDE', icon:'ide' },
+  { id:'win-calc', name:'Máy tính', icon:'calc' },
   { id:'win-focus', name:'Focus Guard', icon:'focus' },
   { id:'win-exe', name:'Chạy .exe', icon:'exe' },
   { id:'win-hw', name:'Tối ưu máy', icon:'hw' }
@@ -618,6 +623,7 @@ function openWindow(id) {
   document.querySelectorAll('.dock-item').forEach(d => d.classList.toggle('open', d.dataset.app === id));
   if (id === 'win-focus') loadFocus();
   if (id === 'win-hw') loadHw();
+  if (id === 'win-calc' && typeof calcFocus === 'function') calcFocus();
 }
 function closeWindow(id) {
   const w = document.getElementById(id);
@@ -662,7 +668,6 @@ function applyTheme(t) {
 document.getElementById('themeToggle').addEventListener('click', () => {
   applyTheme(document.body.dataset.theme === 'dark' ? 'light' : 'dark');
 });
-applyTheme(localStorage.getItem('eduos-theme') || 'dark');
 
 /* ---------- Clock ---------- */
 function tick() {
@@ -772,6 +777,447 @@ Object.entries(winDefs).forEach(([id, def]) => {
   w.querySelector('.win-btn.close').addEventListener('click', () => closeWindow(id));
 });
 
+/* ---------- Theme sync after window injection ---------- */
+const storeIframeEl = document.getElementById('storeIframe');
+if (storeIframeEl) {
+  storeIframeEl.addEventListener('load', () => {
+    const cur = document.body.dataset.theme || 'dark';
+    if (storeIframeEl.contentWindow) {
+      storeIframeEl.contentWindow.postMessage({ type: 'eduos-theme', theme: cur }, '*');
+    }
+  });
+}
+applyTheme(localStorage.getItem('eduos-theme') || 'dark');
+
+/* ---------- Scientific Calculator (Tokenizer + Shunting-Yard, no eval) ---------- */
+let calcDegMode = true;
+let calcMemory = 0;
+let calcInput = '';
+let calcJustEvaluated = false;
+const calcHist = [];
+
+function formatCalcNum(n) {
+  if (!Number.isFinite(n)) throw new Error('Không xác định');
+  const cleaned = Math.abs(n) < 1e-12 ? 0 : Number(n.toPrecision(12));
+  return String(cleaned);
+}
+
+function tokenizeCalc(raw) {
+  const s = raw.replace(/\s+/g, '').replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
+  const tokens = [];
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if ((ch >= '0' && ch <= '9') || ch === '.') {
+      let j = i;
+      let dots = 0;
+      while (j < s.length && ((s[j] >= '0' && s[j] <= '9') || s[j] === '.')) {
+        if (s[j] === '.') dots++;
+        if (dots > 1) throw new Error('Số không hợp lệ');
+        j++;
+      }
+      if (j < s.length && (s[j] === 'e' || s[j] === 'E')) {
+        let k = j + 1;
+        if (k < s.length && (s[k] === '+' || s[k] === '-')) k++;
+        const expStart = k;
+        while (k < s.length && s[k] >= '0' && s[k] <= '9') k++;
+        if (k > expStart) j = k;
+      }
+      const numStr = s.slice(i, j);
+      const val = Number(numStr);
+      if (!Number.isFinite(val)) throw new Error('Số không hợp lệ');
+      tokens.push({ type: 'num', value: val });
+      i = j;
+      continue;
+    }
+    if (ch === 'π') {
+      tokens.push({ type: 'num', value: Math.PI });
+      i++;
+      continue;
+    }
+    if (ch === '√') {
+      tokens.push({ type: 'fn', value: 'sqrt' });
+      i++;
+      continue;
+    }
+    if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) {
+      let j = i;
+      while (j < s.length && ((s[j] >= 'a' && s[j] <= 'z') || (s[j] >= 'A' && s[j] <= 'Z'))) j++;
+      const word = s.slice(i, j).toLowerCase();
+      if (word === 'pi') {
+        tokens.push({ type: 'num', value: Math.PI });
+      } else if (['sin', 'cos', 'tan', 'log', 'ln', 'sqrt'].includes(word)) {
+        tokens.push({ type: 'fn', value: word });
+      } else {
+        throw new Error('Hàm không hỗ trợ: ' + word);
+      }
+      i = j;
+      continue;
+    }
+    if ('+-*/%^'.includes(ch)) {
+      tokens.push({ type: 'op', value: ch });
+      i++;
+      continue;
+    }
+    if (ch === '(' || ch === ')') {
+      tokens.push({ type: 'paren', value: ch });
+      i++;
+      continue;
+    }
+    throw new Error('Ký tự không hợp lệ: ' + ch);
+  }
+
+  // Insert implicit multiplication (e.g. 2π, 2(3), (2)(3), 2sin(30))
+  const out = [];
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const cur = tokens[idx];
+    const prev = out[out.length - 1];
+    if (prev) {
+      const prevEndsVal = prev.type === 'num' || (prev.type === 'paren' && prev.value === ')');
+      const curStartsVal = cur.type === 'num' || cur.type === 'fn' || (cur.type === 'paren' && cur.value === '(');
+      if (prevEndsVal && curStartsVal) {
+        out.push({ type: 'op', value: '*' });
+      }
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
+function evalCalcExpr(raw, degMode) {
+  let expr = raw.trim();
+  if (!expr) return 0;
+  // Auto-close missing right parentheses
+  let openCount = 0;
+  for (const c of expr) {
+    if (c === '(') openCount++;
+    else if (c === ')') openCount--;
+  }
+  if (openCount > 0) expr += ')'.repeat(openCount);
+
+  const tokens = tokenizeCalc(expr);
+  const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '%': 2, 'u-': 3, 'u+': 3, '^': 4 };
+  const rightAssoc = { '^': true, 'u-': true, 'u+': true };
+  const output = [];
+  const ops = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.type === 'num') {
+      output.push(t);
+    } else if (t.type === 'fn') {
+      ops.push(t);
+    } else if (t.type === 'op') {
+      const prev = tokens[i - 1];
+      const isUnary = !prev || prev.type === 'op' || prev.type === 'fn' || (prev.type === 'paren' && prev.value === '(');
+      let opVal = t.value;
+      if (isUnary && (opVal === '-' || opVal === '+')) {
+        opVal = opVal === '-' ? 'u-' : 'u+';
+      } else if (opVal === '%') {
+        const next = tokens[i + 1];
+        const nextIsOperand = next && (next.type === 'num' || next.type === 'fn' || (next.type === 'paren' && next.value === '(') || (next.type === 'op' && (next.value === '-' || next.value === '+')));
+        if (!nextIsOperand) {
+          // Postfix percentage: x% => x / 100
+          output.push({ type: 'num', value: 100 });
+          output.push({ type: 'op', value: '/' });
+          continue;
+        }
+      }
+      if (opVal !== 'u-' && opVal !== 'u+') {
+        while (ops.length) {
+          const top = ops[ops.length - 1];
+          if (top.type === 'fn') {
+            output.push(ops.pop());
+          } else if (top.type === 'op' && (
+            (rightAssoc[opVal] && prec[opVal] < prec[top.value]) ||
+            (!rightAssoc[opVal] && prec[opVal] <= prec[top.value])
+          )) {
+            output.push(ops.pop());
+          } else {
+            break;
+          }
+        }
+      }
+      ops.push({ type: 'op', value: opVal });
+    } else if (t.type === 'paren' && t.value === '(') {
+      ops.push(t);
+    } else if (t.type === 'paren' && t.value === ')') {
+      while (ops.length && !(ops[ops.length - 1].type === 'paren' && ops[ops.length - 1].value === '(')) {
+        output.push(ops.pop());
+      }
+      if (!ops.length) throw new Error('Thiếu dấu ngoặc');
+      ops.pop();
+      if (ops.length && ops[ops.length - 1].type === 'fn') {
+        output.push(ops.pop());
+      }
+    }
+  }
+  while (ops.length) {
+    const top = ops.pop();
+    if (top.type === 'paren') throw new Error('Thiếu dấu ngoặc');
+    output.push(top);
+  }
+
+  const stack = [];
+  for (const tok of output) {
+    if (tok.type === 'num') {
+      stack.push(tok.value);
+    } else if (tok.type === 'op') {
+      if (tok.value === 'u-' || tok.value === 'u+') {
+        if (stack.length < 1) throw new Error('Biểu thức lỗi');
+        const a = stack.pop();
+        stack.push(tok.value === 'u-' ? -a : a);
+      } else {
+        if (stack.length < 2) throw new Error('Biểu thức lỗi');
+        const b = stack.pop();
+        const a = stack.pop();
+        if (tok.value === '+') stack.push(a + b);
+        else if (tok.value === '-') stack.push(a - b);
+        else if (tok.value === '*') stack.push(a * b);
+        else if (tok.value === '/') {
+          if (b === 0) throw new Error('Không thể chia cho 0');
+          stack.push(a / b);
+        } else if (tok.value === '%') {
+          if (b === 0) throw new Error('Không thể chia cho 0');
+          stack.push(a % b);
+        } else if (tok.value === '^') {
+          stack.push(Math.pow(a, b));
+        }
+      }
+    } else if (tok.type === 'fn') {
+      if (stack.length < 1) throw new Error('Thiếu đối số cho ' + tok.value);
+      const a = stack.pop();
+      const rad = degMode ? (a * Math.PI) / 180 : a;
+      if (tok.value === 'sin') stack.push(Math.sin(rad));
+      else if (tok.value === 'cos') stack.push(Math.cos(rad));
+      else if (tok.value === 'tan') stack.push(Math.tan(rad));
+      else if (tok.value === 'log') {
+        if (a <= 0) throw new Error('log yêu cầu số dương');
+        stack.push(Math.log10(a));
+      } else if (tok.value === 'ln') {
+        if (a <= 0) throw new Error('ln yêu cầu số dương');
+        stack.push(Math.log(a));
+      } else if (tok.value === 'sqrt') {
+        if (a < 0) throw new Error('Căn bậc hai số âm');
+        stack.push(Math.sqrt(a));
+      }
+    }
+  }
+  if (stack.length !== 1 || !Number.isFinite(stack[0])) throw new Error('Biểu thức lỗi');
+  return stack[0];
+}
+
+function calcFocus() {
+  const win = document.getElementById('win-calc');
+  if (win) win.setAttribute('tabindex', '-1');
+}
+
+function buildCalc() {
+  const keysEl = document.getElementById('calcKeys');
+  const exprEl = document.getElementById('calcExpr');
+  const resEl = document.getElementById('calcResult');
+  const degBtn = document.getElementById('calcDeg');
+  const radBtn = document.getElementById('calcRad');
+  const histBtn = document.getElementById('calcHistBtn');
+  const memEl = document.getElementById('calcMem');
+  const histEl = document.getElementById('calcHistory');
+  if (!keysEl || !exprEl || !resEl) return;
+
+  function renderMem() {
+    if (!memEl) return;
+    if (calcMemory !== 0) {
+      memEl.style.display = '';
+      memEl.textContent = 'M = ' + formatCalcNum(calcMemory);
+    } else {
+      memEl.style.display = 'none';
+    }
+  }
+
+  function renderModes() {
+    degBtn.classList.toggle('on', calcDegMode);
+    radBtn.classList.toggle('on', !calcDegMode);
+  }
+
+  function renderHistory() {
+    if (!calcHist.length) {
+      histEl.innerHTML = '<div class="empty">Chưa có phép tính nào.</div>';
+      return;
+    }
+    histEl.innerHTML = '';
+    calcHist.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'h-row';
+      row.innerHTML = `<span>${escapeHtml(item.expr)} =</span><b>${escapeHtml(item.result)}</b>`;
+      row.addEventListener('click', () => {
+        calcInput = item.result;
+        calcJustEvaluated = false;
+        resEl.classList.remove('err');
+        exprEl.innerHTML = '&nbsp;';
+        resEl.textContent = calcInput;
+      });
+      histEl.appendChild(row);
+    });
+  }
+
+  function updateDisplay(previewResult) {
+    resEl.classList.remove('err');
+    resEl.textContent = previewResult !== undefined ? previewResult : (calcInput || '0');
+  }
+
+  function handleCalcAction(act) {
+    resEl.classList.remove('err');
+    if (act === 'C') {
+      calcInput = '';
+      calcJustEvaluated = false;
+      exprEl.innerHTML = '&nbsp;';
+      updateDisplay('0');
+      return;
+    }
+    if (act === 'BS') {
+      if (calcJustEvaluated) {
+        calcInput = '';
+        calcJustEvaluated = false;
+      } else {
+        calcInput = calcInput.slice(0, -1);
+      }
+      updateDisplay();
+      return;
+    }
+    if (act === 'NEG') {
+      if (!calcInput) return;
+      if (calcInput.startsWith('-')) calcInput = calcInput.slice(1);
+      else calcInput = '-' + calcInput;
+      calcJustEvaluated = false;
+      updateDisplay();
+      return;
+    }
+    if (act === 'MC') {
+      calcMemory = 0;
+      renderMem();
+      return;
+    }
+    if (act === 'MR') {
+      const valStr = formatCalcNum(calcMemory);
+      calcInput = calcJustEvaluated ? valStr : (calcInput + valStr);
+      calcJustEvaluated = false;
+      updateDisplay();
+      return;
+    }
+    if (act === 'M+' || act === 'M-') {
+      try {
+        const val = evalCalcExpr(calcInput || resEl.textContent || '0', calcDegMode);
+        calcMemory = act === 'M+' ? calcMemory + val : calcMemory - val;
+        if (Math.abs(calcMemory) < 1e-12) calcMemory = 0;
+        renderMem();
+      } catch (e) {
+        resEl.classList.add('err');
+        resEl.textContent = e.message || 'Lỗi';
+      }
+      return;
+    }
+    if (act === '=') {
+      if (!calcInput) return;
+      try {
+        const val = evalCalcExpr(calcInput, calcDegMode);
+        const formatted = formatCalcNum(val);
+        exprEl.textContent = calcInput + ' =';
+        calcHist.unshift({ expr: calcInput, result: formatted });
+        if (calcHist.length > 30) calcHist.pop();
+        renderHistory();
+        calcInput = formatted;
+        calcJustEvaluated = true;
+        updateDisplay(formatted);
+      } catch (e) {
+        exprEl.textContent = calcInput;
+        resEl.classList.add('err');
+        resEl.textContent = e.message || 'Lỗi cú pháp';
+        calcJustEvaluated = false;
+      }
+      return;
+    }
+
+    const isBinaryOp = ['+', '−', '*', '/', '%', '^'].includes(act);
+    if (calcJustEvaluated) {
+      if (isBinaryOp) {
+        calcJustEvaluated = false;
+      } else {
+        calcInput = '';
+        calcJustEvaluated = false;
+        exprEl.innerHTML = '&nbsp;';
+      }
+    }
+    calcInput += act;
+    updateDisplay();
+  }
+
+  const KEY_DEFS = [
+    { label: 'MC', act: 'MC', cls: 'fn' },
+    { label: 'MR', act: 'MR', cls: 'fn' },
+    { label: 'M+', act: 'M+', cls: 'fn' },
+    { label: 'M−', act: 'M-', cls: 'fn' },
+    { label: 'C', act: 'C', cls: 'fn' },
+
+    { label: 'sin', act: 'sin(', cls: 'fn' },
+    { label: 'cos', act: 'cos(', cls: 'fn' },
+    { label: 'tan', act: 'tan(', cls: 'fn' },
+    { label: 'log', act: 'log(', cls: 'fn' },
+    { label: 'ln', act: 'ln(', cls: 'fn' },
+
+    { label: '√', act: '√', cls: 'fn' },
+    { label: 'xʸ', act: '^', cls: 'fn' },
+    { label: 'π', act: 'π', cls: 'fn' },
+    { label: '(', act: '(', cls: 'fn' },
+    { label: ')', act: ')', cls: 'fn' },
+
+    { label: '7', act: '7', cls: '' },
+    { label: '8', act: '8', cls: '' },
+    { label: '9', act: '9', cls: '' },
+    { label: '/', act: '/', cls: 'op' },
+    { label: '⌫', act: 'BS', cls: 'fn' },
+
+    { label: '4', act: '4', cls: '' },
+    { label: '5', act: '5', cls: '' },
+    { label: '6', act: '6', cls: '' },
+    { label: '*', act: '*', cls: 'op' },
+    { label: '%', act: '%', cls: 'op' },
+
+    { label: '1', act: '1', cls: '' },
+    { label: '2', act: '2', cls: '' },
+    { label: '3', act: '3', cls: '' },
+    { label: '−', act: '−', cls: 'op' },
+    { label: '+/−', act: 'NEG', cls: 'fn' },
+
+    { label: '0', act: '0', cls: 'wide' },
+    { label: '.', act: '.', cls: '' },
+    { label: '+', act: '+', cls: 'op' },
+    { label: '=', act: '=', cls: 'eq' }
+  ];
+
+  keysEl.innerHTML = '';
+  KEY_DEFS.forEach(k => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = k.label;
+    b.dataset.calcKey = k.act;
+    if (k.cls) b.className = k.cls;
+    b.addEventListener('click', () => handleCalcAction(k.act));
+    keysEl.appendChild(b);
+  });
+
+  degBtn.addEventListener('click', () => { calcDegMode = true; renderModes(); });
+  radBtn.addEventListener('click', () => { calcDegMode = false; renderModes(); });
+  histBtn.addEventListener('click', () => {
+    const shown = histEl.classList.toggle('show');
+    histBtn.classList.toggle('on', shown);
+  });
+
+  renderModes();
+  renderMem();
+  renderHistory();
+}
+
+buildCalc();
+
 /* ---------- IDE logic ---------- */
 const SNIPPETS = {
   py_basic: `# Tính tổng và in bảng cửu chương\ntong = sum(range(1, 11))\nprint("Tổng 1..10 =", tong)\nfor i in range(1, 6):\n    print(f"3 x {i} = {3*i}")`,
@@ -866,24 +1312,45 @@ async function loadFocus() {
   } catch { box.innerHTML = '<span class="meta">Không tải được trạng thái.</span>'; }
 }
 async function startFocus(min) {
+  const box = document.getElementById('focusStatus');
   const subject = document.getElementById('focusSubject').value || 'Học tập';
   const minutes = min || Number(document.getElementById('focusMinutes').value) || 45;
-  await fetch('/api/focus/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject, minutes }) });
-  await loadFocus();
+  box.innerHTML = '<span class="meta">Đang bật phiên tập trung…</span>';
+  try {
+    const r = await fetch('/api/focus/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject, minutes }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    await loadFocus();
+  } catch (err) {
+    box.innerHTML = `<span class="k">Lỗi</span><div class="v" style="color:var(--err)">Không bật được phiên tập trung: ${escapeHtml(String(err.message || err))}</div>`;
+  }
 }
 document.getElementById('focusStart').addEventListener('click', () => startFocus());
 document.getElementById('focusStop').addEventListener('click', async () => {
-  await fetch('/api/focus/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-  await loadFocus();
+  const box = document.getElementById('focusStatus');
+  box.innerHTML = '<span class="meta">Đang dừng phiên…</span>';
+  try {
+    const r = await fetch('/api/focus/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    await loadFocus();
+  } catch (err) {
+    box.innerHTML = `<span class="k">Lỗi</span><div class="v" style="color:var(--err)">Không dừng được phiên: ${escapeHtml(String(err.message || err))}</div>`;
+  }
 });
 document.querySelectorAll('[data-target]').forEach(c => c.addEventListener('click', async () => {
-  const r = await fetch('/api/focus/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: c.dataset.target }) });
-  const d = await r.json();
-  const allowed = d.verdict === 'ALLOW';
-  document.getElementById('focusStatus').innerHTML =
-    `<span class="k">Kiểm tra</span><div class="v">${escapeHtml(c.dataset.target)}</div>` +
-    `<div class="v" style="color:${allowed ? 'var(--ok)' : 'var(--err)'}">${escapeHtml(d.action || d.verdict || '')}</div>` +
-    (d.reason ? `<span class="meta">${escapeHtml(d.reason)}</span>` : '');
+  const box = document.getElementById('focusStatus');
+  box.innerHTML = '<span class="meta">Đang kiểm tra…</span>';
+  try {
+    const r = await fetch('/api/focus/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: c.dataset.target }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const allowed = d.verdict === 'ALLOW';
+    box.innerHTML =
+      `<span class="k">Kiểm tra</span><div class="v">${escapeHtml(c.dataset.target)}</div>` +
+      `<div class="v" style="color:${allowed ? 'var(--ok)' : 'var(--err)'}">${escapeHtml(d.action || d.verdict || '')}</div>` +
+      (d.reason ? `<span class="meta">${escapeHtml(d.reason)}</span>` : '');
+  } catch (err) {
+    box.innerHTML = `<span class="k">Lỗi</span><div class="v" style="color:var(--err)">Không kiểm tra được mục tiêu: ${escapeHtml(String(err.message || err))}</div>`;
+  }
 }));
 
 /* ---------- EXE ---------- */
@@ -943,8 +1410,13 @@ document.getElementById('replaySplashBadge').addEventListener('click', playBootS
 splashTimer = setTimeout(hideBootSplash, 2300);
 
 /* ---------- Startup ---------- */
-if (window.location.hash === '#ide') openWindow('win-ide');
-else openWindow('win-store');
+switch (window.location.hash) {
+  case '#ide': openWindow('win-ide'); break;
+  case '#calc':
+  case '#calculator': openWindow('win-calc'); break;
+  case '#store':
+  default: openWindow('win-store'); break;
+}
 </script>
 </body>
 </html>
