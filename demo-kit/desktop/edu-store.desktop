@@ -2,9 +2,12 @@
 Version=1.0
 Type=Application
 Name=TrueOS Store
+Name[vi]=TrueOS Store
 Comment=Kho phan mem hoc tap & bo cong cu mon hoc TrueOS (Zero-Terminal)
-Exec=edu-store-launch
+Comment[vi]=Kho phần mềm học tập & bộ công cụ môn học TrueOS (Zero-Terminal)
+Exec=/usr/local/bin/edu-store-launch
 Icon=/usr/share/pixmaps/trueos-start.png
 Terminal=false
 Categories=Education;System;Network;
 StartupNotify=true
+NoDisplay=false

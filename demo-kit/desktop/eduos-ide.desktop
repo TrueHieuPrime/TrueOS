@@ -2,9 +2,12 @@
 Version=1.0
 Type=Application
 Name=TrueCode IDE
+Name[vi]=TrueCode IDE
 Comment=Trinh soan thao & chay thu Python, HTML/CSS tren TrueOS (Google Sans Code)
-Exec=edu-ide-launch
+Comment[vi]=Trình soạn thảo & chạy thử Python, HTML/CSS trên TrueOS (Google Sans Code)
+Exec=/usr/local/bin/edu-ide-launch
 Icon=accessories-text-editor
 Terminal=false
 Categories=Development;Education;
 StartupNotify=true
+NoDisplay=false

@@ -2,10 +2,13 @@
 Version=1.0
 Type=Application
 Name=TrueOS .EXE App Runner
+Name[vi]=Trình chạy .EXE TrueOS
 Comment=Mo ung dung Windows (.exe) trong sandbox Wine Low-RAM (Zero-Terminal)
-Exec=edu-exe-runner --low-ram %f
+Comment[vi]=Mở ứng dụng Windows (.exe) trong sandbox Wine Low-RAM (Zero-Terminal)
+Exec=/usr/local/bin/edu-exe-runner --low-ram %f
 Icon=application-x-ms-dos-executable
 Terminal=false
 MimeType=application/x-ms-dos-executable;application/x-dosexec;
 Categories=Education;Utility;
+StartupNotify=true
 NoDisplay=false

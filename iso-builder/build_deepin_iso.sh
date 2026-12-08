@@ -127,6 +127,17 @@ mkdir -p \
 # Keep /opt/eduos symlink to /opt/trueos for backward compatibility
 ln -sfn /opt/trueos "$ROOTFS/opt/eduos"
 
+# Ship the bundled WebKit2 browser. It needs no package installation, which matters
+# because Deepin's lastore hook makes `apt-get install` unusable inside the rootfs.
+mkdir -p "$ROOTFS/opt/trueos/bin"
+if [ -f "$WORK_DIR/iso-builder/assets/trueos-browser.py" ]; then
+    cp -f "$WORK_DIR/iso-builder/assets/trueos-browser.py" "$ROOTFS/opt/trueos/bin/trueos-browser.py"
+    chmod 0755 "$ROOTFS/opt/trueos/bin/trueos-browser.py"
+    echo "  bundled WebKit2 browser -> /opt/trueos/bin/trueos-browser.py"
+else
+    echo "  WARNING: iso-builder/assets/trueos-browser.py is missing"
+fi
+
 # 5.1 System-wide Google Sans + Google Sans Code fonts
 cp "$WORK_DIR/edu-store-web/public/fonts/"GoogleSans*.ttf "$ROOTFS/usr/local/share/fonts/google-sans/"
 cat > "$ROOTFS/etc/fonts/conf.d/60-trueos-google-sans.conf" <<'EOF'
@@ -469,6 +480,11 @@ if ! curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
     sleep 2
 fi
 
+# Prefer the browser shipped on the image; it needs no installed package.
+if [ -f /opt/trueos/bin/trueos-browser.py ] && command -v python3 >/dev/null 2>&1; then
+    exec python3 /opt/trueos/bin/trueos-browser.py "$URL"
+fi
+
 BROWSERS="org.deepin.browser deepin-browser chromium chromium-browser google-chrome
 firefox firefox-esr epiphany epiphany-browser midori netsurf xdg-open"
 for browser in $BROWSERS; do
@@ -477,7 +493,7 @@ for browser in $BROWSERS; do
     fi
 done
 
-MSG="Khong tim thay trinh duyet tren TrueOS. Hay chay: sudo apt install firefox-esr"
+MSG="Khong mo duoc trinh duyet tren TrueOS."
 echo "$MSG" >&2
 if command -v notify-send >/dev/null 2>&1; then
     notify-send "TrueOS Store" "$MSG" 2>/dev/null || true
@@ -498,28 +514,44 @@ ln -sfn /usr/local/bin/edu-ide-launch "$ROOTFS/usr/local/bin/trueos-ide-launch"
 
 cat > "$ROOTFS/usr/local/bin/trueos-browser" <<'EOF'
 #!/usr/bin/env sh
-# TrueOS Web Browser — study/research browser with TrueOS home page.
-# The base Deepin image ships no browser; the build apt-installs one. Cover every
-# binary name those packages can provide (firefox-esr provides /usr/bin/firefox-esr,
-# epiphany-browser provides /usr/bin/epiphany, deepin's own browser may register
-# only its app-id), then report clearly instead of exiting silently.
+# TrueOS Web Browser.
+#
+# The Deepin 23.1 base image ships libwebkit2gtk-4.1 + python3-gi but NO browser
+# package, and `apt-get install` inside the rootfs cannot work because Deepin's
+# `lastore` hook breaks `apt-get update` (no package has a candidate). So the
+# primary path is our own WebKit2 browser, which needs no installation at all.
+#
+# Order matters: the bundled WebKit2 browser first, then any package-installed
+# browser (in case a future build succeeds in installing one), then xdg-open.
 URL="${1:-http://127.0.0.1:8090/}"
+
+# Make sure the local TrueOS store is answering before we hand the URL over.
 if ! curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
     nohup python3 /opt/trueos/edu-store-web/server.py --host 0.0.0.0 --port 8090 >/dev/null 2>&1 &
     sleep 2
 fi
 
-BROWSERS="org.deepin.browser deepin-browser chromium chromium-browser google-chrome
-firefox firefox-esr epiphany epiphany-browser midori netsurf xdg-open"
+# 1. Bundled WebKit2 browser (shipped with the image, needs no installation).
+WEBKIT_BROWSER="/opt/trueos/bin/trueos-browser.py"
+if [ -f "$WEBKIT_BROWSER" ] && command -v python3 >/dev/null 2>&1; then
+    exec python3 "$WEBKIT_BROWSER" "$URL"
+fi
 
+# 2. Any real browser that a package may have provided.
+BROWSERS="org.deepin.browser deepin-browser chromium chromium-browser google-chrome
+firefox firefox-esr epiphany epiphany-browser midori netsurf"
 for browser in $BROWSERS; do
     if command -v "$browser" >/dev/null 2>&1; then
         exec "$browser" "$URL"
     fi
 done
 
-# Nothing worked: tell the user instead of dying quietly.
-MSG="Khong tim thay trinh duyet tren TrueOS. Hay chay: sudo apt install firefox-esr"
+# 3. Last resort: let xdg-open pick something, if it is configured.
+if command -v xdg-open >/dev/null 2>&1; then
+    exec xdg-open "$URL"
+fi
+
+MSG="Khong mo duoc trinh duyet tren TrueOS (thieu WebKit2). Lien he quan tri vien."
 echo "$MSG" >&2
 if command -v notify-send >/dev/null 2>&1; then
     notify-send "TrueOS" "$MSG" 2>/dev/null || true
@@ -788,6 +820,54 @@ else
     echo "WARNING: apt-get missing inside rootfs; skipping browser preinstall"
 fi
 
+# ---------------------------------------------------------------------------
+# 5.10b Guarantee a working browser WITHOUT relying on apt.
+#
+# Verified inside a live boot of this very image:
+#   - libwebkit2gtk-4.1.so.0.16.5 IS present
+#   - gi 3.48.2 + Gtk-3.0 typelib ARE present and importable
+#   - the WebKit2-4.1.typelib is the ONLY missing piece
+#   - apt cannot supply it: Deepin's lastore hook breaks apt-get update, so no
+#     package has an install candidate (this is why the earlier build produced an
+#     ISO 10 MB SMALLER than the base).
+#
+# So fetch just the typelib package straight from the Debian pool and drop the
+# .typelib in place. That turns /opt/trueos/.../trueos-browser.py into a working
+# browser with no package manager involvement at all.
+# ---------------------------------------------------------------------------
+echo "--- [5.10b] Ensuring WebKit2 typelib for the built-in browser ---"
+WEBKIT_GIR_DIR="$ROOTFS/usr/lib/x86_64-linux-gnu/girepository-1.0"
+if [ -d "$WEBKIT_GIR_DIR" ] && [ ! -f "$WEBKIT_GIR_DIR/WebKit2-4.1.typelib" ]; then
+    mkdir -p "$ROOTFS/tmp/wk"
+    WEBKIT_OK=0
+    # Try a few plausible Debian bookworm versions; take the first that resolves.
+    for GIR_VER in 2.48.6-1~deb12u2 2.48.6-1~deb12u1 2.48.6-1 2.46.6-1~deb12u1 2.44.5-1~deb12u1; do
+        GIR_URL="http://deb.debian.org/debian/pool/main/w/webkit2gtk/gir1.2-webkit2-4.1_${GIR_VER}_amd64.deb"
+        echo "    trying $GIR_VER"
+        if curl -fsSL --retry 2 --retry-delay 3 --http1.1 -o "$ROOTFS/tmp/wk/gir.deb" "$GIR_URL"; then
+            echo "    downloaded $(stat -c %s "$ROOTFS/tmp/wk/gir.deb") bytes"
+            rm -rf "$ROOTFS/tmp/wk/x"
+            mkdir -p "$ROOTFS/tmp/wk/x"
+            if dpkg-deb -x "$ROOTFS/tmp/wk/gir.deb" "$ROOTFS/tmp/wk/x" 2>/dev/null; then
+                FOUND_TL="$(find "$ROOTFS/tmp/wk/x" -name 'WebKit2-4.1.typelib' | head -n 1)"
+                if [ -n "$FOUND_TL" ]; then
+                    cp -f "$FOUND_TL" "$WEBKIT_GIR_DIR/WebKit2-4.1.typelib"
+                    echo "    installed WebKit2-4.1.typelib ($(stat -c %s "$WEBKIT_GIR_DIR/WebKit2-4.1.typelib") bytes)"
+                    WEBKIT_OK=1
+                    break
+                fi
+            fi
+        fi
+    done
+    rm -rf "$ROOTFS/tmp/wk"
+    if [ "$WEBKIT_OK" -ne 1 ]; then
+        echo "    WARNING: could not fetch WebKit2-4.1.typelib; the built-in browser will"
+        echo "             report a clear error at runtime instead of failing silently."
+    fi
+else
+    echo "    WebKit2-4.1.typelib already present (or girepository dir missing) — nothing to do"
+fi
+
 # Study-tool desktop icons — now that 5.10 has installed (or failed to install) the apps.
 echo "--- Placing study-tool desktop icons (only for installed apps) ---"
 link_if_present /usr/share/applications/gperiodic.desktop          Gperiodic.desktop
@@ -814,6 +894,55 @@ chroot "$ROOTFS" /bin/sh -c '
     echo "giaovien:TrueOS@2026" | chpasswd || true
   fi
   chmod -R a+rX /opt/trueos
+
+  # ---------------------------------------------------------------------------
+  # The live session logs in as hocsinh, and DDE shows /home/<user>/Desktop — not
+  # /etc/skel. useradd -m copied skel BEFORE the build wrote the TrueOS icons, so
+  # the desktop ended up with only deepin-installer.desktop. Re-sync skel into every
+  # home directory so the study shortcuts actually appear.
+  # ---------------------------------------------------------------------------
+  for _home in /home/hocsinh /home/giaovien /root; do
+    [ -d "$_home" ] || continue
+    mkdir -p "$_home/Desktop"
+    for _f in /etc/skel/Desktop/*; do
+      [ -e "$_f" ] || continue
+      _base="$(basename "$_f")"
+      cp -f "$_f" "$_home/Desktop/$_base" 2>/dev/null || true
+    done
+    chmod 0755 "$_home/Desktop/"*.desktop 2>/dev/null || true
+    chown -R "$(stat -c %u:%g "$_home"):$(stat -c %u:%g "$_home")" "$_home/Desktop" 2>/dev/null || true
+    echo "  synced skel icons -> $_home/Desktop"
+  done
+
+  # ---------------------------------------------------------------------------
+  # DDE reads the wallpaper through org.deepin.dde.Appearance1, which is backed by
+  # dconf. Seed the key for every user so the TrueOS wallpaper is active on the very
+  # first login instead of Deepin's blue default. File path verified to exist.
+  # ---------------------------------------------------------------------------
+  _WP='file:///usr/share/backgrounds/deepin/desktop.jpg'
+  for _home in /home/hocsinh /home/giaovien /root; do
+    [ -d "$_home" ] || continue
+    mkdir -p "$_home/.config/dconf" "$_home/.config/deepin"
+    HOME="$_home" gsettings set com.deepin.dde.appearance background-uris "['$_WP']" 2>/dev/null || true
+    HOME="$_home" gsettings set com.deepin.wrap.gnome.desktop.background picture-uri "$_WP" 2>/dev/null || true
+    HOME="$_home" gsettings set com.deepin.wrap.gnome.desktop.background picture-uri-dark "$_WP" 2>/dev/null || true
+    # A stale per-user wallpaper cache makes DDE keep drawing the old image.
+    rm -rf "$_home/.cache/deepin/dde-daemon" "$_home/.cache/dde-daemon" 2>/dev/null || true
+    rm -f "$_home/.config/deepin/dde-daemon.conf" 2>/dev/null || true
+    chown -R "$(stat -c %u:%g "$_home"):$(stat -c %u:%g "$_home")" \
+        "$_home/.config" 2>/dev/null || true
+    echo "  seeded wallpaper + cleared DDE cache in $_home"
+  done
+
+  # System-wide dconf default so brand-new accounts inherit the wallpaper too.
+  mkdir -p /etc/dconf/db/local.d /etc/dconf/profile
+  printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
+  cat > /etc/dconf/db/local.d/00-trueos-wallpaper <<DEOF
+[com/deepin/dde/appearance]
+background-uris=['$_WP']
+DEOF
+  dconf update 2>/dev/null || true
+  echo "  wrote system dconf default for the TrueOS wallpaper"
 '
 
 echo "=== [6/8] Preparing early-boot initramfs Plymouth cpio overlay (before deleting ROOTFS) ==="
