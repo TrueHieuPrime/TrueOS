@@ -384,8 +384,21 @@ echo "Detected X11 session for LightDM: $XSESSION_NAME"
 cat > "$ROOTFS/etc/lightdm/lightdm.conf.d/99-trueos-live.conf" <<EOF
 [Seat:*]
 user-session=$XSESSION_NAME
+# autologin-user is the line that actually logs in. Without it LightDM just shows
+# the greeter forever, which is why a live boot used to stop at the password prompt
+# even though autologin-user-timeout was already 0.
+autologin-user=hocsinh
 autologin-user-timeout=0
+autologin-session=$XSESSION_NAME
 xserver-command=X -s 0 -dpms
+EOF
+
+# Mark the account as autologin-capable (lightdm checks group membership on Debian).
+cat > "$ROOTFS/etc/lightdm/lightdm.conf.d/50-trueos-autologin.conf" <<'EOF'
+[Seat:*]
+autologin-guest=false
+autologin-user=hocsinh
+autologin-user-timeout=0
 EOF
 
 # Automatic software Qt Quick rendering inside QEMU/VirtualBox/VMware to prevent QML OpenGL black screen
@@ -840,11 +853,29 @@ WEBKIT_GIR_DIR="$ROOTFS/usr/lib/x86_64-linux-gnu/girepository-1.0"
 if [ -d "$WEBKIT_GIR_DIR" ] && [ ! -f "$WEBKIT_GIR_DIR/WebKit2-4.1.typelib" ]; then
     mkdir -p "$ROOTFS/tmp/wk"
     WEBKIT_OK=0
-    # Try a few plausible Debian bookworm versions; take the first that resolves.
-    for GIR_VER in 2.48.6-1~deb12u2 2.48.6-1~deb12u1 2.48.6-1 2.46.6-1~deb12u1 2.44.5-1~deb12u1; do
-        GIR_URL="http://deb.debian.org/debian/pool/main/w/webkit2gtk/gir1.2-webkit2-4.1_${GIR_VER}_amd64.deb"
-        echo "    trying $GIR_VER"
-        if curl -fsSL --retry 2 --retry-delay 3 --http1.1 -o "$ROOTFS/tmp/wk/gir.deb" "$GIR_URL"; then
+    POOL="http://deb.debian.org/debian/pool/main/w/webkit2gtk"
+
+    # Ask the pool directory which builds actually exist instead of guessing version
+    # strings (guessing produced 404s for 2.48.6 / 2.46.6 / 2.44.5 which are not in
+    # the archive). Take the newest bookworm build.
+    GIR_LIST="$ROOTFS/tmp/wk/list.html"
+    if curl -fsSL --retry 2 --http1.1 -o "$GIR_LIST" "$POOL/" 2>/dev/null; then
+        GIR_CANDIDATES="$(grep -oE 'gir1\.2-webkit2-4\.1_2\.50\.[0-9]+-1~deb12u[0-9]+_amd64\.deb' "$GIR_LIST" \
+            | sort -u -V | tac)"
+        if [ -z "$GIR_CANDIDATES" ]; then
+            GIR_CANDIDATES="$(grep -oE 'gir1\.2-webkit2-4\.1_2\.(5[0-9]|4[0-9])\.[0-9]+-[0-9~a-z+.]+_amd64\.deb' "$GIR_LIST" | sort -u -V | tac)"
+        fi
+    else
+        GIR_CANDIDATES=""
+    fi
+    # Known-good fallbacks if the listing could not be read.
+    if [ -z "$GIR_CANDIDATES" ]; then
+        GIR_CANDIDATES="gir1.2-webkit2-4.1_2.50.6-1~deb12u2_amd64.deb gir1.2-webkit2-4.1_2.50.6-1~deb12u1_amd64.deb"
+    fi
+
+    for GIR_DEB in $GIR_CANDIDATES; do
+        echo "    trying $GIR_DEB"
+        if curl -fsSL --retry 2 --retry-delay 3 --http1.1 -o "$ROOTFS/tmp/wk/gir.deb" "$POOL/$GIR_DEB"; then
             echo "    downloaded $(stat -c %s "$ROOTFS/tmp/wk/gir.deb") bytes"
             rm -rf "$ROOTFS/tmp/wk/x"
             mkdir -p "$ROOTFS/tmp/wk/x"
@@ -915,43 +946,51 @@ chroot "$ROOTFS" /bin/sh -c '
   done
 
   # ---------------------------------------------------------------------------
-  # DDE 23 stores the active wallpaper in the dconf key
-  # com.deepin.dde.appearance wallpaper-uris. Verified in a live boot: that key was
-  # EMPTY while background-uris pointed at the TrueOS jpg, which is exactly why the
-  # desktop kept painting the Deepin blue default. Seed both keys for every account.
+  # Wallpaper.
+  #
+  # The previous approach used `gsettings set` plus `dconf update`, and a live boot
+  # proved it does nothing: dconf(1) is NOT installed in this image, gsettings needs
+  # a session bus that does not exist inside chroot, and /etc/dconf/db/local was
+  # absent so every write failed silently while still returning rc=0.
+  #
+  # What DOES work without any bus, verified in a live boot, is a GSettings schema
+  # override: GLib reads the compiled default straight from the schema cache, so a
+  # brand-new account inherits the value on first login.
+  #
+  # Note the key types, read from the schema in a live boot:
+  #   com.deepin.dde.appearance wallpaper-uris   -> type s  (a plain string)
+  #   com.deepin.dde.appearance background-uris  -> type as (string array)
+  # Writing wallpaper-uris as an array made glib-compile-schemas reject the file.
   # ---------------------------------------------------------------------------
   _WP=file:///usr/share/backgrounds/deepin/desktop.jpg
-  # Build the GVariant string-array literal without embedding a single quote in this
-  # single-quoted chroot script (that would terminate the whole -c argument).
   _Q=$(printf \\047)
-  _WP_LIST="[$_Q$_WP$_Q]"
+  _SCHEMA_DIR=/usr/share/glib-2.0/schemas
+  if [ -d "$_SCHEMA_DIR" ]; then
+    {
+      echo "[com.deepin.dde.appearance]"
+      echo "wallpaper-uris=$_Q$_WP$_Q"
+      echo "background-uris=[$_Q$_WP$_Q]"
+      echo ""
+      echo "[com.deepin.wrap.gnome.desktop.background]"
+      echo "picture-uri=$_Q$_WP$_Q"
+      echo "picture-options=$_Q zoom $_Q"
+    } > "$_SCHEMA_DIR/50_trueos-wallpaper.gschema.override"
+    if glib-compile-schemas "$_SCHEMA_DIR"; then
+      echo "  compiled wallpaper schema override (wallpaper survives a fresh account)"
+    else
+      echo "  WARNING: glib-compile-schemas rejected the wallpaper override"
+    fi
+  else
+    echo "  WARNING: $_SCHEMA_DIR missing; cannot seed the wallpaper default"
+  fi
+
+  # Also clear any per-user wallpaper cache so a stale image cannot win.
   for _home in /home/hocsinh /home/giaovien /root; do
     [ -d "$_home" ] || continue
-    mkdir -p "$_home/.config/dconf" "$_home/.config/deepin"
-    HOME="$_home" gsettings set com.deepin.dde.appearance wallpaper-uris "$_WP_LIST" 2>/dev/null || true
-    HOME="$_home" gsettings set com.deepin.dde.appearance background-uris "$_WP_LIST" 2>/dev/null || true
-    HOME="$_home" gsettings set com.deepin.wrap.gnome.desktop.background picture-uri "$_WP" 2>/dev/null || true
-    HOME="$_home" gsettings set com.deepin.wrap.gnome.desktop.background picture-uri-dark "$_WP" 2>/dev/null || true
-    HOME="$_home" gsettings set com.deepin.wrap.gnome.desktop.background picture-options zoom 2>/dev/null || true
-    # A stale per-user wallpaper cache makes DDE keep drawing the old image.
     rm -rf "$_home/.cache/deepin/dde-daemon" "$_home/.cache/dde-daemon" 2>/dev/null || true
     rm -f "$_home/.config/deepin/dde-daemon.conf" 2>/dev/null || true
-    _uid=$(stat -c %u "$_home")
-    _gid=$(stat -c %g "$_home")
-    chown -R "$_uid:$_gid" "$_home/.config" 2>/dev/null || true
-    echo "  seeded wallpaper + cleared DDE cache in $_home"
+    echo "  cleared DDE wallpaper cache in $_home"
   done
-
-  # System-wide dconf default so brand-new accounts inherit the wallpaper too.
-  mkdir -p /etc/dconf/db/local.d /etc/dconf/profile
-  printf "user-db:user\nsystem-db:local\n" > /etc/dconf/profile/user
-  {
-    echo "[com/deepin/dde/appearance]"
-    echo "wallpaper-uris=$_WP_LIST"
-    echo "background-uris=$_WP_LIST"
-  } > /etc/dconf/db/local.d/00-trueos-wallpaper
-  dconf update 2>/dev/null || true
-  echo "  wrote system dconf default for the TrueOS wallpaper"
 '
 
 echo "=== [6/8] Preparing early-boot initramfs Plymouth cpio overlay (before deleting ROOTFS) ==="
