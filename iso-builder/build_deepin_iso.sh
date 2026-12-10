@@ -347,10 +347,10 @@ EOF
 # 5.7 Fix Black Screen in QEMU/noVNC/VirtualBox & optimize KWin on Intel HD 630
 cat > "$ROOTFS/etc/xdg/kwinrc" <<'EOF'
 [Compositing]
-Backend=XRender
-Enabled=false
+Backend=OpenGL
+Enabled=true
 GLCore=false
-OpenGLIsUnsafe=true
+OpenGLIsUnsafe=false
 WindowsBlockCompositing=true
 
 [Plugins]
@@ -359,6 +359,30 @@ kwin4_effect_blurEnabled=false
 EOF
 rm -f "$ROOTFS/etc/skel/.config/kwinrc"
 cp "$ROOTFS/etc/xdg/kwinrc" "$ROOTFS/etc/skel/.config/kwinrc"
+
+# Compositing policy wrapper: shadows / translucency / rounded corners on real
+# hardware, but keep the virtual GPU path off in VMs (that was the black-screen
+# bug). Written into the user's kwinrc before dde-session starts kwin.
+cat > "$ROOTFS/usr/local/bin/trueos-session" <<'EOF'
+#!/bin/sh
+# TrueOS session entry: pick a compositing policy, then start DDE.
+KWINRC="$HOME/.config/kwinrc"
+if grep -qiE 'QEMU|Bochs|VirtualBox|VMware|KVM' /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null; then
+    export KWIN_COMPOSE=N
+    [ -f "$KWINRC" ] && sed -i 's/^Enabled=.*/Enabled=false/' "$KWINRC" 2>/dev/null
+else
+    unset KWIN_COMPOSE
+    [ -f "$KWINRC" ] && sed -i 's/^Enabled=.*/Enabled=true/' "$KWINRC" 2>/dev/null
+fi
+exec /usr/bin/dde-session "$@"
+EOF
+chmod 0755 "$ROOTFS/usr/local/bin/trueos-session"
+
+for _xs in "$ROOTFS"/usr/share/xsessions/*.desktop; do
+    [ -f "$_xs" ] || continue
+    sed -i 's|^Exec=.*|Exec=/usr/local/bin/trueos-session|' "$_xs"
+    sed -i 's|^TryExec=.*|TryExec=/usr/local/bin/trueos-session|' "$_xs"
+done
 
 # Disable X11 screen blanking / DPMS black screen
 cat > "$ROOTFS/etc/X11/xorg.conf.d/90-trueos-nodpms.conf" <<'EOF'
@@ -403,13 +427,15 @@ EOF
 
 # Automatic software Qt Quick rendering inside QEMU/VirtualBox/VMware to prevent QML OpenGL black screen
 cat > "$ROOTFS/etc/profile.d/trueos-gfx-safe.sh" <<'EOF'
-export KWIN_COMPOSE=N
+# Compositing stays on for real GPUs; VMs fall back to software Qt Quick.
+unset KWIN_COMPOSE
 export KWIN_DIRECT_GL=0
 export QSG_RENDER_LOOP=basic
 if [ -r /sys/class/dmi/id/sys_vendor ] || [ -r /sys/class/dmi/id/product_name ]; then
     _DMI="$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null || true)"
     case "$_DMI" in
         *QEMU*|*Bochs*|*VirtualBox*|*innotek*|*VMware*|*KVM*)
+            export KWIN_COMPOSE=N
             export QT_QUICK_BACKEND=software
             export LIBGL_ALWAYS_SOFTWARE=1
             ;;
@@ -460,7 +486,6 @@ LANGUAGE=vi_VN:vi:en_US:en
 WINEDEBUG=-all
 MESA_GLSL_CACHE_DISABLE=1
 WINE_LARGE_ADDRESS_AWARE=0
-KWIN_COMPOSE=N
 QSG_RENDER_LOOP=basic
 EDUOS_LOW_RAM=1
 TRUEOS_LOW_RAM=1
@@ -684,12 +709,23 @@ cp "$WORK_DIR/demo-kit/desktop/eduos-ide.desktop" "$ROOTFS/usr/share/application
 cp "$WORK_DIR/demo-kit/desktop/trueos-browser.desktop" "$ROOTFS/usr/share/applications/trueos-browser.desktop"
 cp "$WORK_DIR/demo-kit/desktop/trueos-calculator.desktop" "$ROOTFS/usr/share/applications/trueos-calculator.desktop"
 cp "$WORK_DIR/demo-kit/desktop/trueos-study.desktop" "$ROOTFS/usr/share/applications/trueos-study.desktop"
+cp "$WORK_DIR/demo-kit/desktop/trueos-vscode.desktop" "$ROOTFS/usr/share/applications/vscode.desktop"
 
 cat > "$ROOTFS/etc/xdg/mimeapps.list" <<'EOF'
 [Default Applications]
 application/x-ms-dos-executable=eduos-exe-handler.desktop;
 application/x-dosexec=eduos-exe-handler.desktop;
 application/x-msdownload=eduos-exe-handler.desktop;
+text/x-python=vscode.desktop;
+text/x-csrc=vscode.desktop;
+text/x-c++src=vscode.desktop;
+text/x-java=vscode.desktop;
+text/x-shellscript=vscode.desktop;
+text/html=vscode.desktop;
+text/css=vscode.desktop;
+text/javascript=vscode.desktop;
+application/json=vscode.desktop;
+application/xml=vscode.desktop;
 EOF
 rm -f "$ROOTFS/etc/skel/.config/mimeapps.list"
 cp "$ROOTFS/etc/xdg/mimeapps.list" "$ROOTFS/etc/skel/.config/mimeapps.list"
@@ -717,6 +753,7 @@ skel_copy "$ROOTFS/usr/share/applications/eduos-focus-guard.desktop"  "$ROOTFS/e
 skel_copy "$ROOTFS/usr/share/applications/trueos-browser.desktop"     "$ROOTFS/etc/skel/Desktop/Trinh_Duyet_Web.desktop"
 skel_copy "$ROOTFS/usr/share/applications/trueos-calculator.desktop"  "$ROOTFS/etc/skel/Desktop/May_Tinh_Khoa_Hoc.desktop"
 skel_copy "$ROOTFS/usr/share/applications/trueos-study.desktop"       "$ROOTFS/etc/skel/Desktop/So_Tay_Cong_Thuc.desktop"
+skel_copy "$ROOTFS/usr/share/applications/vscode.desktop"             "$ROOTFS/etc/skel/Desktop/VS-Code-IDE.desktop"
 rm -f "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
 cp "$WORK_DIR/demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe" "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
 cat > "$ROOTFS/etc/skel/Desktop/Thong_Tin_TrueOS.txt" <<'EOF'
@@ -734,6 +771,7 @@ chmod 0755 \
     "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop" \
     "$ROOTFS/etc/skel/Desktop/Trinh_Duyet_Web.desktop" \
     "$ROOTFS/etc/skel/Desktop/So_Tay_Cong_Thuc.desktop" \
+    "$ROOTFS/etc/skel/Desktop/VS-Code-IDE.desktop" \
     "$ROOTFS/etc/skel/Desktop/May_Tinh_Khoa_Hoc.desktop"
 
 # Extra study-tool shortcuts. Defined here, invoked AFTER section 5.10 installs the
@@ -1003,6 +1041,146 @@ chroot "$ROOTFS" /bin/sh -c '
 
 '
 
+# 5.10e Bundle Visual Studio Code without apt.
+# VS Code is an Electron app: the .deb is self-contained apart from system GTK/NSS
+# libraries the Deepin image already ships. `dpkg-deb -x` sidesteps the broken
+# lastore apt hook entirely, exactly like the WebKit typelib step above.
+echo "--- [5.10e] Bundling Visual Studio Code (offline) ---"
+VSCODE_DEB_URL="https://update.code.visualstudio.com/latest/linux-deb-x64/stable"
+VSCODE_DEB="$BUILD_DIR/vscode-amd64.deb"
+VSCODE_STAGE="$BUILD_DIR/vscode-stage"
+
+extract_deb() {
+    _deb="$1"; _dst="$2"
+    if command -v dpkg-deb >/dev/null 2>&1; then
+        dpkg-deb -x "$_deb" "$_dst"
+        return $?
+    fi
+    command -v ar >/dev/null 2>&1 || return 1
+    _data="$(ar t "$_deb" 2>/dev/null | grep '^data\.tar' | head -n 1)"
+    [ -n "$_data" ] || return 1
+    mkdir -p "$_dst"
+    ar p "$_deb" "$_data" | tar -xJ -C "$_dst" 2>/dev/null && return 0
+    ar p "$_deb" "$_data" | tar -xz -C "$_dst" 2>/dev/null && return 0
+    return 1
+}
+
+if [ ! -s "$VSCODE_DEB" ]; then
+    curl -fL --retry 3 --retry-all-errors --http1.1 --continue-at - \
+        -o "$VSCODE_DEB" "$VSCODE_DEB_URL" 2>/dev/null || true
+fi
+if [ -s "$VSCODE_DEB" ]; then
+    rm -rf "$VSCODE_STAGE"; mkdir -p "$VSCODE_STAGE"
+    if extract_deb "$VSCODE_DEB" "$VSCODE_STAGE" && [ -x "$VSCODE_STAGE/usr/share/code/code" ]; then
+        mkdir -p "$ROOTFS/usr/share/code"
+        rsync -a "$VSCODE_STAGE/usr/share/code/" "$ROOTFS/usr/share/code/"
+        [ -f "$VSCODE_STAGE/usr/share/pixmaps/vscode.png" ] && \
+            cp -f "$VSCODE_STAGE/usr/share/pixmaps/vscode.png" "$ROOTFS/usr/share/pixmaps/vscode.png"
+        echo "  VS Code bundled: $(du -sh "$ROOTFS/usr/share/code" | cut -f1) at /usr/share/code"
+    else
+        echo "  WARNING: could not extract the VS Code .deb"
+    fi
+    rm -rf "$VSCODE_STAGE"
+else
+    echo "  WARNING: could not download VS Code; the launcher will report it is missing"
+fi
+
+cat > "$ROOTFS/usr/local/bin/trueos-code" <<'EOF'
+#!/bin/sh
+# TrueOS VS Code launcher.
+#  - --no-sandbox: the live ISO runs from a read-only squashfs without the Chrome
+#    setuid helper, so the sandbox cannot start; VS Code otherwise refuses to run.
+#  - --max-memory caps the renderer for 4GB school machines with zram.
+#  - --disable-gpu only inside VMs, where llvmpipe makes Electron crawl.
+CODE_BIN=/usr/share/code/code
+if [ ! -x "$CODE_BIN" ]; then
+    echo "TrueOS: Visual Studio Code chưa có trong ảnh này (bản build thiếu .deb)." >&2
+    exit 127
+fi
+FLAGS="--no-sandbox --disable-dev-shm-usage --max-memory=1024"
+FLAGS="$FLAGS --user-data-dir=${HOME}/.config/TrueOS/Code --extensions-dir=${HOME}/.vscode/extensions"
+if grep -qiE 'QEMU|Bochs|VirtualBox|VMware|KVM' /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null; then
+    FLAGS="$FLAGS --disable-gpu"
+fi
+exec "$CODE_BIN" $FLAGS "$@"
+EOF
+chmod 0755 "$ROOTFS/usr/local/bin/trueos-code"
+
+# `code` on PATH for people who type it in a terminal.
+if [ ! -e "$ROOTFS/usr/bin/code" ]; then
+    ln -s /usr/local/bin/trueos-code "$ROOTFS/usr/bin/code"
+fi
+
+# Vietnamese language pack for VS Code, installed at build time into a template so
+# every account gets it without network access. Best-effort: the Marketplace may
+# reject automated downloads; the English UI is still fully usable.
+VSCODE_EXT_TPL="$ROOTFS/opt/trueos/vscode-extensions"
+mkdir -p "$VSCODE_EXT_TPL"
+if [ -x "$ROOTFS/usr/share/code/code" ]; then
+    # The apt block unmounted /proc earlier; Electron's CLI needs it.
+    mkdir -p "$ROOTFS/proc"
+    mount -t proc proc "$ROOTFS/proc" 2>/dev/null || true
+    timeout 180 chroot "$ROOTFS" /usr/share/code/code \
+        --no-sandbox --disable-gpu --user-data-dir=/tmp/vscode-cli \
+        --extensions-dir=/opt/trueos/vscode-extensions \
+        --install-extension MS-CEINTL.vscode-language-pack-vi \
+        >/dev/null 2>&1 || true
+    umount -lf "$ROOTFS/proc" 2>/dev/null || true
+    rm -rf "$ROOTFS/tmp/vscode-cli"
+    if ls -d "$VSCODE_EXT_TPL"/ms-ceintl.vscode-language-pack-vi* >/dev/null 2>&1; then
+        echo "  + VS Code Vietnamese language pack installed"
+    else
+        echo "  - VS Code language pack unavailable (English UI fallback)"
+    fi
+fi
+
+# Dark, branded VS Code defaults (Google Sans Code + Default Dark Modern).
+VSCODE_USER_DIR="$ROOTFS/etc/skel/.config/Code/User"
+mkdir -p "$VSCODE_USER_DIR" "$ROOTFS/etc/skel/.vscode"
+cat > "$VSCODE_USER_DIR/settings.json" <<'EOF'
+{
+  "workbench.colorTheme": "Default Dark Modern",
+  "workbench.preferredDarkColorTheme": "Default Dark Modern",
+  "window.autoDetectColorScheme": false,
+  "editor.fontFamily": "'Google Sans Code', 'Noto Mono', monospace",
+  "editor.fontSize": 14,
+  "editor.lineHeight": 1.6,
+  "editor.fontLigatures": true,
+  "terminal.integrated.fontFamily": "'Google Sans Code', 'Noto Mono', monospace",
+  "terminal.integrated.fontSize": 13,
+  "workbench.startupEditor": "none",
+  "workbench.iconTheme": "vs-seti",
+  "telemetry.telemetryLevel": "off",
+  "update.mode": "none",
+  "extensions.autoCheckUpdates": false,
+  "extensions.autoUpdate": false,
+  "git.autofetch": false,
+  "explorer.confirmDelete": false
+}
+EOF
+cat > "$ROOTFS/etc/skel/.vscode/argv.json" <<'EOF'
+{
+  "locale": "vi"
+}
+EOF
+
+# Seed the VS Code profile (and language pack when present) into every real home.
+for _home in "$ROOTFS/home/hocsinh" "$ROOTFS/home/giaovien" "$ROOTFS/root"; do
+    [ -d "$_home" ] || continue
+    mkdir -p "$_home/.config/Code/User" "$_home/.vscode"
+    cp -f "$VSCODE_USER_DIR/settings.json" "$_home/.config/Code/User/settings.json"
+    cp -f "$ROOTFS/etc/skel/.vscode/argv.json" "$_home/.vscode/argv.json"
+    if [ -d "$VSCODE_EXT_TPL" ]; then
+        mkdir -p "$_home/.vscode/extensions"
+        for _ext in "$VSCODE_EXT_TPL"/*/; do
+            [ -d "$_ext" ] || continue
+            cp -a "$_ext" "$_home/.vscode/extensions/" 2>/dev/null || true
+        done
+    fi
+    chown -R "$(stat -c %u:%g "$_home"):$(stat -c %u:%g "$_home")" \
+        "$_home/.config/Code" "$_home/.vscode" 2>/dev/null || true
+done
+
 # 5.10d Seed DDE 23 wallpaper state outside chroot. The Python JSON block must not
 # live inside `chroot /bin/sh -c '...'`: its quoted strings would terminate the outer
 # shell argument and corrupt the build even if a superficial bash -n passes.
@@ -1028,12 +1206,49 @@ if "Wallpaper_Uris" in contents:
     contents["Wallpaper_Uris"]["value"] = json.dumps({"Primary&&1": wallpaper})
 if "All_Wallpaper_Uris" in contents:
     contents["All_Wallpaper_Uris"]["value"] = [wallpaper]
+# TrueOS defaults: dark theme + Google Sans family. Theme_Auto stays off so a
+# light desktop never comes back after a reboot.
+if "Theme_Auto" in contents:
+    contents["Theme_Auto"]["value"] = False
+if "Gtk_Theme" in contents:
+    contents["Gtk_Theme"]["value"] = "deepin-dark"
+if "Font_Standard" in contents:
+    contents["Font_Standard"]["value"] = "Google Sans"
+if "Font_Monospace" in contents:
+    contents["Font_Monospace"]["value"] = "Google Sans Code"
 with open(path, "w", encoding="utf-8") as handle:
     json.dump(data, handle, ensure_ascii=False, indent=2)
 print("dconfig wallpaper keys updated")
 PYEOF
 else
     echo "WARNING: missing DDE dconfig JSON: $DCFG"
+fi
+
+# DTK is the toolkit behind dde-shell, dde-launcher and most Deepin apps. Its
+# dark mode is a separate dconfig file. The value is DTK's ThemeType enum:
+# 1 = Light, 2 = Dark (0 is unset), so dark must be written as 2.
+DTK_CFG="$ROOTFS/usr/share/dsg/configs/org.deepin.dtk.preference.json"
+if [ -f "$DTK_CFG" ]; then
+    python3 - "$DTK_CFG" <<'PYEOF'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as handle:
+    data = json.load(handle)
+contents = data.setdefault("contents", {})
+if "themeType" in contents:
+    contents["themeType"]["value"] = 2
+if "sizeMode" in contents:
+    contents["sizeMode"]["value"] = 0
+if "enableDtkAnimations" in contents:
+    contents["enableDtkAnimations"]["value"] = True
+with open(path, "w", encoding="utf-8") as handle:
+    json.dump(data, handle, ensure_ascii=False, indent=2)
+print("DTK preference: dark theme + animations seeded")
+PYEOF
+else
+    echo "WARNING: missing DTK preference config: $DTK_CFG"
 fi
 rm -rf "$ROOTFS/var/lib/dde-dconfig-daemon" 2>/dev/null || true
 
@@ -1064,8 +1279,46 @@ background-uris=['$TRUEOS_WP_URI']
 picture-uri='$TRUEOS_WP_URI'
 picture-options='zoom'
 EOF
+    cat > "$SCHEMA_DIR/98_trueos-theme.gschema.override" <<EOF
+[org.gnome.desktop.interface]
+gtk-theme='deepin-dark'
+color-scheme='prefer-dark'
+font-name='Google Sans 10.5'
+monospace-font-name='Google Sans Code 10.5'
+
+[org.gnome.desktop.background]
+picture-uri='$TRUEOS_WP_URI'
+picture-uri-dark='$TRUEOS_WP_URI'
+picture-options='zoom'
+EOF
     glib-compile-schemas "$SCHEMA_DIR" || echo "WARNING: wallpaper schema compile failed"
 fi
+
+# Re-assert dark theme + brand fonts at every login (dconf needs a live session).
+cat > "$ROOTFS/usr/local/bin/trueos-apply-theme.sh" <<'EOF'
+#!/bin/sh
+# TrueOS dark theme guard: runs from XDG autostart once the session bus is up.
+gsettings set org.gnome.desktop.interface gtk-theme 'deepin-dark' 2>/dev/null || true
+gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null || true
+gsettings set org.gnome.desktop.interface font-name 'Google Sans 10.5' 2>/dev/null || true
+gsettings set org.gnome.desktop.interface monospace-font-name 'Google Sans Code 10.5' 2>/dev/null || true
+# Keep the lock screen on the TrueOS artwork instead of a blank/dark default.
+gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/deepin/desktop.jpg' 2>/dev/null || true
+gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/deepin/desktop.jpg' 2>/dev/null || true
+EOF
+chmod 0755 "$ROOTFS/usr/local/bin/trueos-apply-theme.sh"
+cat > "$ROOTFS/etc/xdg/autostart/trueos-theme.desktop" <<'EOF'
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=TrueOS Dark Theme
+Name[vi]=Giao diện tối TrueOS
+Comment=Áp giao diện tối và font Google Sans cho phiên đăng nhập
+Exec=/usr/local/bin/trueos-apply-theme.sh
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+EOF
 
 # The live session user is already present in the image; remove stale per-user state
 # so DDE cannot keep the old Deepin wallpaper over the new defaults.

@@ -1,0 +1,20 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Visual Studio Code
+Name[vi]=Visual Studio Code
+GenericName=Lập trình / Soạn thảo mã nguồn
+GenericName[vi]=Lập trình / Soạn thảo mã nguồn
+GenericName[en]=Code Editor / IDE
+Comment=IDE mạnh mẽ cho Python, C/C++, Web — giao diện tối, font Google Sans Code
+Comment[vi]=IDE mạnh mẽ cho Python, C/C++, Web — giao diện tối, font Google Sans Code
+Exec=/usr/local/bin/trueos-code %F
+TryExec=/usr/share/code/code
+Icon=vscode
+Terminal=false
+Categories=Development;IDE;TextEditor;
+Keywords=code;ide;editor;python;cpp;web;vscode;
+StartupWMClass=Code
+StartupNotify=true
+MimeType=text/plain;text/x-python;text/x-csrc;text/x-c++src;text/x-java;text/x-shellscript;text/html;text/css;text/javascript;application/json;application/xml;
+NoDisplay=false
