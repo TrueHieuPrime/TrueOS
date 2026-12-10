@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Sổ tay Công thức & Bảng tuần hoàn
+Name[vi]=Sổ tay Công thức & Bảng tuần hoàn
+Name[en]=Formula Notebook & Periodic Table
+Comment=Công thức Toán–Lý–Hoá và bảng tuần hoàn Hoá học mở trong TrueOS Browser
+Comment[vi]=Công thức Toán–Lý–Hoá và bảng tuần hoàn Hoá học mở trong TrueOS Browser
+Comment[en]=Math/Physics/Chemistry formulas and the periodic table in TrueOS Browser
+Exec=/usr/local/bin/trueos-browser http://127.0.0.1:8090/desktop#chem
+Icon=accessories-dictionary
+Terminal=false
+Categories=Education;Science;Chemistry;
+Keywords=periodic;table;chemistry;formula;bang tuan hoan;cong thuc;
+StartupNotify=true
+NoDisplay=false

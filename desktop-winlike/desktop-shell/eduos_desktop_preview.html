@@ -333,6 +333,44 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
 .calc-history .h-row b { color: var(--ink); font-weight: 600; }
 .calc-history .empty { color: var(--muted); }
 
+/* ============ BROWSER PREVIEW ============ */
+#win-browser { width: 760px; }
+#win-browser .win-body { padding: 0; gap: 0; overflow: hidden; }
+.br-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.br-toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: var(--tile); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.br-toolbar .br-nav { width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--ink); cursor: pointer; font-size: 12px; line-height: 1; }
+.br-toolbar .br-nav:hover { background: var(--tile-hover); }
+.br-toolbar input { flex: 1; min-width: 0; font-family: inherit; font-size: 12.5px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--window); color: var(--ink); outline: none; }
+.br-toolbar input:focus { border-color: var(--accent); }
+.br-toolbar .btn { padding: 6px 12px; flex-shrink: 0; }
+.br-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: #f7f9fc; }
+
+/* ============ STUDY NOTEBOOK + PERIODIC TABLE ============ */
+#win-chem { width: 700px; }
+.chem-tabs { display: flex; gap: 6px; flex-shrink: 0; }
+.chem-tabs button { font-family: inherit; font-size: 12px; font-weight: 700; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--tile); color: var(--muted); cursor: pointer; }
+.chem-tabs button.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.chem-panel { display: none; }
+.chem-panel.on { display: block; }
+.formula-group { margin-bottom: 14px; }
+.formula-group h4 { margin: 0 0 6px; font-size: 12.5px; color: var(--accent); letter-spacing: 0.3px; }
+.formula-list { display: flex; flex-direction: column; gap: 5px; }
+.formula-list code { font-family: 'Google Sans Code', ui-monospace, monospace; font-size: 12px; padding: 7px 10px; border-radius: 8px; background: var(--tile); border: 1px solid var(--border); color: var(--ink); }
+.ptable { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 3px; }
+.el { position: relative; aspect-ratio: 1 / 1.05; border-radius: 5px; border: 1px solid var(--border); background: var(--tile); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; padding: 1px; font-family: inherit; transition: transform 0.1s ease, border-color 0.15s ease; }
+.el:hover { transform: translateY(-1px); border-color: var(--accent); }
+.el .z { position: absolute; top: 2px; left: 3px; font-size: 7px; color: var(--muted); }
+.el .sym { font-size: 12px; font-weight: 700; color: var(--ink); }
+.el .nm { font-size: 6.5px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.el[data-cat="nonmetal"] { background: rgba(52, 211, 153, 0.14); }
+.el[data-cat="noble"] { background: rgba(139, 92, 246, 0.16); }
+.el[data-cat="metal"] { background: rgba(56, 189, 248, 0.13); }
+.el[data-cat="metalloid"] { background: rgba(251, 191, 36, 0.15); }
+.el[data-cat="halogen"] { background: rgba(244, 114, 182, 0.15); }
+.el.sel { outline: 2px solid var(--accent); }
+.el-detail { margin-top: 10px; font-size: 12px; color: var(--muted); min-height: 18px; }
+.el-detail b { color: var(--ink); }
+
 /* ============ DOCK ============ */
 #dock {
   position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
@@ -572,7 +610,9 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
 const APPS = [
   { id:'win-store', name:'TrueOS Store', icon:'store' },
   { id:'win-ide', name:'TrueCode IDE', icon:'ide' },
+  { id:'win-browser', name:'Trình duyệt Web', icon:'browser' },
   { id:'win-calc', name:'Máy tính', icon:'calc' },
+  { id:'win-chem', name:'Sổ tay & Bảng tuần hoàn', icon:'chem' },
   { id:'win-focus', name:'Focus Guard', icon:'focus' },
   { id:'win-exe', name:'Chạy .exe', icon:'exe' },
   { id:'win-hw', name:'Tối ưu máy', icon:'hw' }
@@ -583,7 +623,9 @@ const ICONS = {
   focus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>',
   exe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 14l2 2-2 2M13 18h3"/></svg>',
   hw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="2.5"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>',
-  calc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 7h8M8 12h2M12 12h2M16 12h.01M8 16h2M12 16h2M16 16h.01"/></svg>'
+  calc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 7h8M8 12h2M12 12h2M16 12h.01M8 16h2M12 16h2M16 16h.01"/></svg>',
+  browser:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg>',
+  chem:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6M10 3v6.2L5.2 18a2 2 0 0 0 1.8 3h10a2 2 0 0 0 1.8-3L14 9.2V3"/><path d="M7.6 15h8.8"/></svg>'
 };
 
 /* ---------- Build shortcuts + dock ---------- */
@@ -615,15 +657,23 @@ APPS.forEach(a => {
 
 /* ---------- Window manager ---------- */
 let zTop = 20;
+let winCascade = 0;
 function openWindow(id) {
   const w = document.getElementById(id);
   if (!w) return;
   w.classList.add('open');
   w.style.zIndex = ++zTop;
+  if (!w.dataset.placed) {
+    w.dataset.placed = '1';
+    const step = (winCascade++ % 5) * 28;
+    w.style.left = Math.min(Math.max(80, window.innerWidth - 360), 118 + step) + 'px';
+    w.style.top = Math.min(Math.max(60, window.innerHeight - 240), 64 + step) + 'px';
+  }
   document.querySelectorAll('.dock-item').forEach(d => d.classList.toggle('open', d.dataset.app === id));
   if (id === 'win-focus') loadFocus();
   if (id === 'win-hw') loadHw();
   if (id === 'win-calc' && typeof calcFocus === 'function') calcFocus();
+  if (id === 'win-browser') { const a = document.getElementById('brAddr'); if (a) a.focus(); }
 }
 function closeWindow(id) {
   const w = document.getElementById(id);
@@ -760,7 +810,56 @@ const winDefs = {
     <div class="status-box" id="exeStatus"><span class="meta">Chưa chạy.</span></div>` },
   'win-hw': { title:'Hệ thống', icon:'hw', body:`
     <div class="status-box" id="hwStatus"><span class="meta">Đang tải…</span></div>
-    <pre class="code-block" id="hwToml"></pre>` }
+    <pre class="code-block" id="hwToml"></pre>` },
+  'win-browser': { title:'Trình duyệt Web', icon:'browser', body:`
+    <div class="br-wrap">
+      <div class="br-toolbar">
+        <button class="br-nav" id="brBack" title="Quay lại">‹</button>
+        <button class="br-nav" id="brFwd" title="Tiến tới">›</button>
+        <button class="br-nav" id="brReload" title="Tải lại">⟳</button>
+        <input id="brAddr" value="trueos://start" spellcheck="false" autocomplete="off" />
+        <button class="btn primary" id="brGo">Mở</button>
+      </div>
+      <iframe class="br-frame" id="brFrame" title="Trình duyệt Web TrueOS"></iframe>
+    </div>` },
+  'win-chem': { title:'Sổ tay công thức & Bảng tuần hoàn', icon:'chem', body:`
+    <div class="chem-tabs">
+      <button data-chem-tab="formulas" class="on">Sổ tay công thức</button>
+      <button data-chem-tab="ptable">Bảng tuần hoàn</button>
+    </div>
+    <div class="chem-panel on" id="chemFormulas">
+      <div class="formula-group">
+        <h4>Toán học</h4>
+        <div class="formula-list">
+          <code>(a + b)² = a² + 2ab + b²</code>
+          <code>a² − b² = (a − b)(a + b)</code>
+          <code>Nghiệm bậc 2: x = (−b ± √(b² − 4ac)) / 2a</code>
+          <code>sin²x + cos²x = 1</code>
+          <code>Diện tích tam giác: S = ½·a·h = √(p(p−a)(p−b)(p−c))</code>
+          <code>Thể tích hình cầu: V = 4/3·π·r³</code>
+        </div>
+      </div>
+      <div class="formula-group">
+        <h4>Vật lý</h4>
+        <div class="formula-list">
+          <code>v = s / t &nbsp;·&nbsp; F = m·a &nbsp;·&nbsp; p = F / S</code>
+          <code>W = F·s·cosα &nbsp;·&nbsp; P = U·I &nbsp;·&nbsp; A = P·t</code>
+          <code>Q = m·c·Δt &nbsp;·&nbsp; ρ = m / V</code>
+        </div>
+      </div>
+      <div class="formula-group">
+        <h4>Hoá học</h4>
+        <div class="formula-list">
+          <code>n = m / M &nbsp;·&nbsp; n = V / 22,4 (đktc) &nbsp;·&nbsp; m = n·M</code>
+          <code>C = n / V &nbsp;·&nbsp; N = n · 6,022·10²³</code>
+          <code>pH = −log[H⁺]</code>
+        </div>
+      </div>
+    </div>
+    <div class="chem-panel" id="chemPtable">
+      <div class="ptable" id="ptableGrid"></div>
+      <div class="el-detail" id="elDetail">Bấm vào một nguyên tố để xem chi tiết.</div>
+    </div>` }
 };
 
 Object.entries(winDefs).forEach(([id, def]) => {
@@ -1409,11 +1508,156 @@ bootSplash.addEventListener('click', hideBootSplash);
 document.getElementById('replaySplashBadge').addEventListener('click', playBootSplash);
 splashTimer = setTimeout(hideBootSplash, 2300);
 
+/* ---------- Browser (in-page preview) ---------- */
+const BROWSER_START = `<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<style>
+  body { margin:0; font-family:'Google Sans',system-ui,sans-serif; background:linear-gradient(160deg,#0b1626,#0f2238); color:#e6eefc; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:32px; box-sizing:border-box; }
+  h1 { font-size:22px; margin:0; font-weight:600; letter-spacing:0.2px; }
+  .mut { color:#8fa7c4; font-size:12.5px; margin:0; }
+  form { display:flex; gap:8px; width:min(520px,100%); }
+  input[type=text] { flex:1; padding:12px 16px; border-radius:999px; border:1px solid #26405f; background:#0d1a2b; color:#e6eefc; font-size:14px; outline:none; font-family:inherit; }
+  input[type=text]:focus { border-color:#38bdf8; }
+  button { padding:12px 20px; border-radius:999px; border:none; background:#2ca7f8; color:#04121f; font-weight:700; cursor:pointer; font-family:inherit; }
+  .bm { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; width:min(520px,100%); }
+  .bm a { display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:12px; border:1px solid #26405f; background:#0d1a2b; color:#e6eefc; text-decoration:none; font-size:13px; }
+  .bm a:hover { border-color:#38bdf8; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#38bdf8; flex-shrink:0; }
+  .hint { font-size:11.5px; color:#6f8aab; }
+</style></head>
+<body>
+  <h1>TrueOS Browser</h1>
+  <p class="mut">Trang khởi động · TrueOS Powered by Deepin</p>
+  <form action="https://www.google.com/search" method="get" target="_blank">
+    <input type="text" name="q" placeholder="Tìm kiếm với Google…" autofocus>
+    <button type="submit">Tìm</button>
+  </form>
+  <div class="bm">
+    <a href="/" target="_self"><span class="dot"></span>TrueOS Store</a>
+    <a href="https://vi.wikipedia.org" target="_blank" rel="noopener"><span class="dot"></span>Wikipedia tiếng Việt</a>
+    <a href="https://www.geogebra.org" target="_blank" rel="noopener"><span class="dot"></span>GeoGebra</a>
+    <a href="https://www.google.com" target="_blank" rel="noopener"><span class="dot"></span>Google</a>
+  </div>
+  <div class="hint">Liên kết ngoài mở ở tab mới của trình duyệt thật trong ISO.</div>
+</body></html>`;
+
+function brShowStart() {
+  const frame = document.getElementById('brFrame');
+  if (!frame) return;
+  frame.removeAttribute('src');
+  frame.srcdoc = BROWSER_START;
+}
+
+function brNavigate(raw) {
+  const frame = document.getElementById('brFrame');
+  if (!frame) return;
+  const url = String(raw || '').trim();
+  if (!url || url === 'trueos://start') { brShowStart(); return; }
+  if (/^https?:\/\//i.test(url)) { window.open(url, '_blank', 'noopener'); return; }
+  if (url.charAt(0) === '/') { frame.removeAttribute('srcdoc'); frame.src = url; return; }
+  window.open('https://www.google.com/search?q=' + encodeURIComponent(url), '_blank', 'noopener');
+}
+
+function initBrowserWindow() {
+  const frame = document.getElementById('brFrame');
+  if (!frame) return;
+  brShowStart();
+  const addr = document.getElementById('brAddr');
+  document.getElementById('brGo').addEventListener('click', () => brNavigate(addr.value));
+  addr.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); brNavigate(addr.value); }
+  });
+  const nav = fn => { try { fn(); } catch (err) { /* cross-origin history */ } };
+  document.getElementById('brBack').addEventListener('click', () => nav(() => frame.contentWindow.history.back()));
+  document.getElementById('brFwd').addEventListener('click', () => nav(() => frame.contentWindow.history.forward()));
+  document.getElementById('brReload').addEventListener('click', () => {
+    if (frame.getAttribute('src')) frame.src = frame.getAttribute('src');
+    else brShowStart();
+  });
+}
+
+/* ---------- Study notebook + periodic table (first 36 elements) ---------- */
+const ELEMENTS = [
+  [1,'H','Hidro',1.008,1,1,'nonmetal'],
+  [2,'He','Heli',4.0026,18,1,'noble'],
+  [3,'Li','Liti',6.94,1,2,'metal'],
+  [4,'Be','Beri',9.0122,2,2,'metal'],
+  [5,'B','Bo',10.81,13,2,'metalloid'],
+  [6,'C','Cacbon',12.011,14,2,'nonmetal'],
+  [7,'N','Nitơ',14.007,15,2,'nonmetal'],
+  [8,'O','Oxi',15.999,16,2,'nonmetal'],
+  [9,'F','Flo',18.998,17,2,'halogen'],
+  [10,'Ne','Neon',20.180,18,2,'noble'],
+  [11,'Na','Natri',22.990,1,3,'metal'],
+  [12,'Mg','Magie',24.305,2,3,'metal'],
+  [13,'Al','Nhôm',26.982,13,3,'metal'],
+  [14,'Si','Silic',28.085,14,3,'metalloid'],
+  [15,'P','Photpho',30.974,15,3,'nonmetal'],
+  [16,'S','Lưu huỳnh',32.06,16,3,'nonmetal'],
+  [17,'Cl','Clo',35.45,17,3,'halogen'],
+  [18,'Ar','Argon',39.948,18,3,'noble'],
+  [19,'K','Kali',39.098,1,4,'metal'],
+  [20,'Ca','Canxi',40.078,2,4,'metal'],
+  [21,'Sc','Scandi',44.956,3,4,'metal'],
+  [22,'Ti','Titan',47.867,4,4,'metal'],
+  [23,'V','Vanadi',50.942,5,4,'metal'],
+  [24,'Cr','Crom',51.996,6,4,'metal'],
+  [25,'Mn','Mangan',54.938,7,4,'metal'],
+  [26,'Fe','Sắt',55.845,8,4,'metal'],
+  [27,'Co','Coban',58.933,9,4,'metal'],
+  [28,'Ni','Niken',58.693,10,4,'metal'],
+  [29,'Cu','Đồng',63.546,11,4,'metal'],
+  [30,'Zn','Kẽm',65.38,12,4,'metal'],
+  [31,'Ga','Gali',69.723,13,4,'metal'],
+  [32,'Ge','Germani',72.630,14,4,'metalloid'],
+  [33,'As','Asen',74.922,15,4,'metalloid'],
+  [34,'Se','Selen',78.971,16,4,'nonmetal'],
+  [35,'Br','Brom',79.904,17,4,'halogen'],
+  [36,'Kr','Kripton',83.798,18,4,'noble']
+];
+const EL_CATEGORY = { nonmetal:'Phi kim', noble:'Khí hiếm', metal:'Kim loại', metalloid:'Á kim', halogen:'Halogen' };
+
+function initCheatWindow() {
+  const grid = document.getElementById('ptableGrid');
+  if (!grid) return;
+  const detail = document.getElementById('elDetail');
+  ELEMENTS.forEach(([z, sym, name, mass, group, period, cat]) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'el';
+    el.dataset.cat = cat;
+    el.style.gridColumn = String(group);
+    el.style.gridRow = String(period);
+    el.title = sym + ' · ' + name;
+    el.innerHTML = '<span class="z">' + z + '</span><span class="sym">' + sym + '</span><span class="nm">' + name + '</span>';
+    el.addEventListener('click', () => {
+      grid.querySelectorAll('.el.sel').forEach(x => x.classList.remove('sel'));
+      el.classList.add('sel');
+      detail.innerHTML = '<b>' + sym + '</b> · ' + name + ' · Z = ' + z + ' · KLNT ' + mass +
+        ' · Nhóm ' + group + ', chu kỳ ' + period + ' · ' + EL_CATEGORY[cat];
+    });
+    grid.appendChild(el);
+  });
+  document.querySelectorAll('[data-chem-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-chem-tab]').forEach(b => b.classList.toggle('on', b === btn));
+      document.querySelectorAll('.chem-panel').forEach(p => p.classList.remove('on'));
+      const panel = document.getElementById(btn.dataset.chemTab === 'ptable' ? 'chemPtable' : 'chemFormulas');
+      if (panel) panel.classList.add('on');
+    });
+  });
+}
+
+initBrowserWindow();
+initCheatWindow();
+
 /* ---------- Startup ---------- */
 switch (window.location.hash) {
   case '#ide': openWindow('win-ide'); break;
   case '#calc':
   case '#calculator': openWindow('win-calc'); break;
+  case '#browser': openWindow('win-browser'); break;
+  case '#chem': openWindow('win-chem'); break;
   case '#store':
   default: openWindow('win-store'); break;
 }

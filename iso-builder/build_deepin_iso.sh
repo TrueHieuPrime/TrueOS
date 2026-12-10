@@ -683,6 +683,7 @@ cp "$WORK_DIR/demo-kit/desktop/eduos-focus-guard.desktop" "$ROOTFS/usr/share/app
 cp "$WORK_DIR/demo-kit/desktop/eduos-ide.desktop" "$ROOTFS/usr/share/applications/eduos-ide.desktop"
 cp "$WORK_DIR/demo-kit/desktop/trueos-browser.desktop" "$ROOTFS/usr/share/applications/trueos-browser.desktop"
 cp "$WORK_DIR/demo-kit/desktop/trueos-calculator.desktop" "$ROOTFS/usr/share/applications/trueos-calculator.desktop"
+cp "$WORK_DIR/demo-kit/desktop/trueos-study.desktop" "$ROOTFS/usr/share/applications/trueos-study.desktop"
 
 cat > "$ROOTFS/etc/xdg/mimeapps.list" <<'EOF'
 [Default Applications]
@@ -715,6 +716,7 @@ skel_copy "$ROOTFS/usr/share/applications/eduos-ide.desktop"          "$ROOTFS/e
 skel_copy "$ROOTFS/usr/share/applications/eduos-focus-guard.desktop"  "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop"
 skel_copy "$ROOTFS/usr/share/applications/trueos-browser.desktop"     "$ROOTFS/etc/skel/Desktop/Trinh_Duyet_Web.desktop"
 skel_copy "$ROOTFS/usr/share/applications/trueos-calculator.desktop"  "$ROOTFS/etc/skel/Desktop/May_Tinh_Khoa_Hoc.desktop"
+skel_copy "$ROOTFS/usr/share/applications/trueos-study.desktop"       "$ROOTFS/etc/skel/Desktop/So_Tay_Cong_Thuc.desktop"
 rm -f "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
 cp "$WORK_DIR/demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe" "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
 cat > "$ROOTFS/etc/skel/Desktop/Thong_Tin_TrueOS.txt" <<'EOF'
@@ -731,6 +733,7 @@ chmod 0755 \
     "$ROOTFS/etc/skel/Desktop/TrueCode-IDE.desktop" \
     "$ROOTFS/etc/skel/Desktop/Focus-Guard.desktop" \
     "$ROOTFS/etc/skel/Desktop/Trinh_Duyet_Web.desktop" \
+    "$ROOTFS/etc/skel/Desktop/So_Tay_Cong_Thuc.desktop" \
     "$ROOTFS/etc/skel/Desktop/May_Tinh_Khoa_Hoc.desktop"
 
 # Extra study-tool shortcuts. Defined here, invoked AFTER section 5.10 installs the
@@ -1017,7 +1020,12 @@ contents = data.setdefault("contents", {})
 if "Background_Uris" in contents:
     contents["Background_Uris"]["value"] = [wallpaper]
 if "Wallpaper_Uris" in contents:
-    contents["Wallpaper_Uris"]["value"] = wallpaper
+    # DDE 23 keeps this key as a JSON *string* mapping every workspace (for
+    # example "Primary&&1") to a URI. Writing a bare URI here makes
+    # dde-appearance reject the value at first login and rewrite its own
+    # compiled-in default list, which is how the Deepin brand wallpaper kept
+    # coming back on the live session.
+    contents["Wallpaper_Uris"]["value"] = json.dumps({"Primary&&1": wallpaper})
 if "All_Wallpaper_Uris" in contents:
     contents["All_Wallpaper_Uris"]["value"] = [wallpaper]
 with open(path, "w", encoding="utf-8") as handle:
@@ -1029,6 +1037,19 @@ else
 fi
 rm -rf "$ROOTFS/var/lib/dde-dconfig-daemon" 2>/dev/null || true
 
+# Belt and braces: when Appearance1 cannot be reached over D-Bus, dde-shell falls
+# back to the wallpaper list compiled into dde-appearance. Those built-in entries
+# are these five files, so paint the TrueOS artwork over every one of them and no
+# fallback path can bring the Deepin brand wallpaper back.
+for _wp_default in \
+    "$ROOTFS/usr/share/wallpapers/deepin/deepin-default.jpg" \
+    "$ROOTFS/usr/share/wallpapers/deepin/deepin-theme-1.jpg" \
+    "$ROOTFS/usr/share/wallpapers/deepin/deepin-theme-3.jpg" \
+    "$ROOTFS/usr/share/wallpapers/deepin/sourav-ghosh-gTvhFsQMqnA-unsplash.jpg" \
+    "$ROOTFS/usr/share/wallpapers/deepin/Colorful-Abstraction03.jpg"; do
+    install_wallpaper "$TRUEOS_WP_JPG" "$_wp_default"
+done
+
 # Deepin 23 ships 90_/91_ schema overrides, so use a 99_ filename and the schema ID.
 SCHEMA_DIR="$ROOTFS/usr/share/glib-2.0/schemas"
 if [ -d "$SCHEMA_DIR" ]; then
@@ -1036,7 +1057,7 @@ if [ -d "$SCHEMA_DIR" ]; then
           "$SCHEMA_DIR/9?_trueos-wallpaper.gschema.override"
     cat > "$SCHEMA_DIR/99_trueos-wallpaper.gschema.override" <<EOF
 [com.deepin.dde.appearance]
-wallpaper-uris='$TRUEOS_WP_URI'
+wallpaper-uris='{"Primary&&1":"$TRUEOS_WP_URI"}'
 background-uris=['$TRUEOS_WP_URI']
 
 [com.deepin.wrap.gnome.desktop.background]
