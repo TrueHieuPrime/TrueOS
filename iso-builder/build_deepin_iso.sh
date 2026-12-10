@@ -998,69 +998,62 @@ chroot "$ROOTFS" /bin/sh -c '
     echo "  synced skel icons -> $_home/Desktop"
   done
 
-  # ---------------------------------------------------------------------------
-  # Wallpaper.
-  #
-  # The previous approach used `gsettings set` plus `dconf update`, and a live boot
-  # proved it does nothing: dconf(1) is NOT installed in this image, gsettings needs
-  # a session bus that does not exist inside chroot, and /etc/dconf/db/local was
-  # absent so every write failed silently while still returning rc=0.
-  #
-  # What DOES work without any bus, verified in a live boot, is a GSettings schema
-  # override: GLib reads the compiled default straight from the schema cache, so a
-  # brand-new account inherits the value on first login.
-  #
-  # Note the key types, read from the schema in a live boot:
-  #   com.deepin.dde.appearance wallpaper-uris   -> type s  (a plain string)
-  #   com.deepin.dde.appearance background-uris  -> type as (string array)
-  # Writing wallpaper-uris as an array made glib-compile-schemas reject the file.
-  # ---------------------------------------------------------------------------
-  _WP=file:///usr/share/backgrounds/deepin/desktop.jpg
-  _Q=$(printf \\047)
-  _SCHEMA_DIR=/usr/share/glib-2.0/schemas
-  if [ -d "$_SCHEMA_DIR" ]; then
-    # Deepin ships its own 90_deepin_base.gschema.override and
-    # 91_deepin_product.gschema.override, and glib-compile-schemas applies overrides
-    # in NAME ORDER. Our earlier 50_* file therefore lost to 90_*/91_*, which is why
-    # picture-uri stayed at default_background.jpg even though our override compiled
-    # cleanly. Use a 99_ prefix so this one is applied last.
-    for _old in "$_SCHEMA_DIR"/50_trueos-wallpaper.gschema.override "$_SCHEMA_DIR"/9?_trueos-wallpaper.gschema.override; do
-      [ -f "$_old" ] && rm -f "$_old"
-    done
-    {
-      echo "[com.deepin.dde.appearance]"
-      echo "wallpaper-uris=$_Q$_WP$_Q"
-      echo "background-uris=[$_Q$_WP$_Q]"
-      echo ""
-      # Address the wrap schema by SCHEMA ID, exactly like the Deepin 90 base override.
-      # Verified live: that base file sets picture-uri to default_background.jpg, and a
-      # path-addressed section lost to it; an id-addressed 99_ section wins.
-      echo "[com.deepin.wrap.gnome.desktop.background]"
-      echo "picture-uri=$_Q$_WP$_Q"
-      echo "picture-options=${_Q}zoom${_Q}"
-    } > "$_SCHEMA_DIR/99_trueos-wallpaper.gschema.override"
-    if glib-compile-schemas "$_SCHEMA_DIR"; then
-      echo "  compiled 99_trueos-wallpaper override (applied after the Deepin 9x files)"
-    else
-      echo "  WARNING: glib-compile-schemas rejected the wallpaper override"
-    fi
-  else
-    echo "  WARNING: $_SCHEMA_DIR missing; cannot seed the wallpaper default"
-  fi
+'
 
-  # Also clear any per-user state that can pin the OLD wallpaper:
-  #  - ~/.config/dconf/user is the per-user key database. DDE wrote picture-uri =
-  #    default_background.jpg into it during an earlier boot, and a user value always
-  #    beats the schema default, so it has to go.
-  #  - the DDE wallpaper cache keeps the decoded image in memory/disk.
-  for _home in /home/hocsinh /home/giaovien /root; do
+# 5.10d Seed DDE 23 wallpaper state outside chroot. The Python JSON block must not
+# live inside `chroot /bin/sh -c '...'`: its quoted strings would terminate the outer
+# shell argument and corrupt the build even if a superficial bash -n passes.
+TRUEOS_WP_URI="file:///usr/share/backgrounds/deepin/desktop.jpg"
+DCFG="$ROOTFS/usr/share/dsg/configs/org.deepin.dde.appearance/org.deepin.dde.appearance.json"
+if [ -f "$DCFG" ]; then
+    python3 - "$DCFG" "$TRUEOS_WP_URI" <<'PYEOF'
+import json
+import sys
+
+path, wallpaper = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as handle:
+    data = json.load(handle)
+contents = data.setdefault("contents", {})
+if "Background_Uris" in contents:
+    contents["Background_Uris"]["value"] = [wallpaper]
+if "Wallpaper_Uris" in contents:
+    contents["Wallpaper_Uris"]["value"] = wallpaper
+if "All_Wallpaper_Uris" in contents:
+    contents["All_Wallpaper_Uris"]["value"] = [wallpaper]
+with open(path, "w", encoding="utf-8") as handle:
+    json.dump(data, handle, ensure_ascii=False, indent=2)
+print("dconfig wallpaper keys updated")
+PYEOF
+else
+    echo "WARNING: missing DDE dconfig JSON: $DCFG"
+fi
+rm -rf "$ROOTFS/var/lib/dde-dconfig-daemon" 2>/dev/null || true
+
+# Deepin 23 ships 90_/91_ schema overrides, so use a 99_ filename and the schema ID.
+SCHEMA_DIR="$ROOTFS/usr/share/glib-2.0/schemas"
+if [ -d "$SCHEMA_DIR" ]; then
+    rm -f "$SCHEMA_DIR/50_trueos-wallpaper.gschema.override" \
+          "$SCHEMA_DIR/9?_trueos-wallpaper.gschema.override"
+    cat > "$SCHEMA_DIR/99_trueos-wallpaper.gschema.override" <<EOF
+[com.deepin.dde.appearance]
+wallpaper-uris='$TRUEOS_WP_URI'
+background-uris=['$TRUEOS_WP_URI']
+
+[com.deepin.wrap.gnome.desktop.background]
+picture-uri='$TRUEOS_WP_URI'
+picture-options='zoom'
+EOF
+    glib-compile-schemas "$SCHEMA_DIR" || echo "WARNING: wallpaper schema compile failed"
+fi
+
+# The live session user is already present in the image; remove stale per-user state
+# so DDE cannot keep the old Deepin wallpaper over the new defaults.
+for _home in "$ROOTFS/home/hocsinh" "$ROOTFS/home/giaovien" "$ROOTFS/root"; do
     [ -d "$_home" ] || continue
     rm -f "$_home/.config/dconf/user" 2>/dev/null || true
     rm -rf "$_home/.cache/deepin/dde-daemon" "$_home/.cache/dde-daemon" 2>/dev/null || true
     rm -f "$_home/.config/deepin/dde-daemon.conf" 2>/dev/null || true
-    echo "  reset user dconf + DDE wallpaper cache in $_home"
-  done
-'
+done
 
 echo "=== [6/8] Preparing early-boot initramfs Plymouth cpio overlay (before deleting ROOTFS) ==="
 INITRD_OVL="$BUILD_DIR/initrd-plymouth-ovl"
