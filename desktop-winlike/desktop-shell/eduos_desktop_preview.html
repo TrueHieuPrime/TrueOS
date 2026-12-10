@@ -240,6 +240,18 @@ body[data-theme="light"] .shortcut span { text-shadow: 0 1px 2px rgba(255, 255, 
   padding: 7px 13px; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
 }
 .ide-toolbar button:hover, .btn:hover { background: var(--tile-hover); border-color: var(--accent); }
+/* WebKitGTK paints native <select> widgets with the GTK theme (white) unless the
+   appearance is cleared, which looked broken on the dark desktop. */
+.ide-toolbar select, .field-row select {
+  -webkit-appearance: none; appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+                    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 28px;
+}
+.ide-toolbar select option { background: var(--window); color: var(--ink); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.primary:hover { filter: brightness(1.1); }
 .btn.danger { color: var(--err); }
@@ -674,6 +686,7 @@ function openWindow(id) {
   if (id === 'win-hw') loadHw();
   if (id === 'win-calc' && typeof calcFocus === 'function') calcFocus();
   if (id === 'win-browser') { const a = document.getElementById('brAddr'); if (a) a.focus(); }
+  if (id === 'win-ide' && typeof ideEnsureDefault === 'function') ideEnsureDefault();
 }
 function closeWindow(id) {
   const w = document.getElementById(id);
@@ -1327,6 +1340,15 @@ const ideEditor = document.getElementById('ideEditor');
 const ideGutter = document.getElementById('ideGutter');
 const ideOutput = document.getElementById('ideOutput');
 const idePreview = document.getElementById('ideHtmlPreview');
+
+// A normal user expects the editor to open with something runnable instead of a
+// blank buffer, so seed the basic Python sample the first time it is shown.
+function ideEnsureDefault() {
+  if (ideEditor && !ideEditor.value.trim()) {
+    ideEditor.value = SNIPPETS.py_basic;
+    syncGutter();
+  }
+}
 
 function syncGutter() {
   const n = ideEditor.value.split('\n').length;

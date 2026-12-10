@@ -755,8 +755,9 @@ skel_copy "$ROOTFS/usr/share/applications/trueos-calculator.desktop"  "$ROOTFS/e
 skel_copy "$ROOTFS/usr/share/applications/trueos-study.desktop"       "$ROOTFS/etc/skel/Desktop/So_Tay_Cong_Thuc.desktop"
 skel_copy "$ROOTFS/usr/share/applications/vscode.desktop"             "$ROOTFS/etc/skel/Desktop/VS-Code-IDE.desktop"
 rm -f "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
-cp "$WORK_DIR/demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe" "$ROOTFS/etc/skel/Desktop/GeoGebra_VN_Setup.exe"
-cat > "$ROOTFS/etc/skel/Desktop/Thong_Tin_TrueOS.txt" <<'EOF'
+# DDE fits only 10 desktop icons above the dock at 1024x768 (the 11th row hides
+# behind it). Demo files therefore live in the home folder, not on the desktop.
+cat > "$ROOTFS/etc/skel/Thong_Tin_TrueOS.txt" <<'EOF'
 === TRUEOS v1.0 — POWERED BY DEEPIN ===
 Nen tang     : Deepin OS 23.1 Community (DDE Dark + Google Sans)
 Toi uu cho   : Intel Core i3-7100 | 4GB RAM DDR4 | 1TB HDD
@@ -998,7 +999,6 @@ echo "--- Placing study-tool desktop icons (only for installed apps) ---"
 link_if_present /usr/share/applications/gperiodic.desktop          Gperiodic.desktop
 link_if_present /usr/share/applications/geany.desktop              Geany.desktop
 link_if_present /usr/share/applications/libreoffice-writer.desktop LibreOffice-Writer.desktop
-link_if_present /usr/share/applications/libreoffice-math.desktop   LibreOffice-Math.desktop
 link_if_present /usr/share/applications/thonny.desktop             Thonny-Python.desktop
 link_if_present /usr/share/applications/qalculate-gtk.desktop      Qalculate.desktop
 link_if_present /usr/share/applications/galculator.desktop         Galculator.desktop
@@ -1035,7 +1035,8 @@ chroot "$ROOTFS" /bin/sh -c '
       cp -f "$_f" "$_home/Desktop/$_base" 2>/dev/null || true
     done
     chmod 0755 "$_home/Desktop/"*.desktop 2>/dev/null || true
-    chown -R "$(stat -c %u:%g "$_home"):$(stat -c %u:%g "$_home")" "$_home/Desktop" 2>/dev/null || true
+    _own="$(stat -c '%u:%g' "$_home")"
+    chown -R "$_own" "$_home/Desktop" 2>/dev/null || true
     echo "  synced skel icons -> $_home/Desktop"
   done
 
@@ -1167,7 +1168,8 @@ EOF
 # Seed the VS Code profile (and language pack when present) into every real home.
 for _home in "$ROOTFS/home/hocsinh" "$ROOTFS/home/giaovien" "$ROOTFS/root"; do
     [ -d "$_home" ] || continue
-    mkdir -p "$_home/.config/Code/User" "$_home/.vscode"
+    _own="$(stat -c '%u:%g' "$_home")"
+    mkdir -p "$_home/.config/Code/User" "$_home/.vscode" "$_home/.config/TrueOS"
     cp -f "$VSCODE_USER_DIR/settings.json" "$_home/.config/Code/User/settings.json"
     cp -f "$ROOTFS/etc/skel/.vscode/argv.json" "$_home/.vscode/argv.json"
     if [ -d "$VSCODE_EXT_TPL" ]; then
@@ -1177,8 +1179,9 @@ for _home in "$ROOTFS/home/hocsinh" "$ROOTFS/home/giaovien" "$ROOTFS/root"; do
             cp -a "$_ext" "$_home/.vscode/extensions/" 2>/dev/null || true
         done
     fi
-    chown -R "$(stat -c %u:%g "$_home"):$(stat -c %u:%g "$_home")" \
-        "$_home/.config/Code" "$_home/.vscode" 2>/dev/null || true
+    # The whole config tree must belong to the user: root-owned ~/.config makes
+    # VS Code fail with EACCES when it creates its user-data directory.
+    chown -R "$_own" "$_home/.config" "$_home/.vscode" 2>/dev/null || true
 done
 
 # 5.10d Seed DDE 23 wallpaper state outside chroot. The Python JSON block must not
