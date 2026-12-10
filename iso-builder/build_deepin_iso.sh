@@ -1294,7 +1294,17 @@ picture-uri='$TRUEOS_WP_URI'
 picture-uri-dark='$TRUEOS_WP_URI'
 picture-options='zoom'
 EOF
-    glib-compile-schemas "$SCHEMA_DIR" || echo "WARNING: wallpaper schema compile failed"
+    # The build container does not ship glib-compile-schemas (libglib2.0-bin is
+    # missing there), which silently left gtk-theme at its Adwaita default. The
+    # Deepin rootfs does have it, so compile inside the chroot as a fallback.
+    if command -v glib-compile-schemas >/dev/null 2>&1; then
+        glib-compile-schemas "$SCHEMA_DIR" || echo "WARNING: schema compile failed"
+    elif [ -x "$ROOTFS/usr/bin/glib-compile-schemas" ]; then
+        chroot "$ROOTFS" glib-compile-schemas /usr/share/glib-2.0/schemas \
+            || echo "WARNING: schema compile failed inside chroot"
+    else
+        echo "WARNING: glib-compile-schemas unavailable; theme defaults not compiled"
+    fi
 fi
 
 # Re-assert dark theme + brand fonts at every login (dconf needs a live session).
