@@ -732,9 +732,15 @@ def run_self_check() -> int:
                     },
                     method="POST",
                 )
-                with urllib.request.urlopen(req, timeout=10) as r:
-                    assert r.status == 200
-                    return json.loads(r.read().decode("utf-8"))
+                try:
+                    with urllib.request.urlopen(req, timeout=10) as r:
+                        assert r.status == 200
+                        return json.loads(r.read().decode("utf-8"))
+                except urllib.error.HTTPError as exc:
+                    body = exc.read().decode("utf-8", "replace")
+                    raise AssertionError(
+                        f"POST {path} -> HTTP {exc.code}: {body[:1000]}"
+                    ) from None
 
             def post_expect_error(
                 path: str, data: dict[str, Any], headers: dict[str, str], expected: int
