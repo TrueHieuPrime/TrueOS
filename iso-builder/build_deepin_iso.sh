@@ -171,11 +171,9 @@ chmod 0755 "$ROOTFS/usr/local/bin/edu-exe-runner" "$ROOTFS/usr/local/bin/focus-g
 # on a student's machine.
 for _bin in focus-guard edu-exe-runner; do
     if ! chroot "$ROOTFS" "/usr/local/bin/$_bin" --help >"$BUILD_DIR/${_bin}-rootfs.log" 2>&1; then
-        if grep -qE "GLIBC_|error while loading shared libraries" "$BUILD_DIR/${_bin}-rootfs.log"; then
-            echo "ERROR: $_bin cannot run inside the Deepin rootfs" >&2
-            cat "$BUILD_DIR/${_bin}-rootfs.log" >&2
-            exit 1
-        fi
+        echo "ERROR: $_bin failed to run inside the Deepin rootfs" >&2
+        cat "$BUILD_DIR/${_bin}-rootfs.log" >&2
+        exit 1
     fi
     echo "  verified $_bin runs inside the Deepin rootfs"
 done
