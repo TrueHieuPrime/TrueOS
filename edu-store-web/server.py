@@ -512,7 +512,10 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                         env["PYTHONUTF8"] = "1"
                         try:
                             proc = subprocess.run(
-                                [sys.executable, "-I", "-c", code],
+                                # -I ignores PYTHON* environment variables. Use
+                                # the command-line UTF-8 switch so Vietnamese
+                                # output also works on Windows (cp1252).
+                                [sys.executable, "-I", "-X", "utf8", "-c", code],
                                 cwd=sandbox_dir,
                                 env=env,
                                 capture_output=True,

@@ -4,6 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>TrueOS Desktop — Powered by Deepin</title>
+<link rel="preload" as="image" href="/trueos-logo.png" />
+<link rel="preload" as="image" href="/trueos-wallpaper.jpg" />
 <link rel="icon" type="image/png" href="/trueos-mark.png" />
 <style>
 /* ============ FONTS ============ */
@@ -440,6 +442,9 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
   transform: scale(1.03);
   pointer-events: none;
 }
+#trueosBootSplash.gone {
+  display: none;
+}
 .splash-stage {
   position: relative;
   width: 320px;
@@ -682,6 +687,12 @@ function openWindow(id) {
     w.style.top = Math.min(Math.max(60, window.innerHeight - 240), 64 + step) + 'px';
   }
   document.querySelectorAll('.dock-item').forEach(d => d.classList.toggle('open', d.dataset.app === id));
+  if (id === 'win-store') {
+    const storeFrame = document.getElementById('storeIframe');
+    if (storeFrame && !storeFrame.getAttribute('src')) {
+      storeFrame.src = storeFrame.dataset.src || '/';
+    }
+  }
   if (id === 'win-focus') loadFocus();
   if (id === 'win-hw') loadHw();
   if (id === 'win-calc' && typeof calcFocus === 'function') calcFocus();
@@ -768,7 +779,7 @@ document.getElementById('showDesktopBtn').addEventListener('click', () => {
 
 /* ---------- Window HTML injection ---------- */
 const winDefs = {
-  'win-store': { title:'TrueOS Store', icon:'store', body:`<iframe id="storeIframe" src="/" title="TrueOS Store"></iframe>` },
+  'win-store': { title:'TrueOS Store', icon:'store', body:`<iframe id="storeIframe" data-src="/" title="TrueOS Store"></iframe>` },
   'win-ide': { title:'TrueCode IDE', icon:'ide', body:`
     <div class="ide-toolbar">
       <select id="ideLang"><option value="python">python</option><option value="html">html</option></select>
@@ -1284,13 +1295,13 @@ function buildCalc() {
     { label: '7', act: '7', cls: '' },
     { label: '8', act: '8', cls: '' },
     { label: '9', act: '9', cls: '' },
-    { label: '/', act: '/', cls: 'op' },
+    { label: '÷', act: '/', cls: 'op' },
     { label: '⌫', act: 'BS', cls: 'fn' },
 
     { label: '4', act: '4', cls: '' },
     { label: '5', act: '5', cls: '' },
     { label: '6', act: '6', cls: '' },
-    { label: '*', act: '*', cls: 'op' },
+    { label: '×', act: '*', cls: 'op' },
     { label: '%', act: '%', cls: 'op' },
 
     { label: '1', act: '1', cls: '' },
@@ -1514,15 +1525,21 @@ async function loadHw() {
 /* ---------- Boot Splash Entrance Animation ---------- */
 const bootSplash = document.getElementById('trueosBootSplash');
 let splashTimer = null;
+let splashGoneTimer = null;
 function hideBootSplash() {
   if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
+  if (splashGoneTimer) clearTimeout(splashGoneTimer);
   bootSplash.classList.add('hide');
+  // Stop the infinite aura animation after the fade; opacity:0 alone still
+  // leaves WebKit animating the hidden splash every frame.
+  splashGoneTimer = setTimeout(() => bootSplash.classList.add('gone'), 500);
 }
 function playBootSplash() {
   if (splashTimer) clearTimeout(splashTimer);
+  if (splashGoneTimer) clearTimeout(splashGoneTimer);
   // Clone inner contents to restart CSS keyframe animations cleanly from 0ms
   const clone = bootSplash.innerHTML;
-  bootSplash.classList.remove('hide');
+  bootSplash.classList.remove('hide', 'gone');
   bootSplash.innerHTML = clone;
   splashTimer = setTimeout(hideBootSplash, 2300);
 }
@@ -1532,7 +1549,7 @@ splashTimer = setTimeout(hideBootSplash, 2300);
 
 /* ---------- Browser (in-page preview) ---------- */
 const BROWSER_START = `<!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8">
+<html lang="vi"><head><meta charset="utf-8"><title>TrueOS Browser</title>
 <style>
   body { margin:0; font-family:'Google Sans',system-ui,sans-serif; background:linear-gradient(160deg,#0b1626,#0f2238); color:#e6eefc; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:32px; box-sizing:border-box; }
   h1 { font-size:22px; margin:0; font-weight:600; letter-spacing:0.2px; }
