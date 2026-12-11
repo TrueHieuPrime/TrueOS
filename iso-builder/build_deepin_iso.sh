@@ -166,6 +166,20 @@ cp "$PREBUILT_DIR/edu-exe-runner" "$ROOTFS/usr/local/bin/edu-exe-runner"
 cp "$PREBUILT_DIR/focus-guard" "$ROOTFS/usr/local/bin/focus-guard"
 chmod 0755 "$ROOTFS/usr/local/bin/edu-exe-runner" "$ROOTFS/usr/local/bin/focus-guard"
 
+# Verify the prebuilt Rust binaries against the actual Deepin userland. This
+# catches "built against a newer glibc than the ISO" at build time instead of
+# on a student's machine.
+for _bin in focus-guard edu-exe-runner; do
+    if ! chroot "$ROOTFS" "/usr/local/bin/$_bin" --help >"$BUILD_DIR/${_bin}-rootfs.log" 2>&1; then
+        if grep -qE "GLIBC_|error while loading shared libraries" "$BUILD_DIR/${_bin}-rootfs.log"; then
+            echo "ERROR: $_bin cannot run inside the Deepin rootfs" >&2
+            cat "$BUILD_DIR/${_bin}-rootfs.log" >&2
+            exit 1
+        fi
+    fi
+    echo "  verified $_bin runs inside the Deepin rootfs"
+done
+
 # 5.3 TrueOS standalone App Store, IDE, Desktop Preview & configs
 rsync -a --exclude '__pycache__' --exclude '.runtime' "$WORK_DIR/edu-store-web" "$ROOTFS/opt/trueos/"
 rsync -a "$WORK_DIR/desktop-winlike" "$ROOTFS/opt/trueos/"
