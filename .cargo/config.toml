@@ -1,0 +1,9 @@
+# Deepin 23.1 is Debian 12 based (glibc 2.36), while GitHub's ubuntu-latest
+# runner links dynamically against glibc 2.39. Statically link the C runtime so
+# the prebuilt focus-guard / edu-exe-runner binaries do not fail at runtime with
+# "GLIBC_2.39 not found" on the ISO.
+#
+# This keeps the existing workflow output path (target/release/...) intact, so
+# no workflow-file change is required.
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "target-feature=+crt-static"]
