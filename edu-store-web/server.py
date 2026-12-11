@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,7 @@ import threading
 import time
 from typing import Any
 from urllib.parse import urlparse
+import urllib.error
 import urllib.request
 import webbrowser
 
@@ -218,10 +220,108 @@ def install_app(paths: StorePaths, app_id: str, allow_live_apt: bool = False) ->
     }
 
 
+def sandbox_env(sandbox_dir: str) -> dict[str, str]:
+    """Minimal environment for student code.
+
+    Do not inherit the service environment: a compromised service user should not
+    be able to read unrelated credentials from PYTHON*, proxy or SSH variables.
+    """
+    if os.name == "nt":
+        keep = ("PATH", "SYSTEMROOT", "SYSTEMDRIVE", "TEMP", "TMP", "USERPROFILE", "WINDIR")
+        return {key: os.environ[key] for key in keep if key in os.environ}
+    return {
+        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "LANG": "vi_VN.UTF-8",
+        "LC_ALL": "vi_VN.UTF-8",
+        "HOME": sandbox_dir,
+        "TMPDIR": sandbox_dir,
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUTF8": "1",
+    }
+
+
+def sandbox_preexec() -> None:
+    """POSIX-only limits for student code (defense in depth, not a jail).
+
+    The service itself already runs as the unprivileged `trueos` user; these
+    limits only stop accidental fork bombs / runaway allocations in class.
+    """
+    import resource
+
+    resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
+    resource.setrlimit(resource.RLIMIT_AS, (256 * 1024 * 1024, 256 * 1024 * 1024))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (1024 * 1024, 1024 * 1024))
+    try:
+        resource.setrlimit(resource.RLIMIT_NPROC, (128, 128))
+    except (ValueError, OSError):
+        pass
+    os.setsid()
+
+
+def run_student_code(code: str, sandbox_dir: str) -> tuple[int, str, str]:
+    """Run TrueCode IDE Python with a hard timeout and a killable process group."""
+    proc = subprocess.Popen(
+        # -I ignores PYTHON* environment variables. Use the command-line UTF-8
+        # switch so Vietnamese output also works on Windows (cp1252).
+        [sys.executable, "-I", "-X", "utf8", "-c", code],
+        cwd=sandbox_dir,
+        env=sandbox_env(sandbox_dir),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        preexec_fn=sandbox_preexec if os.name == "posix" else None,
+    )
+    try:
+        out, err = proc.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        # subprocess.run() only kills the direct child; kill the whole group so
+        # `while True: fork()` cannot outlive the 5s classroom limit.
+        try:
+            if os.name == "posix":
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            else:
+                proc.kill()
+        except OSError:
+            proc.kill()
+        out, err = proc.communicate()
+        raise subprocess.TimeoutExpired(proc.args, 5, output=out, stderr=err)
+    return proc.returncode, out or "", err or ""
+
+
 def create_handler(paths: StorePaths, allow_live_apt: bool = False):
     class StoreHandler(BaseHTTPRequestHandler):
+        # The store is a local desktop component: it only ever needs to be
+        # reached as http://127.0.0.1:8090. Accepting other Host values would
+        # also make DNS-rebinding attacks against the IDE endpoint possible.
+        ALLOWED_HOSTNAMES = frozenset({"127.0.0.1", "localhost", "::1"})
+        CLIENT_MARKER = "store"
+
         def log_message(self, format: str, *args: Any) -> None:
             pass
+
+        def _host_is_local(self) -> bool:
+            host = self.headers.get("Host", "")
+            try:
+                hostname = urlparse("//" + host).hostname
+            except ValueError:
+                return False
+            return hostname in self.ALLOWED_HOSTNAMES
+
+        def _origin_is_local(self) -> bool:
+            origin = self.headers.get("Origin")
+            if not origin:
+                return True
+            try:
+                hostname = urlparse(origin).hostname
+            except ValueError:
+                return False
+            return hostname in self.ALLOWED_HOSTNAMES
+
+        def _reject(self, code: int, message: str) -> None:
+            self._send_json(code, {"ok": False, "error": message})
 
         def _send_json(self, code: int, payload: Any) -> None:
             body = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
@@ -243,13 +343,24 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
             self.wfile.write(data)
 
         def _read_json(self) -> dict[str, Any]:
-            length = int(self.headers.get("Content-Length", "0"))
+            try:
+                length = int(self.headers.get("Content-Length", "0") or "0")
+            except ValueError as exc:
+                raise ValueError("Content-Length không hợp lệ") from exc
+            if length < 0 or length > 65536:
+                raise ValueError("Nội dung yêu cầu quá lớn")
             raw = self.rfile.read(length) if length > 0 else b"{}"
-            return json.loads(raw.decode("utf-8"))
+            data = json.loads(raw.decode("utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("JSON gốc phải là một object")
+            return data
 
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             p = parsed.path
+            if not self._host_is_local():
+                self._reject(HTTPStatus.FORBIDDEN, "Host không hợp lệ: chỉ chấp nhận truy cập cục bộ.")
+                return
 
             if p in ("/", "/index.html"):
                 self._send_file(paths.public_dir / "index.html", "text/html; charset=utf-8")
@@ -367,6 +478,23 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
         def do_POST(self) -> None:
             parsed = urlparse(self.path)
             p = parsed.path
+            # Local-only + CSRF hardening. The store page is same-origin, so it
+            # can send both the JSON content type and the custom header. A
+            # malicious website cannot add X-TrueOS-Client without a preflight,
+            # and cross-site form/fetch(text/plain) requests are rejected here.
+            if not self._host_is_local():
+                self._reject(HTTPStatus.FORBIDDEN, "Host không hợp lệ: chỉ chấp nhận truy cập cục bộ.")
+                return
+            if not self._origin_is_local():
+                self._reject(HTTPStatus.FORBIDDEN, "Origin không được phép.")
+                return
+            content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if content_type != "application/json":
+                self._reject(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Chỉ chấp nhận Content-Type: application/json.")
+                return
+            if self.headers.get("X-TrueOS-Client") != self.CLIENT_MARKER:
+                self._reject(HTTPStatus.FORBIDDEN, "Thiếu mã ứng dụng TrueOS hợp lệ.")
+                return
             try:
                 payload = self._read_json()
 
@@ -456,12 +584,24 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
 
                 if p == "/api/runner/run":
                     runner_bin = str(find_rust_binary("edu-exe-runner", paths.repo_root))
-                    req_exe = str(payload.get("exe", "GeoGebra_VN_Setup.exe"))
-                    if ".." in req_exe or "/" in req_exe or "\\" in req_exe:
-                        exe_arg = req_exe
-                    else:
-                        cand = paths.repo_root / "demo-kit" / "assets" / "sample_app" / req_exe
-                        exe_arg = str(cand if cand.exists() else paths.sample_exe)
+                    req_exe = str(payload.get("exe", "GeoGebra_VN_Setup.exe")).strip()
+                    # Only a plain .exe basename from the bundled sample directory
+                    # is allowed. The previous check accidentally accepted every
+                    # absolute/traversal path instead of rejecting it.
+                    if (
+                        not req_exe
+                        or ".." in req_exe
+                        or "/" in req_exe
+                        or "\\" in req_exe
+                        or not req_exe.lower().endswith(".exe")
+                    ):
+                        self._reject(
+                            HTTPStatus.BAD_REQUEST,
+                            "Tên tệp .exe không hợp lệ (chỉ chấp nhận tên tệp trong kho mẫu).",
+                        )
+                        return
+                    cand = paths.repo_root / "demo-kit" / "assets" / "sample_app" / req_exe
+                    exe_arg = str(cand if cand.exists() else paths.sample_exe)
                     code, data = run_rust_json(
                         [
                             runner_bin,
@@ -507,32 +647,17 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
 
                     t0 = time.perf_counter()
                     with tempfile.TemporaryDirectory() as sandbox_dir:
-                        env = dict(os.environ)
-                        env["PYTHONIOENCODING"] = "utf-8"
-                        env["PYTHONUTF8"] = "1"
                         try:
-                            proc = subprocess.run(
-                                # -I ignores PYTHON* environment variables. Use
-                                # the command-line UTF-8 switch so Vietnamese
-                                # output also works on Windows (cp1252).
-                                [sys.executable, "-I", "-X", "utf8", "-c", code],
-                                cwd=sandbox_dir,
-                                env=env,
-                                capture_output=True,
-                                text=True,
-                                encoding="utf-8",
-                                errors="replace",
-                                timeout=5,
-                            )
+                            exit_code, stdout, stderr = run_student_code(code, sandbox_dir)
                             elapsed_ms = int((time.perf_counter() - t0) * 1000)
                             self._send_json(
                                 HTTPStatus.OK,
                                 {
-                                    "ok": proc.returncode == 0,
+                                    "ok": exit_code == 0,
                                     "language": "python",
-                                    "exit_code": proc.returncode,
-                                    "stdout": (proc.stdout or "")[:16384],
-                                    "stderr": (proc.stderr or "")[:16384],
+                                    "exit_code": exit_code,
+                                    "stdout": stdout[:16384],
+                                    "stderr": stderr[:16384],
                                     "elapsed_ms": elapsed_ms,
                                 },
                             )
@@ -601,12 +726,46 @@ def run_self_check() -> int:
                 req = urllib.request.Request(
                     f"{base}{path}",
                     data=json.dumps(data).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-TrueOS-Client": "store",
+                    },
                     method="POST",
                 )
                 with urllib.request.urlopen(req, timeout=10) as r:
                     assert r.status == 200
                     return json.loads(r.read().decode("utf-8"))
+
+            def post_expect_error(
+                path: str, data: dict[str, Any], headers: dict[str, str], expected: int
+            ) -> None:
+                req = urllib.request.Request(
+                    f"{base}{path}",
+                    data=json.dumps(data).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                try:
+                    urllib.request.urlopen(req, timeout=5)
+                except urllib.error.HTTPError as exc:
+                    assert exc.code == expected, (exc.code, expected)
+                else:
+                    raise AssertionError(f"Mong doi HTTP {expected} cho {path}")
+
+            # Negative security checks: no client marker -> 403, non-JSON
+            # request (classic cross-site form/fetch) -> 415.
+            post_expect_error(
+                "/api/selected",
+                {"action": "clear"},
+                {"Content-Type": "application/json"},
+                403,
+            )
+            post_expect_error(
+                "/api/selected",
+                {"action": "clear"},
+                {"Content-Type": "text/plain", "X-TrueOS-Client": "store"},
+                415,
+            )
 
             sel = post("/api/selected", {"action": "add", "id": "geogebra-vn-exe"})
             assert "geogebra-vn-exe" in sel["selected_ids"]

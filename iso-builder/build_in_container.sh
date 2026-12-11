@@ -393,8 +393,9 @@ sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 locale-gen
 
 if ! id -u hocsinh >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -c "Hoc sinh EduOS" -G sudo,audio,video,cdrom hocsinh
+    useradd -m -s /bin/bash -c "Hoc sinh EduOS" -G audio,video,cdrom hocsinh
 fi
+gpasswd -d hocsinh sudo >/dev/null 2>&1 || true
 if ! id -u giaovien >/dev/null 2>&1; then
     useradd -m -s /bin/bash -c "Giao vien Quan tri EduOS" -G sudo,audio,video,cdrom giaovien
 fi
@@ -405,9 +406,18 @@ for grp in plugdev netdev dip; do
     fi
 done
 
-echo "hocsinh:123456" | chpasswd
-echo "giaovien:EduOS@2026" | chpasswd
-echo "root:EduOS@Root2026" | chpasswd
+# No static passwords: generate per build. The teacher password can be supplied
+# via TRUEOS_TEACHER_PASSWORD; otherwise it is stored root-only in the image.
+_hpw=$(python3 -c "import secrets;print(secrets.token_urlsafe(18))" 2>/dev/null || head -c 24 /dev/urandom | base64 | tr -d "\n=+/")
+_tpw="${TRUEOS_TEACHER_PASSWORD:-}"
+if [ -z "$_tpw" ]; then
+    _tpw=$(python3 -c "import secrets;print(secrets.token_urlsafe(18))" 2>/dev/null || head -c 24 /dev/urandom | base64 | tr -d "\n=+/")
+fi
+echo "hocsinh:$_hpw" | chpasswd
+echo "giaovien:$_tpw" | chpasswd
+printf "TrueOS local account passwords (root-only)\nhocsinh=%s\ngiaovien=%s\n" "$_hpw" "$_tpw" > /root/trueos-accounts.txt
+chmod 600 /root/trueos-accounts.txt
+# root stays locked (*) as in the upstream image; do not ship a root password.
 
 mkdir -p /home/hocsinh/Desktop /home/giaovien/Desktop
 cp -r /etc/skel/. /home/hocsinh/

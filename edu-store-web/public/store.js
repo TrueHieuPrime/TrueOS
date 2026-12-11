@@ -388,7 +388,7 @@ function updateSelected(action, id) {
   var body = JSON.stringify({ action: action, id: id });
   return fetch('/api/selected', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' },
     body: body
   })
     .then(function (r) { return r.json(); })
@@ -420,7 +420,7 @@ function installApp(appId, logBox) {
 
   fetch('/api/install', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' },
     body: JSON.stringify({ id: appId })
   })
     .then(function (r) { return r.json(); })
@@ -448,7 +448,7 @@ function installAllSelected() {
     }
     fetch('/api/install', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' },
       body: JSON.stringify({ id: ids[i] })
     })
       .then(function (r) { return r.json(); })

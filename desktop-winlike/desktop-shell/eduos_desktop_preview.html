@@ -1415,7 +1415,7 @@ async function runCode() {
   ideOutput.innerHTML = '<span class="meta">Đang chạy…</span>';
   try {
     const r = await fetch('/api/ide/run', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' },
       body: JSON.stringify({ language, code })
     });
     const d = await r.json();
@@ -1449,7 +1449,7 @@ async function startFocus(min) {
   const minutes = min || Number(document.getElementById('focusMinutes').value) || 45;
   box.innerHTML = '<span class="meta">Đang bật phiên tập trung…</span>';
   try {
-    const r = await fetch('/api/focus/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject, minutes }) });
+    const r = await fetch('/api/focus/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' }, body: JSON.stringify({ subject, minutes }) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     await loadFocus();
   } catch (err) {
@@ -1461,7 +1461,7 @@ document.getElementById('focusStop').addEventListener('click', async () => {
   const box = document.getElementById('focusStatus');
   box.innerHTML = '<span class="meta">Đang dừng phiên…</span>';
   try {
-    const r = await fetch('/api/focus/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const r = await fetch('/api/focus/stop', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' }, body: '{}' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     await loadFocus();
   } catch (err) {
@@ -1472,7 +1472,7 @@ document.querySelectorAll('[data-target]').forEach(c => c.addEventListener('clic
   const box = document.getElementById('focusStatus');
   box.innerHTML = '<span class="meta">Đang kiểm tra…</span>';
   try {
-    const r = await fetch('/api/focus/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: c.dataset.target }) });
+    const r = await fetch('/api/focus/check', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' }, body: JSON.stringify({ target: c.dataset.target }) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
     const allowed = d.verdict === 'ALLOW';
@@ -1491,7 +1491,7 @@ document.getElementById('exeRun').addEventListener('click', async () => {
   const box = document.getElementById('exeStatus');
   box.innerHTML = '<span class="meta">Đang chạy…</span>';
   try {
-    const r = await fetch('/api/runner/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ exe }) });
+    const r = await fetch('/api/runner/run', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' }, body: JSON.stringify({ exe }) });
     const d = await r.json();
     if (!r.ok || d.error) {
       box.innerHTML = `<span class="k">Bị chặn</span><div class="v">${escapeHtml(d.error || 'Đường dẫn không hợp lệ')}</div>`;

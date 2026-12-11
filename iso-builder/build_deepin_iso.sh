@@ -500,23 +500,64 @@ After=network.target
 
 [Service]
 Type=simple
+# The store is a local desktop component: it never needs LAN access and must not
+# run as root. `trueos` is created below; the IDE executes student code, so it is
+# deliberately confined to an unprivileged account.
+User=trueos
+Group=trueos
 WorkingDirectory=/opt/trueos
-ExecStart=/usr/bin/python3 /opt/trueos/edu-store-web/server.py --host 0.0.0.0 --port 8090
+ExecStart=/usr/bin/python3 /opt/trueos/edu-store-web/server.py --host 127.0.0.1 --port 8090
 Restart=always
 RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+# The service must answer on loopback; it never needs Internet egress.
+IPAddressAllow=localhost
+IPAddressDeny=any
+UMask=0027
+ReadWritePaths=/opt/trueos/edu-store-web/.runtime
 
 [Install]
 WantedBy=multi-user.target
 EOF
 ln -sf /etc/systemd/system/trueos-store.service "$ROOTFS/etc/systemd/system/multi-user.target.wants/trueos-store.service"
 
+# Samba is enabled by default in the Deepin base image but TrueOS does not use
+# it. Mask smbd/nmbd/winbind so a classroom LAN does not expose ports 445/139
+# unnecessarily. Unmask only if file sharing is actually required.
+for _svc in smbd nmbd winbind samba-ad-dc; do
+    rm -f "$ROOTFS/etc/systemd/system/multi-user.target.wants/$_svc.service"
+    ln -sfn /dev/null "$ROOTFS/etc/systemd/system/$_svc.service"
+done
+
 cat > "$ROOTFS/usr/local/bin/edu-store-launch" <<'EOF'
 #!/usr/bin/env sh
 URL="${1:-http://127.0.0.1:8090/}"
-if ! curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
-    nohup python3 /opt/trueos/edu-store-web/server.py --host 0.0.0.0 --port 8090 >/dev/null 2>&1 &
-    sleep 2
-fi
+# The store is a systemd service (trueos-store.service) running as the dedicated
+# `trueos` user. Never start a second copy as the desktop user: the runtime dir
+# is intentionally not writable by hocsinh/giaovien.
+for _try in 1 2 3 4 5 6; do
+    curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1 && break
+    sleep 1
+done
 
 # Prefer the browser shipped on the image; it needs no installed package.
 if [ -f /opt/trueos/bin/trueos-browser.py ] && command -v python3 >/dev/null 2>&1; then
@@ -564,10 +605,13 @@ cat > "$ROOTFS/usr/local/bin/trueos-browser" <<'EOF'
 URL="${1:-http://127.0.0.1:8090/}"
 
 # Make sure the local TrueOS store is answering before we hand the URL over.
-if ! curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1; then
-    nohup python3 /opt/trueos/edu-store-web/server.py --host 0.0.0.0 --port 8090 >/dev/null 2>&1 &
-    sleep 2
-fi
+# The store is a systemd service (trueos-store.service) running as the dedicated
+# `trueos` user. Never start a second copy as the desktop user: the runtime dir
+# is intentionally not writable by hocsinh/giaovien.
+for _try in 1 2 3 4 5 6; do
+    curl -fsS "http://127.0.0.1:8090/api/catalog" >/dev/null 2>&1 && break
+    sleep 1
+done
 
 # 1. Bundled WebKit2 browser (shipped with the image, needs no installation).
 WEBKIT_BROWSER="/opt/trueos/bin/trueos-browser.py"
@@ -1004,21 +1048,48 @@ link_if_present /usr/share/applications/qalculate-gtk.desktop      Qalculate.des
 link_if_present /usr/share/applications/galculator.desktop         Galculator.desktop
 
 # Generate locales, set Plymouth theme, update font cache & create lab accounts inside rootfs
-chroot "$ROOTFS" /bin/sh -c '
+chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin/sh -c '
   locale-gen >/dev/null 2>&1 || true
   update-locale LANG=vi_VN.UTF-8 LANGUAGE="vi_VN:vi:en_US:en" >/dev/null 2>&1 || true
   plymouth-set-default-theme trueos >/dev/null 2>&1 || true
   fc-cache -f || true
   update-desktop-database /usr/share/applications || true
-  if ! id -u hocsinh >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -c "Hoc sinh TrueOS" -G sudo,audio,video hocsinh || true
-    echo "hocsinh:123456" | chpasswd || true
+
+  # Dedicated unprivileged account for the local Store/IDE service.
+  if ! id -u trueos >/dev/null 2>&1; then
+    useradd --system --no-create-home --home-dir /opt/trueos --shell /usr/sbin/nologin trueos || true
   fi
+
+  # Students are NOT administrators: no sudo group and no shared password.
+  if ! id -u hocsinh >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -c "Hoc sinh TrueOS" -G audio,video hocsinh || true
+  fi
+  gpasswd -d hocsinh sudo >/dev/null 2>&1 || true
+
+  # Only the teacher account can administer the machine.
   if ! id -u giaovien >/dev/null 2>&1; then
     useradd -m -s /bin/bash -c "Giao vien Quan tri TrueOS" -G sudo,audio,video giaovien || true
-    echo "giaovien:TrueOS@2026" | chpasswd || true
   fi
+
+  # Per-build random passwords. TRUEOS_TEACHER_PASSWORD can be supplied as a CI
+  # secret so the teacher gets a known password out-of-band; otherwise a random
+  # one is generated and kept in /root/trueos-accounts.txt (mode 0600).
+  _hpw=$(python3 -c "import secrets;print(secrets.token_urlsafe(18))" 2>/dev/null || head -c 24 /dev/urandom | base64 | tr -d "\n=+/")
+  _tpw="${TRUEOS_TEACHER_PASSWORD:-}"
+  if [ -z "$_tpw" ]; then
+    _tpw=$(python3 -c "import secrets;print(secrets.token_urlsafe(18))" 2>/dev/null || head -c 24 /dev/urandom | base64 | tr -d "\n=+/")
+  fi
+  echo "hocsinh:$_hpw" | chpasswd || true
+  echo "giaovien:$_tpw" | chpasswd || true
+  printf "TrueOS local account passwords (root-only)\nhocsinh=%s\ngiaovien=%s\n" "$_hpw" "$_tpw" > /root/trueos-accounts.txt
+  chmod 600 /root/trueos-accounts.txt
+  chage -d 0 giaovien >/dev/null 2>&1 || true
+
+  # The root service must never execute code writable by a normal account.
+  chown -R root:root /opt/trueos
   chmod -R a+rX /opt/trueos
+  install -d -m 0750 /opt/trueos/edu-store-web/.runtime
+  chown trueos:trueos /opt/trueos/edu-store-web/.runtime
 
   # ---------------------------------------------------------------------------
   # The live session logs in as hocsinh, and DDE shows /home/<user>/Desktop — not
