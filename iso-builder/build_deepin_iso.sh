@@ -32,6 +32,7 @@ test -x "$PREBUILT_DIR/focus-guard" || { echo "Missing focus-guard" >&2; exit 1;
 echo "=== [2/8] Installing ISO remastering tools (squashfs-tools, xorriso, cpio, gzip, pillow) ==="
 apt-get update
 apt-get install -y --no-install-recommends \
+    build-essential \
     ca-certificates \
     cpio \
     curl \
@@ -41,6 +42,7 @@ apt-get install -y --no-install-recommends \
     rsync \
     squashfs-tools \
     xorriso \
+    xz-utils \
     fonts-dejavu-core \
     python3 \
     python3-pil
@@ -161,9 +163,20 @@ cat > "$ROOTFS/etc/fonts/conf.d/60-trueos-google-sans.conf" <<'EOF'
 </fontconfig>
 EOF
 
-# 5.2 Rust binaries
-cp "$PREBUILT_DIR/edu-exe-runner" "$ROOTFS/usr/local/bin/edu-exe-runner"
-cp "$PREBUILT_DIR/focus-guard" "$ROOTFS/usr/local/bin/focus-guard"
+# 5.2 Rust binaries — build inside this Debian 12 container so they link
+# against glibc 2.36, the same generation as Deepin 23.1. The workflow's host
+# binaries are built on ubuntu-latest (glibc 2.39) and are only used for the
+# runner-side tests/self-check; they must not be shipped into the ISO.
+if [ ! -x /root/.cargo/bin/cargo ]; then
+    echo "--- [5.2] Installing Rust toolchain (container glibc 2.36) ---"
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+        | sh -s -- -y --profile minimal --default-toolchain stable
+fi
+/root/.cargo/bin/cargo build --release --workspace \
+    --manifest-path "$WORK_DIR/Cargo.toml" \
+    --target-dir /tmp/trueos-cargo-target
+cp /tmp/trueos-cargo-target/release/edu-exe-runner "$ROOTFS/usr/local/bin/edu-exe-runner"
+cp /tmp/trueos-cargo-target/release/focus-guard "$ROOTFS/usr/local/bin/focus-guard"
 chmod 0755 "$ROOTFS/usr/local/bin/edu-exe-runner" "$ROOTFS/usr/local/bin/focus-guard"
 
 # Verify the prebuilt Rust binaries against the actual Deepin userland. This
