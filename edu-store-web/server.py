@@ -323,6 +323,25 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
         def _reject(self, code: int, message: str) -> None:
             self._send_json(code, {"ok": False, "error": message})
 
+        def _drain_small_body(self) -> None:
+            """Consume a bounded rejected request body before replying.
+
+            Some Windows HTTP clients reset a keep-alive connection when the
+            server responds before consuming a small request body. Draining
+            only the bounded JSON limit preserves deterministic 403/415 replies
+            without accepting or processing rejected input.
+            """
+            try:
+                length = int(self.headers.get("Content-Length", "0") or "0")
+            except ValueError:
+                return
+            if 0 < length <= 65536:
+                self.rfile.read(length)
+
+        def _reject_post(self, code: int, message: str) -> None:
+            self._drain_small_body()
+            self._reject(code, message)
+
         def _send_json(self, code: int, payload: Any) -> None:
             body = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
             self.send_response(code)
@@ -483,17 +502,17 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
             # malicious website cannot add X-TrueOS-Client without a preflight,
             # and cross-site form/fetch(text/plain) requests are rejected here.
             if not self._host_is_local():
-                self._reject(HTTPStatus.FORBIDDEN, "Host không hợp lệ: chỉ chấp nhận truy cập cục bộ.")
+                self._reject_post(HTTPStatus.FORBIDDEN, "Host không hợp lệ: chỉ chấp nhận truy cập cục bộ.")
                 return
             if not self._origin_is_local():
-                self._reject(HTTPStatus.FORBIDDEN, "Origin không được phép.")
+                self._reject_post(HTTPStatus.FORBIDDEN, "Origin không được phép.")
                 return
             content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
             if content_type != "application/json":
-                self._reject(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Chỉ chấp nhận Content-Type: application/json.")
+                self._reject_post(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Chỉ chấp nhận Content-Type: application/json.")
                 return
             if self.headers.get("X-TrueOS-Client") != self.CLIENT_MARKER:
-                self._reject(HTTPStatus.FORBIDDEN, "Thiếu mã ứng dụng TrueOS hợp lệ.")
+                self._reject_post(HTTPStatus.FORBIDDEN, "Thiếu mã ứng dụng TrueOS hợp lệ.")
                 return
             try:
                 payload = self._read_json()
@@ -601,7 +620,13 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                         )
                         return
                     cand = paths.repo_root / "demo-kit" / "assets" / "sample_app" / req_exe
-                    exe_arg = str(cand if cand.exists() else paths.sample_exe)
+                    if not cand.is_file():
+                        self._reject(
+                            HTTPStatus.NOT_FOUND,
+                            f"Không tìm thấy tệp mẫu: {req_exe}",
+                        )
+                        return
+                    exe_arg = str(cand)
                     code, data = run_rust_json(
                         [
                             runner_bin,

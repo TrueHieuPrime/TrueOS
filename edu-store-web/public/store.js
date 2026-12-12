@@ -391,7 +391,14 @@ function updateSelected(action, id) {
     headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' },
     body: body
   })
-    .then(function (r) { return r.json(); })
+    .then(function (r) {
+      return r.json().then(function (data) {
+        if (!r.ok || data.ok === false) {
+          throw new Error(data.error || ('HTTP ' + r.status));
+        }
+        return data;
+      });
+    })
     .then(function (data) {
       STORE.selectedIds = data.selected_ids || [];
       STORE.selectedSet = new Set(STORE.selectedIds);
@@ -399,7 +406,10 @@ function updateSelected(action, id) {
       renderView();
       return STORE.selectedIds.slice();
     })
-    .catch(function () { return STORE.selectedIds.slice(); });
+    .catch(function (e) {
+      if (typeof showToast === 'function') showToast('Không cập nhật được lựa chọn: ' + String(e.message || e));
+      return STORE.selectedIds.slice();
+    });
 }
 
 /* ================================================================
@@ -423,7 +433,14 @@ function installApp(appId, logBox) {
     headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' },
     body: JSON.stringify({ id: appId })
   })
-    .then(function (r) { return r.json(); })
+    .then(function (r) {
+      return r.json().then(function (data) {
+        if (!r.ok || data.ok === false) {
+          throw new Error(data.error || ('HTTP ' + r.status));
+        }
+        return data;
+      });
+    })
     .then(function (data) {
       if (data.installed) STORE.installedMap = data.installed;
       logBox.textContent = JSON.stringify(data, null, 2);
@@ -431,7 +448,7 @@ function installApp(appId, logBox) {
       renderView();
     })
     .catch(function (e) {
-      logBox.textContent = 'Lỗi: ' + String(e);
+      logBox.textContent = 'Lỗi: ' + String(e.message || e);
     });
 }
 
@@ -451,10 +468,17 @@ function installAllSelected() {
       headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' },
       body: JSON.stringify({ id: ids[i] })
     })
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        return r.json().then(function (data) {
+          if (!r.ok || data.ok === false) {
+            throw new Error(data.error || ('HTTP ' + r.status));
+          }
+          return data;
+        });
+      })
       .then(function (data) {
         if (data.installed) STORE.installedMap = data.installed;
-        results.push(ids[i] + ': ' + (data.ok ? 'OK' : 'ERR'));
+        results.push(ids[i] + ': OK');
         next(i + 1);
       })
       .catch(function () {

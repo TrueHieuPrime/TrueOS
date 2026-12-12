@@ -417,19 +417,25 @@ echo "hocsinh:$_hpw" | chpasswd
 echo "giaovien:$_tpw" | chpasswd
 printf "TrueOS local account passwords (root-only)\nhocsinh=%s\ngiaovien=%s\n" "$_hpw" "$_tpw" > /root/trueos-accounts.txt
 chmod 600 /root/trueos-accounts.txt
-# root stays locked (*) as in the upstream image; do not ship a root password.
+test "$(stat -c '%a' /root/trueos-accounts.txt)" = 600
+passwd -l root >/dev/null 2>&1 || true
+root_state="$(passwd -S root 2>/dev/null || true)"
+echo "$root_state" | grep -qE '^root[[:space:]]+L' || {
+    echo "ERROR: root account is not locked in the generated rootfs" >&2
+    exit 1
+}
 
 mkdir -p /home/hocsinh/Desktop /home/giaovien/Desktop
 cp -r /etc/skel/. /home/hocsinh/
 cp -r /etc/skel/. /home/giaovien/
 
 cat > /home/hocsinh/Desktop/Thong_Tin_Tai_Khoan.txt <<'ACCEOF'
-=== THONG TIN TAI KHOAN EDUOS (THPT XUAN PHUONG) ===
-1. Hoc sinh (Tu dong dang nhap): hocsinh / 123456
-2. Giao vien (Quan tri)        : giaovien / EduOS@2026
-3. Root                        : root / EduOS@Root2026
-4. Edu Store Web App           : http://127.0.0.1:8090/
-5. EduOS Desktop Preview       : http://127.0.0.1:8090/desktop
+=== THONG TIN TRUEOS (THPT XUAN PHUONG) ===
+1. Hoc sinh: tu dong dang nhap; mat khau khong duoc hien thi
+2. Giao vien: mat khau tao ngau nhien moi build, root-only
+3. Root: tai khoan bi khoa
+4. Edu Store Web App: http://127.0.0.1:8090/
+5. EduOS Desktop Preview: http://127.0.0.1:8090/desktop
 ACCEOF
 cp /home/hocsinh/Desktop/Thong_Tin_Tai_Khoan.txt /home/giaovien/Desktop/Thong_Tin_Tai_Khoan.txt
 

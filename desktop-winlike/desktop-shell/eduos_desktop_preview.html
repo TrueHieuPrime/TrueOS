@@ -824,12 +824,11 @@ const winDefs = {
     <div class="status-box" id="focusStatus"><span class="meta">Đang tải…</span></div>` },
   'win-exe': { title:'Chạy .exe', icon:'exe', body:`
     <div class="field-row">
-      <input id="exePath" value="demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe" style="flex:1;min-width:220px" />
+      <input id="exePath" value="GeoGebra_VN_Setup.exe" style="flex:1;min-width:220px" />
       <button class="btn primary" id="exeRun">Chạy</button>
     </div>
     <div class="chips">
-      <span class="chip" data-exe="demo-kit/assets/sample_app/GeoGebra_VN_Setup.exe">GeoGebra</span>
-      <span class="chip" data-exe="demo-kit/assets/sample_app/NotepadPP_Setup.exe">Notepad++</span>
+      <span class="chip" data-exe="GeoGebra_VN_Setup.exe">GeoGebra (mẫu)</span>
     </div>
     <div class="status-box" id="exeStatus"><span class="meta">Chưa chạy.</span></div>` },
   'win-hw': { title:'Hệ thống', icon:'hw', body:`
@@ -1419,6 +1418,9 @@ async function runCode() {
       body: JSON.stringify({ language, code })
     });
     const d = await r.json();
+    if (!r.ok || d.ok === false) {
+      throw new Error(d.error || ('HTTP ' + r.status));
+    }
     let html = '';
     if (d.stdout) html += `<span class="ok">${escapeHtml(d.stdout)}</span>`;
     if (d.stderr) html += `<span class="err">${escapeHtml(d.stderr)}</span>`;
@@ -1435,6 +1437,7 @@ async function loadFocus() {
   const box = document.getElementById('focusStatus');
   try {
     const r = await fetch('/api/focus/status');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     const st = data.status || {};
     box.innerHTML = `<span class="k">Trạng thái</span><div class="v">${st.active ? 'Đang tập trung' : 'Tự do'}</div>` +
@@ -1513,6 +1516,7 @@ async function loadHw() {
   const box = document.getElementById('hwStatus');
   try {
     const r = await fetch('/api/hardware-profile');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
     box.innerHTML = `<span class="k">Hồ sơ</span><div class="v">school-lab-i3-7100-4gb-hdd</div>` +
       `<span class="k">CPU</span><div class="v">Intel i3-7100</div>` +

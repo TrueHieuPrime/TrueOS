@@ -833,7 +833,7 @@ Toi uu cho   : Intel Core i3-7100 | 4GB RAM DDR4 | 1TB HDD
 TrueOS Store : http://127.0.0.1:8090/
 TrueCode IDE : http://127.0.0.1:8090/desktop#ide
 Desktop UI   : http://127.0.0.1:8090/desktop
-Tai khoan    : Hoc sinh: hocsinh / 123456 | Giao vien: giaovien / TrueOS@2026
+Tai khoan    : Hoc sinh tu dong dang nhap; mat khau quan tri tao ngau nhien moi build, luu root-only
 EOF
 chmod 0755 \
     "$ROOTFS/etc/skel/Desktop/TrueOS-Store.desktop" \
@@ -1074,6 +1074,7 @@ link_if_present /usr/share/applications/galculator.desktop         Galculator.de
 
 # Generate locales, set Plymouth theme, update font cache & create lab accounts inside rootfs
 chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin/sh -c '
+  set -eu
   locale-gen >/dev/null 2>&1 || true
   update-locale LANG=vi_VN.UTF-8 LANGUAGE="vi_VN:vi:en_US:en" >/dev/null 2>&1 || true
   plymouth-set-default-theme trueos >/dev/null 2>&1 || true
@@ -1082,19 +1083,21 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
 
   # Dedicated unprivileged account for the local Store/IDE service.
   if ! id -u trueos >/dev/null 2>&1; then
-    useradd --system --no-create-home --home-dir /opt/trueos --shell /usr/sbin/nologin trueos || true
+    useradd --system --no-create-home --home-dir /opt/trueos --shell /usr/sbin/nologin trueos
   fi
 
   # Students are NOT administrators: no sudo group and no shared password.
   if ! id -u hocsinh >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -c "Hoc sinh TrueOS" -G audio,video hocsinh || true
+    useradd -m -s /bin/bash -c "Hoc sinh TrueOS" -G audio,video hocsinh
   fi
   gpasswd -d hocsinh sudo >/dev/null 2>&1 || true
+  id -u hocsinh >/dev/null 2>&1
 
   # Only the teacher account can administer the machine.
   if ! id -u giaovien >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -c "Giao vien Quan tri TrueOS" -G sudo,audio,video giaovien || true
+    useradd -m -s /bin/bash -c "Giao vien Quan tri TrueOS" -G sudo,audio,video giaovien
   fi
+  id -u giaovien >/dev/null 2>&1
 
   # Per-build random passwords. TRUEOS_TEACHER_PASSWORD can be supplied as a CI
   # secret so the teacher gets a known password out-of-band; otherwise a random
@@ -1104,11 +1107,18 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   if [ -z "$_tpw" ]; then
     _tpw=$(python3 -c "import secrets;print(secrets.token_urlsafe(18))" 2>/dev/null || head -c 24 /dev/urandom | base64 | tr -d "\n=+/")
   fi
-  echo "hocsinh:$_hpw" | chpasswd || true
-  echo "giaovien:$_tpw" | chpasswd || true
+  echo "hocsinh:$_hpw" | chpasswd
+  echo "giaovien:$_tpw" | chpasswd
   printf "TrueOS local account passwords (root-only)\nhocsinh=%s\ngiaovien=%s\n" "$_hpw" "$_tpw" > /root/trueos-accounts.txt
   chmod 600 /root/trueos-accounts.txt
-  chage -d 0 giaovien >/dev/null 2>&1 || true
+  test "$(stat -c '%a' /root/trueos-accounts.txt)" = 600
+  chage -d 0 giaovien
+  passwd -l root >/dev/null 2>&1 || true
+  root_state="$(passwd -S root 2>/dev/null || true)"
+  echo "$root_state" | grep -qE '^root[[:space:]]+L' || {
+    echo "ERROR: root account is not locked in the generated rootfs" >&2
+    exit 1
+  }
 
   # The root service must never execute code writable by a normal account.
   chown -R root:root /opt/trueos
