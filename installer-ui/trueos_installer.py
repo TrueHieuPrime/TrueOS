@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""TrueOS eco-friendly offline installer UI.
+
+This GTK3 wizard is intentionally unprivileged. All disk operations go through
+trueos_installer_helper.py over the installer-only UNIX socket.
+"""
+from __future__ import annotations
+
+import json
+import re
+import socket
+import threading
+from typing import Any, Callable
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib, Gdk
+
+SOCKET_PATH = "/run/trueos-installer.sock"
+USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+
+
+class InstallerClient:
+    def request(self, payload: dict[str, Any], on_event: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(900)
+            sock.connect(SOCKET_PATH)
+            sock.sendall((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
+            final: dict[str, Any] | None = None
+            with sock.makefile("r", encoding="utf-8") as stream:
+                for line in stream:
+                    if not line.strip():
+                        continue
+                    item = json.loads(line)
+                    if item.get("event") and on_event:
+                        on_event(item)
+                    else:
+                        final = item
+            if final is None:
+                raise RuntimeError("Installer backend không trả kết quả.")
+            return final
+
+
+def format_size(size: int) -> str:
+    value = float(size)
+    for suffix in ("B", "KB", "MB", "GB", "TB"):
+        if value < 1024 or suffix == "TB":
+            return f"{value:.1f} {suffix}"
+        value /= 1024
+    return str(size)
+
+
+class InstallerWindow(Gtk.Window):
+    def __init__(self) -> None:
+        super().__init__(title="Cài đặt TrueOS")
+        self.set_default_size(900, 650)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.client = InstallerClient()
+        self.disks: list[dict[str, Any]] = []
+        css = Gtk.CssProvider()
+        css.load_from_path('/usr/lib/trueos-installer/trueos-installer.css')
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        root.get_style_context().add_class("trueos-installer-root")
+        self.add(root)
+
+        header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        header.set_margin_top(28)
+        header.set_margin_start(36)
+        header.set_margin_end(36)
+        title = Gtk.Label(label="Cài đặt TrueOS")
+        title.set_halign(Gtk.Align.START)
+        title.get_style_context().add_class("title")
+        subtitle = Gtk.Label(label="Hệ điều hành học tập nhẹ, riêng tư và tiết kiệm năng lượng")
+        subtitle.set_halign(Gtk.Align.START)
+        subtitle.get_style_context().add_class("subtitle")
+        header.pack_start(title, False, False, 0)
+        header.pack_start(subtitle, False, False, 0)
+        root.pack_start(header, False, False, 0)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        content.set_margin_top(24)
+        content.set_margin_bottom(24)
+        content.set_margin_start(36)
+        content.set_margin_end(36)
+        scroller.add(content)
+        root.pack_start(scroller, True, True, 0)
+
+        warning = Gtk.Label(label="Cài đặt sẽ XÓA TOÀN BỘ dữ liệu trên ổ đã chọn. Hãy sao lưu trước khi tiếp tục.")
+        warning.set_halign(Gtk.Align.START)
+        warning.set_line_wrap(True)
+        warning.get_style_context().add_class("warning")
+        content.pack_start(warning, False, False, 0)
+
+        self.disk_combo = Gtk.ComboBoxText()
+        self.disk_combo.set_hexpand(True)
+        content.pack_start(self.section("1. Chọn ổ đĩa", self.disk_combo), False, False, 0)
+        refresh = Gtk.Button(label="Làm mới danh sách ổ đĩa")
+        refresh.connect("clicked", lambda *_: self.refresh_disks())
+        content.pack_start(refresh, False, False, 0)
+
+        self.display_entry = Gtk.Entry()
+        self.display_entry.set_placeholder_text("Ví dụ: Nguyễn Minh Anh")
+        self.username_entry = Gtk.Entry()
+        self.username_entry.set_placeholder_text("Ví dụ: minhanh")
+        self.password_entry = Gtk.Entry()
+        self.password_entry.set_visibility(False)
+        self.password_entry.set_placeholder_text("Ít nhất 8 ký tự")
+        self.confirm_entry = Gtk.Entry()
+        self.confirm_entry.set_visibility(False)
+        self.confirm_entry.set_placeholder_text("Nhập lại mật khẩu")
+        account_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        account_box.pack_start(self.labelled("Tên hiển thị", self.display_entry), False, False, 0)
+        account_box.pack_start(self.labelled("Tên người dùng", self.username_entry), False, False, 0)
+        account_box.pack_start(self.labelled("Mật khẩu", self.password_entry), False, False, 0)
+        account_box.pack_start(self.labelled("Xác nhận mật khẩu", self.confirm_entry), False, False, 0)
+        content.pack_start(self.section("2. Tài khoản Windows-like", account_box), False, False, 0)
+
+        self.admin_check = Gtk.CheckButton(label="Cho phép tài khoản quản trị máy (sudo)")
+        self.admin_check.set_active(True)
+        self.autologin_check = Gtk.CheckButton(label="Tự động đăng nhập sau khi cài")
+        self.autologin_check.set_active(True)
+        options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        options.pack_start(self.admin_check, False, False, 0)
+        options.pack_start(self.autologin_check, False, False, 0)
+        content.pack_start(self.section("3. Tùy chọn", options), False, False, 0)
+
+        self.confirm_entry_disk = Gtk.Entry()
+        self.confirm_entry_disk.set_placeholder_text("Gõ chính xác: ERASE /dev/...")
+        content.pack_start(self.section("4. Xác nhận xóa ổ đĩa", self.confirm_entry_disk), False, False, 0)
+
+        self.status = Gtk.Label(label="Đang kiểm tra môi trường installer…")
+        self.status.set_halign(Gtk.Align.START)
+        self.status.set_line_wrap(True)
+        content.pack_start(self.status, False, False, 0)
+        self.progress = Gtk.ProgressBar()
+        content.pack_start(self.progress, False, False, 0)
+
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        footer.set_margin_bottom(24)
+        footer.set_margin_start(36)
+        footer.set_margin_end(36)
+        self.install_button = Gtk.Button(label="Xóa ổ đĩa và cài TrueOS")
+        self.install_button.get_style_context().add_class("suggested-action")
+        self.install_button.connect("clicked", self.install)
+        footer.pack_end(self.install_button, False, False, 0)
+        root.pack_end(footer, False, False, 0)
+
+        self.connect("destroy", Gtk.main_quit)
+        self.refresh_disks()
+
+    def section(self, title: str, child: Gtk.Widget) -> Gtk.Box:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        label = Gtk.Label(label=title)
+        label.set_halign(Gtk.Align.START)
+        label.get_style_context().add_class("section-title")
+        box.pack_start(label, False, False, 0)
+        box.pack_start(child, False, False, 0)
+        return box
+
+    def labelled(self, label_text: str, widget: Gtk.Widget) -> Gtk.Box:
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        label = Gtk.Label(label=label_text)
+        label.set_size_request(170, -1)
+        label.set_halign(Gtk.Align.START)
+        box.pack_start(label, False, False, 0)
+        box.pack_start(widget, True, True, 0)
+        return box
+
+    def set_status(self, text: str, fraction: float | None = None) -> None:
+        self.status.set_text(text)
+        if fraction is not None:
+            self.progress.set_fraction(max(0.0, min(1.0, fraction)))
+
+    def refresh_disks(self) -> None:
+        def worker() -> None:
+            try:
+                result = self.client.request({"command": "list_disks"})
+                GLib.idle_add(self.populate_disks, result)
+            except Exception as exc:
+                GLib.idle_add(self.set_status, f"Không đọc được danh sách ổ đĩa: {exc}")
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def populate_disks(self, result: dict[str, Any]) -> bool:
+        self.disk_combo.remove_all()
+        self.disks = result.get("disks", []) if result.get("ok") else []
+        for disk in self.disks:
+            self.disk_combo.append_text(f"{disk['path']} — {disk['model']} — {format_size(int(disk['size']))}")
+        if self.disks:
+            self.disk_combo.set_active(0)
+            self.set_status("Sẵn sàng. Chọn ổ đĩa và nhập thông tin tài khoản.", 0.0)
+        else:
+            self.set_status(result.get("error", "Không tìm thấy ổ đĩa phù hợp."), 0.0)
+        return False
+
+    def install(self, *_args: Any) -> None:
+        index = self.disk_combo.get_active()
+        if index < 0 or index >= len(self.disks):
+            self.set_status("Hãy chọn một ổ đĩa.")
+            return
+        payload = {
+            "command": "install",
+            "device": self.disks[index]["path"],
+            "display_name": self.display_entry.get_text(),
+            "username": self.username_entry.get_text(),
+            "password": self.password_entry.get_text(),
+            "password_confirmation": self.confirm_entry.get_text(),
+            "admin": self.admin_check.get_active(),
+            "autologin": self.autologin_check.get_active(),
+            "confirmation": self.confirm_entry_disk.get_text(),
+            "hostname": "trueos",
+        }
+        self.install_button.set_sensitive(False)
+
+        def on_event(event: dict[str, Any]) -> None:
+            GLib.idle_add(self.set_status, event.get("message", "Đang xử lý…"))
+
+        def worker() -> None:
+            try:
+                result = self.client.request(payload, on_event=on_event)
+                GLib.idle_add(self.finish, result)
+            except Exception as exc:
+                GLib.idle_add(self.finish, {"ok": False, "error": str(exc)})
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def finish(self, result: dict[str, Any]) -> bool:
+        self.install_button.set_sensitive(True)
+        if result.get("ok"):
+            self.set_status("Cài đặt hoàn tất. Bạn có thể khởi động lại máy.", 1.0)
+        else:
+            self.set_status("Cài đặt thất bại: " + str(result.get("error", "Lỗi không xác định")))
+        return False
+
+
+def main() -> None:
+    window = InstallerWindow()
+    window.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

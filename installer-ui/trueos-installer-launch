@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+if ! grep -qw 'trueos.installer=1' /proc/cmdline 2>/dev/null; then
+    notify-send 'TrueOS Installer' 'Installer chỉ được chạy từ menu Install TrueOS.' 2>/dev/null || true
+    exit 1
+fi
+exec /usr/bin/python3 /usr/lib/trueos-installer/trueos_installer.py

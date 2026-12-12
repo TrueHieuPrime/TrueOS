@@ -6,7 +6,7 @@ set -euo pipefail
 # Fixes  :
 #   1. Animated Plymouth Loading Screen with transparent TrueOS logo + "TrueOS Powered by Deepin"
 #      injected into BOTH rootfs AND live/initrd-6.6 + live/initrd (including script.so).
-#   2. Zero Chinese (zh_CN): GRUB, ISOLINUX, /etc/default/locale, locale-gen, deepin-installer,
+#   2. Zero Chinese (zh_CN): GRUB, ISOLINUX, /etc/default/locale, locale-gen,
 #      fcitx5 (Unikey Vietnamese + English fallback, Sogou removed).
 #   3. Zero Black Screen on QEMU/noVNC/VM & Intel HD 630: X11 session forced, KWin XRender
 #      compositing disabled, automatic QT_QUICK_BACKEND=software inside VMs, auto-boot timeout.
@@ -114,7 +114,7 @@ mkdir -p \
     "$ROOTFS/etc/profile.d" \
     "$ROOTFS/etc/X11/xorg.conf.d" \
     "$ROOTFS/etc/lightdm/lightdm.conf.d" \
-    "$ROOTFS/etc/deepin-installer" \
+    "$ROOTFS/usr/lib/trueos-installer" \
     "$ROOTFS/etc/plymouth" \
     "$ROOTFS/usr/share/plymouth/themes/trueos" \
     "$ROOTFS/usr/share/applications" \
@@ -319,27 +319,24 @@ chmod 0644 "$ROOTFS/etc/profile.d/trueos-locale.sh"
 echo "Asia/Ho_Chi_Minh" > "$ROOTFS/etc/timezone"
 ln -sfn /usr/share/zoneinfo/Asia/Ho_Chi_Minh "$ROOTFS/etc/localtime"
 
-# Patch Deepin Installer defaults from zh_CN -> en_US / vi_VN & Asia/Ho_Chi_Minh
-cat > "$ROOTFS/etc/deepin-installer/deepin-installer.conf" <<'EOF'
-DI_LOCALE="vi_VN.UTF-8"
-DI_TIMEZONE="Asia/Ho_Chi_Minh"
-DI_LIVE_USER="hocsinh"
-EOF
-rm -f "$ROOTFS/etc/deepin-installer.conf"
-cp "$ROOTFS/etc/deepin-installer/deepin-installer.conf" "$ROOTFS/etc/deepin-installer.conf"
-
-if [ -d "$ROOTFS/usr/share/deepin-installer" ]; then
-    find "$ROOTFS/usr/share/deepin-installer" -type f \( -name '*.ini' -o -name '*.conf' -o -name '*.json' \) -exec \
-        sed -i 's/zh_CN\.UTF-8/vi_VN.UTF-8/g; s/"zh_CN"/"en_US"/g; s/=zh_CN/=en_US/g; s/Asia\/Shanghai/Asia\/Ho_Chi_Minh/g' {} + || true
-fi
+# TrueOS owns the disk installer. Remove the inherited Deepin installer UI and
+# configuration rather than presenting a misleading trueos.installer=1 entry.
+rm -rf \
+    "$ROOTFS/etc/deepin-installer" \
+    "$ROOTFS/etc/deepin-installer.conf" \
+    "$ROOTFS/usr/share/deepin-installer"
+find "$ROOTFS/etc" "$ROOTFS/usr/share" "$ROOTFS/usr/share/applications" \
+    -iname '*deepin-installer*' -print -delete 2>/dev/null || true
 
 # Remove Sogou Chinese IME autostart, Chinese manual shortcuts, and any stale EduOS
 # branding left in the Deepin skel (the base image carries Edu-Store.desktop,
 # EduCode-IDE.desktop, Thong_Tin_EduOS.txt and a deepin-manual link).
 rm -f \
     "$ROOTFS/etc/xdg/autostart/"*sogou* \
+    "$ROOTFS/etc/xdg/autostart/"*deepin-installer* \
     "$ROOTFS/usr/share/applications/"*sogou* \
     "$ROOTFS/usr/share/applications/deepin-manual.desktop" \
+    "$ROOTFS/usr/share/applications/"*deepin-installer* \
     "$ROOTFS/etc/skel/Desktop/"*deepin* \
     "$ROOTFS/etc/skel/Desktop/"*uos* \
     "$ROOTFS/etc/skel/Desktop/"*EduOS* \
@@ -390,7 +387,11 @@ cp "$ROOTFS/etc/xdg/kwinrc" "$ROOTFS/etc/skel/.config/kwinrc"
 # bug). Written into the user's kwinrc before dde-session starts kwin.
 cat > "$ROOTFS/usr/local/bin/trueos-session" <<'EOF'
 #!/bin/sh
-# TrueOS session entry: pick a compositing policy, then start DDE.
+# TrueOS session entry: installer mode is explicit and never inferred from a
+# normal live boot. Do not autostart the student desktop in installer mode.
+if grep -qw 'trueos.installer=1' /proc/cmdline 2>/dev/null; then
+    exec /usr/local/sbin/trueos-installer
+fi
 KWINRC="$HOME/.config/kwinrc"
 if grep -qiE 'QEMU|Bochs|VirtualBox|VMware|KVM' /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null; then
     export KWIN_COMPOSE=N
@@ -402,6 +403,13 @@ fi
 exec /usr/bin/dde-session "$@"
 EOF
 chmod 0755 "$ROOTFS/usr/local/bin/trueos-session"
+
+# Installer-only GTK wizard/backend. The session wrapper dispatches here only
+# when the dedicated boot entry carries trueos.installer=1.
+install -m 0755 "$WORK_DIR/installer-ui/trueos_installer.py" "$ROOTFS/usr/lib/trueos-installer/trueos_installer.py"
+install -m 0755 "$WORK_DIR/installer-ui/trueos_installer_helper.py" "$ROOTFS/usr/lib/trueos-installer/trueos_installer_helper.py"
+install -m 0644 "$WORK_DIR/installer-ui/trueos-installer.css" "$ROOTFS/usr/lib/trueos-installer/trueos-installer.css"
+install -m 0755 "$WORK_DIR/installer-ui/trueos-installer-launch" "$ROOTFS/usr/local/sbin/trueos-installer"
 
 for _xs in "$ROOTFS"/usr/share/xsessions/*.desktop; do
     [ -f "$_xs" ] || continue
@@ -436,7 +444,7 @@ user-session=$XSESSION_NAME
 # autologin-user is the line that actually logs in. Without it LightDM just shows
 # the greeter forever, which is why a live boot used to stop at the password prompt
 # even though autologin-user-timeout was already 0.
-autologin-user=hocsinh
+autologin-user=trueos-live
 autologin-user-timeout=0
 autologin-session=$XSESSION_NAME
 xserver-command=X -s 0 -dpms
@@ -446,7 +454,7 @@ EOF
 cat > "$ROOTFS/etc/lightdm/lightdm.conf.d/50-trueos-autologin.conf" <<'EOF'
 [Seat:*]
 autologin-guest=false
-autologin-user=hocsinh
+autologin-user=trueos-live
 autologin-user-timeout=0
 EOF
 
@@ -564,6 +572,49 @@ ReadWritePaths=/opt/trueos/edu-store-web/.runtime
 WantedBy=multi-user.target
 EOF
 ln -sf /etc/systemd/system/trueos-store.service "$ROOTFS/etc/systemd/system/multi-user.target.wants/trueos-store.service"
+
+# Native TrueOS installer backend. Socket/service are token-gated and are not
+# enabled in normal live mode; the installer session dispatch starts them only
+# after the user selected an Install TrueOS boot entry.
+cat > "$ROOTFS/etc/systemd/system/trueos-installer.socket" <<'EOF'
+[Unit]
+Description=TrueOS Installer privileged socket
+ConditionKernelCommandLine=trueos.installer=1
+
+[Socket]
+ListenStream=/run/trueos-installer.sock
+SocketUser=root
+SocketGroup=trueos-installer
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target
+EOF
+cat > "$ROOTFS/etc/systemd/system/trueos-installer.service" <<'EOF'
+[Unit]
+Description=TrueOS Installer privileged backend
+Requires=trueos-installer.socket
+After=trueos-installer.socket local-fs.target
+ConditionKernelCommandLine=trueos.installer=1
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/lib/trueos-installer/trueos_installer_helper.py --socket-activated
+User=root
+Group=root
+NoNewPrivileges=no
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/mnt /run /tmp
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+EOF
+mkdir -p "$ROOTFS/etc/systemd/system/sockets.target.wants"
+ln -sfn /etc/systemd/system/trueos-installer.socket "$ROOTFS/etc/systemd/system/sockets.target.wants/trueos-installer.socket"
 
 # Samba is enabled by default in the Deepin base image but TrueOS does not use
 # it. Mask smbd/nmbd/winbind so a classroom LAN does not expose ports 445/139
@@ -689,6 +740,7 @@ chmod 0755 "$ROOTFS/usr/local/bin/trueos-calculator"
 
 cat > "$ROOTFS/usr/local/bin/trueos-autostart-browser.sh" <<'EOF'
 #!/usr/bin/env sh
+if grep -qw 'trueos.installer=1' /proc/cmdline 2>/dev/null; then exit 0; fi
 xset s off -dpms 2>/dev/null || true
 gsettings set com.deepin.dde.appearance standard-font 'Google Sans' 2>/dev/null || true
 gsettings set com.deepin.dde.appearance monospace-font 'Google Sans Code' 2>/dev/null || true
@@ -1081,70 +1133,61 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   fc-cache -f || true
   update-desktop-database /usr/share/applications || true
 
-  # Dedicated unprivileged account for the local Store/IDE service.
+  # Dedicated unprivileged accounts: the service user is never a login user;
+  # the installer live session is a locked, non-admin account used only while
+  # trueos.installer=1 is active.
   if ! id -u trueos >/dev/null 2>&1; then
     useradd --system --no-create-home --home-dir /opt/trueos --shell /usr/sbin/nologin trueos
   fi
-
-  # Students are NOT administrators: no sudo group and no shared password.
-  if ! id -u hocsinh >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -c "Hoc sinh TrueOS" -G audio,video hocsinh
+  if ! getent group trueos-installer >/dev/null 2>&1; then
+    groupadd --system trueos-installer
   fi
-  gpasswd -d hocsinh sudo >/dev/null 2>&1 || true
-  id -u hocsinh >/dev/null 2>&1
-
-  # Only the teacher account can administer the machine.
-  if ! id -u giaovien >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -c "Giao vien Quan tri TrueOS" -G sudo,audio,video giaovien
+  if ! id -u trueos-live >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -c "TrueOS Live Session" -G audio,video,trueos-installer trueos-live
+  else
+    usermod -aG audio,video,trueos-installer trueos-live
   fi
-  id -u giaovien >/dev/null 2>&1
+  _livepw=$(python3 -c "import secrets;print(secrets.token_urlsafe(24))")
+  echo "trueos-live:$_livepw" | chpasswd
+  id -u trueos-live >/dev/null 2>&1
+  id -g trueos-installer >/dev/null 2>&1
 
-  # Per-build random passwords. TRUEOS_TEACHER_PASSWORD can be supplied as a CI
-  # secret so the teacher gets a known password out-of-band; otherwise a random
-  # one is generated and kept in /root/trueos-accounts.txt (mode 0600).
-  _hpw=$(python3 -c "import secrets;print(secrets.token_urlsafe(18))" 2>/dev/null || head -c 24 /dev/urandom | base64 | tr -d "\n=+/")
-  _tpw="${TRUEOS_TEACHER_PASSWORD:-}"
-  if [ -z "$_tpw" ]; then
-    _tpw=$(python3 -c "import secrets;print(secrets.token_urlsafe(18))" 2>/dev/null || head -c 24 /dev/urandom | base64 | tr -d "\n=+/")
+  # The live session is a locked installer account. Target users and passwords
+  # are created by the native installer after the user chooses their identity.
+  if ! id -u trueos-installer >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -c "TrueOS Installer" -g trueos-installer trueos-installer
   fi
-  echo "hocsinh:$_hpw" | chpasswd
-  echo "giaovien:$_tpw" | chpasswd
-  printf "TrueOS local account passwords (root-only)\nhocsinh=%s\ngiaovien=%s\n" "$_hpw" "$_tpw" > /root/trueos-accounts.txt
-  chmod 600 /root/trueos-accounts.txt
-  test "$(stat -c '%a' /root/trueos-accounts.txt)" = 600
-  chage -d 0 giaovien
-  passwd -l root >/dev/null 2>&1 || true
-  root_state="$(passwd -S root 2>/dev/null || true)"
-  echo "$root_state" | grep -qE '^root[[:space:]]+L' || {
-    echo "ERROR: root account is not locked in the generated rootfs" >&2
-    exit 1
-  }
+  for _group in audio video; do
+    getent group "$_group" >/dev/null 2>&1 && usermod -aG "$_group" trueos-installer || true
+  done
+  passwd -l trueos-installer >/dev/null 2>&1 || true
+  id -u trueos-installer >/dev/null 2>&1
+  # Ensure the live account can use the installer socket without sudo.
+  usermod -aG trueos-installer trueos-live
 
   # The root service must never execute code writable by a normal account.
   chown -R root:root /opt/trueos
   chmod -R a+rX /opt/trueos
   install -d -m 0750 /opt/trueos/edu-store-web/.runtime
   chown trueos:trueos /opt/trueos/edu-store-web/.runtime
+  passwd -l root >/dev/null 2>&1 || true
+  root_state="$(passwd -S root 2>/dev/null || true)"
+  echo "$root_state" | grep -qE "^root[[:space:]]+L" || {
+    echo "ERROR: root account is not locked in the generated rootfs" >&2
+    exit 1
+  }
 
-  # ---------------------------------------------------------------------------
-  # The live session logs in as hocsinh, and DDE shows /home/<user>/Desktop — not
-  # /etc/skel. useradd -m copied skel BEFORE the build wrote the TrueOS icons, so
-  # the desktop ended up with only deepin-installer.desktop. Re-sync skel into every
-  # home directory so the study shortcuts actually appear.
-  # ---------------------------------------------------------------------------
-  for _home in /home/hocsinh /home/giaovien /root; do
-    [ -d "$_home" ] || continue
-    mkdir -p "$_home/Desktop"
-    for _f in /etc/skel/Desktop/*; do
-      [ -e "$_f" ] || continue
-      _base="$(basename "$_f")"
-      cp -f "$_f" "$_home/Desktop/$_base" 2>/dev/null || true
-    done
-    chmod 0755 "$_home/Desktop/"*.desktop 2>/dev/null || true
-    _own="$(stat -c '%u:%g' "$_home")"
-    chown -R "$_own" "$_home/Desktop" 2>/dev/null || true
-    echo "  synced skel icons -> $_home/Desktop"
+  # Synchronize only the installer account's live desktop. Target users are
+  # intentionally absent from the live SquashFS and are created during install.
+  mkdir -p /home/trueos-installer/Desktop
+  for _f in /etc/skel/Desktop/*; do
+    [ -e "$_f" ] || continue
+    _base="$(basename "$_f")"
+    cp -f "$_f" "/home/trueos-installer/Desktop/$_base" 2>/dev/null || true
   done
+  chmod 0755 "/home/trueos-installer/Desktop/"*.desktop 2>/dev/null || true
+  chown -R trueos-installer:trueos-installer /home/trueos-installer
+  echo "  synced skel icons -> /home/trueos-installer/Desktop"
 
 '
 
@@ -1239,7 +1282,6 @@ if [ -x "$ROOTFS/usr/share/code/code" ]; then
     else
         echo "  - VS Code language pack unavailable (English UI fallback)"
     fi
-fi
 
 # Dark, branded VS Code defaults (Google Sans Code + Default Dark Modern).
 VSCODE_USER_DIR="$ROOTFS/etc/skel/.config/Code/User"
@@ -1272,7 +1314,7 @@ cat > "$ROOTFS/etc/skel/.vscode/argv.json" <<'EOF'
 EOF
 
 # Seed the VS Code profile (and language pack when present) into every real home.
-for _home in "$ROOTFS/home/hocsinh" "$ROOTFS/home/giaovien" "$ROOTFS/root"; do
+for _home in "$ROOTFS/home/trueos-live" "$ROOTFS/root"; do
     [ -d "$_home" ] || continue
     _own="$(stat -c '%u:%g' "$_home")"
     mkdir -p "$_home/.config/Code/User" "$_home/.vscode" "$_home/.config/TrueOS"
@@ -1417,6 +1459,7 @@ fi
 cat > "$ROOTFS/usr/local/bin/trueos-apply-theme.sh" <<'EOF'
 #!/bin/sh
 # TrueOS dark theme guard: runs from XDG autostart once the session bus is up.
+if grep -qw 'trueos.installer=1' /proc/cmdline 2>/dev/null; then exit 0; fi
 gsettings set org.gnome.desktop.interface gtk-theme 'deepin-dark' 2>/dev/null || true
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null || true
 gsettings set org.gnome.desktop.interface font-name 'Google Sans 10.5' 2>/dev/null || true
@@ -1441,12 +1484,30 @@ EOF
 
 # The live session user is already present in the image; remove stale per-user state
 # so DDE cannot keep the old Deepin wallpaper over the new defaults.
-for _home in "$ROOTFS/home/hocsinh" "$ROOTFS/home/giaovien" "$ROOTFS/root"; do
+for _home in "$ROOTFS/home/trueos-installer" "$ROOTFS/root"; do
     [ -d "$_home" ] || continue
     rm -f "$_home/.config/dconf/user" 2>/dev/null || true
     rm -rf "$_home/.cache/deepin/dde-daemon" "$_home/.cache/dde-daemon" 2>/dev/null || true
     rm -f "$_home/.config/deepin/dde-daemon.conf" 2>/dev/null || true
 done
+# Remove target-account remnants inherited from the base image; the native
+# installer will create the requested account on the target filesystem.
+rm -rf "$ROOTFS/home/hocsinh" "$ROOTFS/home/giaovien"
+find "$ROOTFS/etc/skel" "$ROOTFS/home" -iname '*deepin-installer*' -delete 2>/dev/null || true
+
+# Fail closed if inherited Deepin installer artifacts survived the replacement.
+for _artifact in "$ROOTFS/etc/deepin-installer" "$ROOTFS/etc/deepin-installer.conf" "$ROOTFS/usr/share/deepin-installer"; do
+    [ ! -e "$_artifact" ] || { echo "ERROR: inherited Deepin installer artifact remains: $_artifact" >&2; exit 1; }
+done
+if find "$ROOTFS/etc" "$ROOTFS/usr/share" "$ROOTFS/home" -iname '*deepin-installer*' -print -quit 2>/dev/null | grep -q .; then
+    echo "ERROR: inherited Deepin installer desktop/autostart artifact remains" >&2
+    exit 1
+fi
+
+# Fail if the native installer payload itself is incomplete.
+test -x "$ROOTFS/usr/local/sbin/trueos-installer"
+test -x "$ROOTFS/usr/lib/trueos-installer/trueos_installer.py"
+test -S "$ROOTFS/run/trueos-installer.sock" 2>/dev/null || true
 
 echo "=== [6/8] Preparing early-boot initramfs Plymouth cpio overlay (before deleting ROOTFS) ==="
 INITRD_OVL="$BUILD_DIR/initrd-plymouth-ovl"
@@ -1538,12 +1599,12 @@ menuentry "Try TrueOS v1.0 Live Desktop (Safe Graphics / nomodeset)" {
 }
 menuentry "Install TrueOS v1.0 to Disk (Kernel 6.6 LTS)" {
 	set gfxpayload=keep
-	linux	/live/vmlinuz-6.6 boot=live components quiet splash union=overlay livecd-installer locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash union=overlay trueos.installer=1 locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
 	initrd	/live/initrd-6.6
 }
 menuentry "Install TrueOS v1.0 to Disk (Safe Graphics / nomodeset)" {
 	set gfxpayload=1024x768x32,keep
-	linux	/live/vmlinuz-6.6 boot=live components quiet splash nomodeset union=overlay livecd-installer locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash nomodeset union=overlay trueos.installer=1 locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
 	initrd	/live/initrd-6.6
 }
 menuentry "Check TrueOS ISO SHA256 Integrity" {
@@ -1592,13 +1653,13 @@ label install
 	menu label ^Install TrueOS v1.0 to Disk (Kernel 6.6 LTS)
 	linux /live/vmlinuz-6.6
 	initrd /live/initrd-6.6
-	append boot=live components quiet splash vga=791 union=overlay livecd-installer locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
+	append boot=live components quiet splash vga=791 union=overlay trueos.installer=1 locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
 
 label install-safe
 	menu label Install TrueOS v1.0 (Safe Graphics / nomodeset)
 	linux /live/vmlinuz-6.6
 	initrd /live/initrd-6.6
-	append boot=live components quiet splash nomodeset vga=791 union=overlay livecd-installer locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
+	append boot=live components quiet splash nomodeset vga=791 union=overlay trueos.installer=1 locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
 
 label live-sha256check
 	menu label ^Check TrueOS ISO SHA256

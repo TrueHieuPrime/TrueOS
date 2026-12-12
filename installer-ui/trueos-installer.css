@@ -1,0 +1,7 @@
+.trueos-installer-root { background: #111317; color: #f3f5f8; }
+.title { font-size: 30px; font-weight: 700; color: #f3f5f8; }
+.subtitle { font-size: 15px; color: #9ca3b0; }
+.section-title { font-size: 17px; font-weight: 700; color: #2ca7f8; }
+.warning { color: #fbbf24; background: #2b2412; padding: 14px; border-radius: 8px; }
+entry, combobox, button { min-height: 38px; }
+button.suggested-action { background: #2ca7f8; color: #07111c; font-weight: 700; }
