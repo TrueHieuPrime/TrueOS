@@ -1158,7 +1158,9 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   # The live session is a locked installer account. Target users and passwords
   # are created by the native installer after the user chooses their identity.
   # Ensure the live account can use the installer socket without sudo.
-  id -u trueos-live >/dev/null 2>&1
+  _live_uid=$(awk -F: '$1 == "trueos-live" {print $3}' /etc/passwd)
+  _live_gid=$(awk -F: '$1 == "trueos-live" {print $4}' /etc/passwd)
+  [ -n "$_live_uid" ] && [ -n "$_live_gid" ] || { echo "ERROR: live account has no passwd UID/GID" >&2; exit 1; }
 
   # The root service must never execute code writable by a normal account.
   chown -R root:root /opt/trueos
@@ -1183,8 +1185,8 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
     cp -f "$_f" "/home/trueos-live/Desktop/$_base" 2>/dev/null || true
   done
   chmod 0755 "/home/trueos-live/Desktop/"*.desktop 2>/dev/null || true
-  _live_uid="$(id -u trueos-live)"
-  _installer_gid="$(getent group trueos-installer | cut -d: -f3)"
+  _live_uid=$(awk -F: '$1 == "trueos-live" {print $3}' /etc/passwd)
+  _installer_gid=$(awk -F: '$1 == "trueos-installer" {print $3}' /etc/group)
   [ -n "$_installer_gid" ] || { echo "ERROR: installer group has no numeric GID" >&2; exit 1; }
   chown -R "$_live_uid:$_installer_gid" /home/trueos-live
   echo "  synced skel icons -> /home/trueos-live/Desktop"
