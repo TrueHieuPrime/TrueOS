@@ -189,6 +189,9 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
     info = available[device]
     emit(send, "progress", stage="preflight", message="Đang kiểm tra công cụ và live media…")
     pf = preflight()
+    fresh = {row["path"]: row for row in disk_rows()}
+    if device not in fresh or fresh[device]["size"] != info["size"] or fresh[device]["model"] != info["model"]:
+        raise RuntimeError("Thông tin ổ đĩa đã thay đổi; không thực hiện xóa.")
     root = TARGET_ROOT
     target_mounts: list[Path] = []
     source_mount: Path | None = None

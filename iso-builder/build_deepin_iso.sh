@@ -1154,16 +1154,9 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
 
   # The live session is a locked installer account. Target users and passwords
   # are created by the native installer after the user chooses their identity.
-  if ! id -u trueos-installer >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -c "TrueOS Installer" -g trueos-installer trueos-installer
-  fi
-  for _group in audio video; do
-    getent group "$_group" >/dev/null 2>&1 && usermod -aG "$_group" trueos-installer || true
-  done
-  passwd -l trueos-installer >/dev/null 2>&1 || true
-  id -u trueos-installer >/dev/null 2>&1
   # Ensure the live account can use the installer socket without sudo.
   usermod -aG trueos-installer trueos-live
+  id -u trueos-live >/dev/null 2>&1
 
   # The root service must never execute code writable by a normal account.
   chown -R root:root /opt/trueos
