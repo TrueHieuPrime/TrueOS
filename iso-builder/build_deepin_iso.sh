@@ -1150,7 +1150,7 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   _livepw=$(python3 -c "import secrets;print(secrets.token_urlsafe(24))")
   echo "trueos-live:$_livepw" | chpasswd
   id -u trueos-live >/dev/null 2>&1
-  id -g trueos-installer >/dev/null 2>&1
+  getent group trueos-installer >/dev/null 2>&1
 
   # The live session is a locked installer account. Target users and passwords
   # are created by the native installer after the user chooses their identity.
