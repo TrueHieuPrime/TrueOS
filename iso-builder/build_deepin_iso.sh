@@ -1136,19 +1136,22 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   # Dedicated unprivileged accounts: the service user is never a login user;
   # the installer live session is a locked, non-admin account used only while
   # trueos.installer=1 is active.
-  if ! id -u trueos >/dev/null 2>&1; then
-    useradd --system --no-create-home --home-dir /opt/trueos --shell /usr/sbin/nologin trueos
+  if ! getent passwd trueos >/dev/null 2>&1; then
+    useradd --system --no-create-home --home-dir /opt/trueos --shell /usr/sbin/nologin trueos || { echo "ERROR: cannot create trueos service user" >&2; exit 1; }
   fi
+  getent passwd trueos >/dev/null 2>&1
   if ! getent group trueos-installer >/dev/null 2>&1; then
-    groupadd --system trueos-installer
+    groupadd --system trueos-installer || { echo "ERROR: cannot create trueos-installer group" >&2; exit 1; }
   fi
-  getent group trueos-installer >/dev/null 2>&1
   getent group trueos-installer >/dev/null 2>&1
   if ! getent passwd trueos-live >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -c "TrueOS Live Session" trueos-live
+    useradd -m -s /bin/bash -c "TrueOS Live Session" trueos-live || { echo "ERROR: cannot create trueos-live account" >&2; exit 1; }
   fi
   id -u trueos-live >/dev/null 2>&1
-  usermod -aG audio,video,trueos-installer trueos-live
+  for _group in audio video trueos-installer; do
+    getent group "$_group" >/dev/null 2>&1 || { echo "ERROR: missing live group $_group" >&2; exit 1; }
+    usermod -aG "$_group" trueos-live
+  done
   _livepw=$(python3 -c "import secrets;print(secrets.token_urlsafe(24))")
   echo "trueos-live:$_livepw" | chpasswd
 
