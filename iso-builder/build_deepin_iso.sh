@@ -1172,15 +1172,15 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
 
   # Synchronize only the installer account's live desktop. Target users are
   # intentionally absent from the live SquashFS and are created during install.
-  mkdir -p /home/trueos-installer/Desktop
+  mkdir -p /home/trueos-live/Desktop
   for _f in /etc/skel/Desktop/*; do
     [ -e "$_f" ] || continue
     _base="$(basename "$_f")"
-    cp -f "$_f" "/home/trueos-installer/Desktop/$_base" 2>/dev/null || true
+    cp -f "$_f" "/home/trueos-live/Desktop/$_base" 2>/dev/null || true
   done
-  chmod 0755 "/home/trueos-installer/Desktop/"*.desktop 2>/dev/null || true
-  chown -R trueos-installer:trueos-installer /home/trueos-installer
-  echo "  synced skel icons -> /home/trueos-installer/Desktop"
+  chmod 0755 "/home/trueos-live/Desktop/"*.desktop 2>/dev/null || true
+  chown -R trueos-live:trueos-installer /home/trueos-live
+  echo "  synced skel icons -> /home/trueos-live/Desktop"
 
 '
 
