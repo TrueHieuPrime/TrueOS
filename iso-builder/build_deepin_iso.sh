@@ -1142,6 +1142,7 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   if ! getent group trueos-installer >/dev/null 2>&1; then
     groupadd --system trueos-installer
   fi
+  getent group trueos-installer >/dev/null 2>&1
   if ! id -u trueos-live >/dev/null 2>&1; then
     useradd -m -s /bin/bash -c "TrueOS Live Session" -G audio,video,trueos-installer trueos-live
   else
@@ -1162,7 +1163,9 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   chown -R root:root /opt/trueos
   chmod -R a+rX /opt/trueos
   install -d -m 0750 /opt/trueos/edu-store-web/.runtime
-  chown trueos:trueos /opt/trueos/edu-store-web/.runtime
+  _trueos_uid="$(id -u trueos)"
+  _trueos_gid="$(id -g trueos)"
+  chown "$_trueos_uid:$_trueos_gid" /opt/trueos/edu-store-web/.runtime
   passwd -l root >/dev/null 2>&1 || true
   root_state="$(passwd -S root 2>/dev/null || true)"
   echo "$root_state" | grep -qE "^root[[:space:]]+L" || {
@@ -1179,7 +1182,10 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
     cp -f "$_f" "/home/trueos-live/Desktop/$_base" 2>/dev/null || true
   done
   chmod 0755 "/home/trueos-live/Desktop/"*.desktop 2>/dev/null || true
-  chown -R trueos-live:trueos-installer /home/trueos-live
+  _live_uid="$(id -u trueos-live)"
+  _installer_gid="$(getent group trueos-installer | cut -d: -f3)"
+  [ -n "$_installer_gid" ] || { echo "ERROR: installer group has no numeric GID" >&2; exit 1; }
+  chown -R "$_live_uid:$_installer_gid" /home/trueos-live
   echo "  synced skel icons -> /home/trueos-live/Desktop"
 
 '
