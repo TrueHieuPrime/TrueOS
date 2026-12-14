@@ -212,8 +212,8 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
         target_mounts.append(root)
         (root / "boot/efi").mkdir(parents=True, exist_ok=True)
         emit(send, "progress", stage="copy", message="Đang sao chép hệ thống TrueOS offline…")
-        with tempfile.TemporaryDirectory(prefix="trueos-installer-source-"):
-            source_mount = Path(temp) / "rootfs"
+        with tempfile.TemporaryDirectory(prefix="trueos-installer-source-") as source_tmp:
+            source_mount = Path(source_tmp) / "rootfs"
             source_mount.mkdir()
             run_checked(["mount", "-o", "loop,ro", str(Path(pf["media"]) / "live/filesystem.squashfs"), str(source_mount)], timeout=60)
             run_checked(["rsync", "-aHAX", "--numeric-ids", "--delete", "--exclude=/dev/*", "--exclude=/proc/*", "--exclude=/sys/*", "--exclude=/run/*", "--exclude=/tmp/*", "--exclude=/mnt/*", "--exclude=/media/*", "--exclude=/boot/efi/*", f"{source_mount}/", f"{root}/"], timeout=900)
