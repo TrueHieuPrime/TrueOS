@@ -324,9 +324,13 @@ ln -sfn /usr/share/zoneinfo/Asia/Ho_Chi_Minh "$ROOTFS/etc/localtime"
 rm -rf \
     "$ROOTFS/etc/deepin-installer" \
     "$ROOTFS/etc/deepin-installer.conf" \
-    "$ROOTFS/usr/share/deepin-installer"
-find "$ROOTFS/etc" "$ROOTFS/usr/share" "$ROOTFS/usr/share/applications" \
-    -iname '*deepin-installer*' -print -delete 2>/dev/null || true
+    "$ROOTFS/usr/share/deepin-installer" \
+    "$ROOTFS/usr/share/doc/deepin-installer" \
+    "$ROOTFS/usr/share/doc/deepin-installer-timezones"
+# -delete cannot remove a non-empty directory (doc dirs, icon theme dirs), so
+# prune and remove recursively instead.
+find "$ROOTFS/etc" "$ROOTFS/usr/share" \
+    -iname '*deepin-installer*' -prune -exec rm -rf {} + 2>/dev/null || true
 
 # Remove Sogou Chinese IME autostart, Chinese manual shortcuts, and any stale EduOS
 # branding left in the Deepin skel (the base image carries Edu-Store.desktop,
@@ -1496,14 +1500,16 @@ done
 # Remove target-account remnants inherited from the base image; the native
 # installer will create the requested account on the target filesystem.
 rm -rf "$ROOTFS/home/hocsinh" "$ROOTFS/home/giaovien"
-find "$ROOTFS/etc/skel" "$ROOTFS/home" -iname '*deepin-installer*' -delete 2>/dev/null || true
+find "$ROOTFS/etc/skel" "$ROOTFS/home" \
+    -iname '*deepin-installer*' -prune -exec rm -rf {} + 2>/dev/null || true
 
 # Fail closed if inherited Deepin installer artifacts survived the replacement.
 for _artifact in "$ROOTFS/etc/deepin-installer" "$ROOTFS/etc/deepin-installer.conf" "$ROOTFS/usr/share/deepin-installer"; do
     [ ! -e "$_artifact" ] || { echo "ERROR: inherited Deepin installer artifact remains: $_artifact" >&2; exit 1; }
 done
-if find "$ROOTFS/etc" "$ROOTFS/usr/share" "$ROOTFS/home" -iname '*deepin-installer*' -print -quit 2>/dev/null | grep -q .; then
-    echo "ERROR: inherited Deepin installer desktop/autostart artifact remains" >&2
+_leftover="$(find "$ROOTFS/etc" "$ROOTFS/usr/share" "$ROOTFS/home" -iname '*deepin-installer*' -print -quit 2>/dev/null || true)"
+if [ -n "$_leftover" ]; then
+    echo "ERROR: inherited Deepin installer desktop/autostart artifact remains: $_leftover" >&2
     exit 1
 fi
 
