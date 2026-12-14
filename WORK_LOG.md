@@ -54,7 +54,9 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
   - IDE UTF-8 bằng client Python;
   - lazy iframe/splash/editor/calculator bằng DOM snapshot/evaluate.
 
-### Trạng thái tiếp theo
-- Thay đổi local đã pass và sẵn sàng commit/push.
-- Nếu commit/push, cần chạy thêm một workflow ISO để đưa tối ưu mới vào `TrueOS-v1.0-amd64.iso`.
+### Kết thúc vòng tối ưu
+- Commit đã tạo: `5e16729 perf(trueos): lazy-load preview store and harden UTF-8 IDE output`.
+- Đã push thành công lên `origin/main`.
+- Các test local pass trước khi push: Python compile, `bash -n`, `node --check`, Store self-check HTTP 200, IDE UTF-8 chuẩn, lazy iframe, splash `display:none`, snippet IDE và nhãn calculator.
+- Push này cần một workflow ISO mới để đưa các tối ưu vào file ISO phát hành; ISO hiện trên đĩa vẫn là build `bdf565f` cho đến khi workflow mới hoàn tất.
 - `WORK_SUMMARY.md` giữ trạng thái ISO trước vòng tối ưu; file này là nhật ký chi tiết của vòng hiện tại.
