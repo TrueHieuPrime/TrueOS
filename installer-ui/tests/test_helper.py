@@ -1,3 +1,4 @@
+import ast
 import importlib.util
 import pathlib
 import tempfile
@@ -86,7 +87,7 @@ class InstallTargetFlowTests(unittest.TestCase):
                 commands.append(list(argv))
                 return ""
 
-            def fake_chroot(root, argv, **kwargs):
+            def fake_chroot(root, argv, *, timeout=120, input_text=None, check=True):
                 commands.append(["chroot", *argv])
                 if argv and argv[0] == "update-initramfs":
                     (root / "boot" / f"initrd.img-{argv[-1]}").write_bytes(b"generated-initrd")
@@ -199,7 +200,7 @@ class InstallTargetFlowTests(unittest.TestCase):
                 commands.append(list(argv))
                 return ""
 
-            def fake_chroot(root, argv, **kwargs):
+            def fake_chroot(root, argv, *, timeout=120, input_text=None, check=True):
                 commands.append(["chroot", *argv])
                 return ""
 
@@ -226,6 +227,48 @@ class InstallTargetFlowTests(unittest.TestCase):
                         "hostname": "trueos-lab",
                     }, lambda event: None)
             self.assertFalse(any("update-initramfs" in c for c in commands))
+
+
+class HelperCallSignatureTests(unittest.TestCase):
+    """Static guard against the 'unexpected keyword argument' bug family.
+
+    A real install already failed twice from calling a local helper with a
+    keyword it did not declare: run_checked(..., check=False) masked by rmtree
+    as Errno 30, then chroot_run(..., check=False) at the accounts stage after
+    initramfs had succeeded. Mocked functions accept **kwargs and hide this,
+    so inspect the real AST of every call to a helper defined in this module.
+    """
+
+    def test_internal_calls_only_pass_declared_keywords(self):
+        tree = ast.parse(pathlib.Path(helper.__file__).read_text(encoding="utf-8"))
+        signatures: dict[str, tuple[set[str], bool]] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                args = node.args
+                declared = {a.arg for a in [*args.posonlyargs, *args.args, *args.kwonlyargs]}
+                accepts_any = args.kwarg is not None or args.vararg is not None
+                signatures[node.name] = (declared, accepts_any)
+        checked = 0
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+                continue
+            name = node.func.id
+            if name not in signatures:
+                continue
+            declared, accepts_any = signatures[name]
+            for keyword in node.keywords:
+                if keyword.arg is None or accepts_any:
+                    continue
+                checked += 1
+                with self.subTest(function=name, keyword=keyword.arg, line=node.lineno):
+                    self.assertIn(keyword.arg, declared, f"{name}() does not accept {keyword.arg}=")
+        self.assertGreater(checked, 20, "AST signature guard did not inspect enough call sites")
+
+    def test_chroot_run_accepts_optional_check(self):
+        import inspect
+        parameter = inspect.signature(helper.chroot_run).parameters.get("check")
+        self.assertIsNotNone(parameter)
+        self.assertIs(parameter.default, True)
 
 
 if __name__ == "__main__":

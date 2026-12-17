@@ -243,7 +243,7 @@ def write_text(path: Path, content: str, mode: int = 0o644) -> None:
     os.chmod(path, mode)
 
 
-def chroot_run(root: Path, argv: list[str], *, timeout: int = 120, input_text: str | None = None) -> str:
+def chroot_run(root: Path, argv: list[str], *, timeout: int = 120, input_text: str | None = None, check: bool = True) -> str:
     mounts = [("proc", root / "proc", "proc"), ("sysfs", root / "sys", "sysfs")]
     for source, target, fstype in mounts:
         target.mkdir(parents=True, exist_ok=True)
@@ -251,7 +251,7 @@ def chroot_run(root: Path, argv: list[str], *, timeout: int = 120, input_text: s
     (root / "dev").mkdir(exist_ok=True)
     run_command(["mount", "--rbind", "/dev", str(root / "dev")], timeout=15)
     try:
-        return run_command(["chroot", str(root), *argv], timeout=timeout, input_text=input_text).stdout.strip()
+        return run_command(["chroot", str(root), *argv], timeout=timeout, input_text=input_text, check=check).stdout.strip()
     finally:
         for target in (root / "dev", root / "sys", root / "proc"):
             run_command(["umount", "-Rlf", str(target)], timeout=20, check=False)
