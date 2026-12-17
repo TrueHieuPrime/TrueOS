@@ -135,3 +135,23 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Nguyên nhân gốc: base dùng `live-config` (`/usr/lib/live/config/0030-user-setup`, `0040-sudo`, `0100-lightdm`). Khi cmdline không có `username=`, live-config tự tạo user mặc định `user` (UID 1000), thêm `/etc/sudoers.d/live` NOPASSWD và sửa `autologin-user` trong `/etc/lightdm/lightdm.conf` thành `user`, đè lên cấu hình `99-trueos-live.conf` ta đặt sẵn.
 - Hậu quả: live desktop chạy bằng tài khoản có toàn quyền root không mật khẩu, không thuộc nhóm `trueos-installer`; desktop/autostart chạy từ home `user` không phải home TrueOS đã chuẩn bị; wizard native nếu chạy dưới `user` sẽ không kết nối được socket root-only (Permission denied). Cần sửa bắt buộc trước khi coi installer/live session hoạt động.
 - Hướng sửa dự kiến: tạo `trueos-live` là tài khoản người dùng thường (UID >= UID_MIN 1000, không `--system`) với mật khẩu random, không sudo; thêm `live-config.username=trueos-live live-config.noroot` vào mọi entry Live/Install trong GRUB và ISOLINUX để live-config dùng đúng tài khoản, không tạo `user`/không cấp NOPASSWD sudo; thêm test hồi quy; rebuild và boot lại xác minh `whoami`, `id`, `sudo -n id` thất bại, installer UI kết nối backend.
+
+## Giữa việc — sửa live session, CI thất bại do quoting và phát hiện thiếu toolchain installer
+
+### Thay đổi đã làm cho live session
+- Sửa `iso-builder/build_deepin_iso.sh`: `trueos-live` tạo bằng `useradd --create-home --user-group ...` (không `--system`) để có UID thường >=1000; kiểm tra lúc build UID>=1000 và không thuộc nhóm `sudo`; mật khẩu random, không thêm vào sudo.
+- Thêm `live-config.username=trueos-live live-config.noroot` vào 4 entry GRUB + 4 entry ISOLINUX kiểu Live/Install (không đụng entry kiểm tra SHA).
+- Thêm `installer-ui/tests/test_live_boot_contract.py` kiểm tra hợp đồng cmdline/tài khoản. 8 test pass local.
+- Commit `70b0681` đã push lên `origin/main`; workflow `50081552880` chạy và **FAIL** ở bước remaster.
+
+### Nguyên nhân CI fail (đã sửa)
+- Log: `/work/iso-builder/build_deepin_iso.sh: line 1132: $1: unbound variable`. Do dòng kiểm tra UID ban đầu dùng `awk -F: '$1=="trueos-live"...'` nằm trong khối `chroot ... /bin/sh -c '...'` đã được bao bằng nháy đơn từ host; dấu nháy đơn của awk làm vỡ quoting, host shell hiểu `$1`.
+- Đã thay bằng `grep "^trueos-live:" /etc/passwd | cut -d: -f3/-f4` (cùng mẫu các dòng kế bên đang dùng). Lưu ý: không đặt dấu nháy đơn mới bên trong khối chroot đó.
+
+### Blocker thứ hai: toolchain cài đặt không có trong base ISO
+- Đối chiếu danh sách 393,953 entry của SquashFS: **không có `sgdisk`/`gdisk`**, **không có `grub-install`**, không có bất kỳ GRUB module `.mod`/`boot.img` nào (`/usr/lib/grub` chỉ có mỗi file text `grub-mkconfig_lib`). Base chỉ cài `grub-common` (có `grub-mkconfig`, `grub-probe`, `grub-mkimage`), thiếu `grub2-common`, `grub-pc-bin`, `grub-efi-amd64-bin`, `gdisk`.
+- Hậu quả: helper `preflight()` yêu cầu `sgdisk` và `grub-install` sẽ báo “Thiếu công cụ installer: sgdisk, grub-install…” ngay khi bấm Làm mới/khởi động wizard; kể cả bỏ preflight thì `grub-install --target=x86_64-efi` và `--target=i386-pc` không thể chạy. Installer chưa thể cài thật nếu không bundle các gói này.
+- Các tool còn lại đã có: `lsblk`, `findmnt`, `partprobe`, `mkfs.vfat` (symlink→mkfs.fat), `mkfs.ext4` (→mke2fs), `mount`, `umount`, `rsync`, `chroot`, `grub-mkconfig`, `grub-probe`, `grub-mkimage`, `update-initramfs`, `useradd`, `userdel`, `usermod`, `chpasswd`, `passwd`, `efibootmgr`. Rootfs là usr-merged: `/sbin` là symlink tới `usr/sbin`.
+- Đã kiểm tra gói Debian bookworm tải về: `gdisk_1.0.9-2.1_amd64.deb` chứa `/sbin/sgdisk` (207 KB); `grub2-common_2.06-13+deb12u2` chứa `/usr/sbin/grub-install`; `grub-pc-bin` chứa `/usr/lib/grub/i386-pc/{boot.img,kernel.img,normal.mod,grub-bios-setup,...}` (275 module `.mod`); `grub-efi-amd64-bin` chứa `/usr/lib/grub/x86_64-efi/{kernel.img,normal.mod,...}`; `grub-common` đồng bộ phiên bản.
+- Đã thêm bước `[5.10d]` vào build script: host `apt-get download gdisk grub2-common grub-common grub-efi-amd64-bin grub-pc-bin`, `dpkg-deb -x` vào staging, merge `usr/` + `etc/` vào rootfs, cài riêng các binary gdisk từ `sbin/` vào `/usr/sbin/` để không phá symlink `/sbin`, kiểm tra đủ executable/module/boot.img và fail build nếu thiếu. Thêm test hợp đồng toolchain.
+- Release hiện tại sau run `50078001733` (docs `3a8cd38`, vẫn còn bug tài khoản live) đã bị ghi đè bởi asset mới có digest khác `5994c127…`; run `50081552880` fail nên chưa publish. Sẽ chỉ thay ISO chuẩn sau khi build mới pass + verify + boot test.

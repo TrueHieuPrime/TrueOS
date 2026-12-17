@@ -65,5 +65,50 @@ class LiveBootContractTests(unittest.TestCase):
         self.assertNotRegex(self.script, r"trueos-live[^\n]*NOPASSWD")
 
 
+class InstallerToolchainBundleTests(unittest.TestCase):
+    """The base Deepin image lacks sgdisk, grub-install and GRUB modules.
+
+    The ISO builder must unpack matching Debian packages offline into the
+    rootfs and fail the build if the resulting toolchain is incomplete.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.script = BUILDER.read_text(encoding="utf-8")
+
+    def test_offline_packages_are_downloaded_and_unpacked(self):
+        self.assertRegex(
+            self.script,
+            r"apt-get download gdisk grub2-common grub-common grub-efi-amd64-bin grub-pc-bin",
+        )
+        self.assertIn('dpkg-deb -x "$_deb" "$INSTALLER_TOOLS_STAGE/rootfs"', self.script)
+        self.assertIn('cp -a "$INSTALLER_TOOLS_STAGE/rootfs/usr/." "$ROOTFS/usr/"', self.script)
+        # gdisk ships /sbin binaries while the rootfs is usr-merged.
+        self.assertIn('install -m 0755 "$INSTALLER_TOOLS_STAGE/rootfs/sbin/$_gbin" "$ROOTFS/usr/sbin/$_gbin"', self.script)
+        self.assertIn('[ -L "$ROOTFS/sbin" ]', self.script)
+
+    def test_every_required_disk_tool_is_verified_in_the_bundle(self):
+        for relpath in (
+            "usr/sbin/grub-install",
+            "usr/lib/grub/i386-pc/grub-bios-setup",
+            "usr/sbin/grub-mkconfig",
+            "usr/sbin/grub-probe",
+            "usr/bin/grub-mkimage",
+            "usr/sbin/sgdisk",
+        ):
+            with self.subTest(tool=relpath):
+                self.assertIn(relpath, self.script)
+        self.assertIn("usr/lib/grub/i386-pc", self.script)
+        self.assertIn("usr/lib/grub/x86_64-efi", self.script)
+        self.assertIn("normal.mod", self.script)
+        self.assertIn("usr/lib/grub/i386-pc/boot.img", self.script)
+
+    def test_toolchain_download_failure_fails_the_build(self):
+        marker = "cannot download Debian packages for the offline installer toolchain"
+        self.assertIn(marker, self.script)
+        tail = self.script.split(marker, 1)[1]
+        self.assertRegex(tail, re.compile(r"^\s*exit 1\b", re.MULTILINE), "missing download failure guard")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1156,8 +1156,8 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   # Kernel cmdline sets live-config.username=trueos-live + live-config.noroot,
   # so live-config reuses this account and never creates its default passwordless
   # sudo user "user". Fail the build if this account is not a regular login user.
-  _live_uid="$(awk -F: '$1=="trueos-live"{print $3}' /etc/passwd)"
-  _live_gid="$(awk -F: '$1=="trueos-live"{print $4}' /etc/passwd)"
+  _live_uid=$(grep "^trueos-live:" /etc/passwd | cut -d: -f3)
+  _live_gid=$(grep "^trueos-live:" /etc/passwd | cut -d: -f4)
   [ -n "$_live_uid" ] && [ -n "$_live_gid" ] || { echo "ERROR: live account has no passwd UID/GID" >&2; exit 1; }
   [ "$_live_uid" -ge 1000 ] || { echo "ERROR: trueos-live UID $_live_uid is below UID_MIN 1000" >&2; exit 1; }
   if id -nG trueos-live | tr ' ' '\n' | grep -qx sudo; then
@@ -1210,6 +1210,53 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   echo "  synced skel icons -> /home/trueos-live/Desktop"
 
 '
+
+# 5.10d Bundle the installer's privileged disk and bootloader toolchain.
+# The Deepin 23.1 base ships grub-common only: it has grub-mkconfig/grub-probe
+# but no grub-install, no GRUB modules/boot images for either firmware target,
+# and no sgdisk. The native installer preflight requires them and cannot pass
+# on the base image. apt inside the rootfs is unusable (lastore hook), so fetch
+# matching Debian 12 (bookworm) packages on the build host and unpack them with
+# dpkg-deb -x, exactly like VS Code and the WebKit typelibs below.
+echo "--- [5.10d] Bundling offline installer toolchain (gdisk + GRUB BIOS/UEFI) ---"
+INSTALLER_TOOLS_STAGE="$BUILD_DIR/installer-tools"
+rm -rf "$INSTALLER_TOOLS_STAGE"
+mkdir -p "$INSTALLER_TOOLS_STAGE/debs" "$INSTALLER_TOOLS_STAGE/rootfs"
+if (cd "$INSTALLER_TOOLS_STAGE/debs" && apt-get download gdisk grub2-common grub-common grub-efi-amd64-bin grub-pc-bin); then
+    for _deb in "$INSTALLER_TOOLS_STAGE/debs/"*.deb; do
+        echo "  extracting $(basename "$_deb")"
+        dpkg-deb -x "$_deb" "$INSTALLER_TOOLS_STAGE/rootfs"
+    done
+    # Overlay the complete toolchain so grub-install, grub-mkimage, modules and
+    # grub-mkconfig all come from the same package version. The rootfs is
+    # usr-merged (/sbin -> usr/sbin), while gdisk's .deb ships files under
+    # /sbin, so merge usr/ and etc/ explicitly and install its binaries into
+    # usr/sbin instead of letting a raw copy replace the /sbin symlink.
+    cp -a "$INSTALLER_TOOLS_STAGE/rootfs/usr/." "$ROOTFS/usr/"
+    if [ -d "$INSTALLER_TOOLS_STAGE/rootfs/etc" ]; then
+        cp -a "$INSTALLER_TOOLS_STAGE/rootfs/etc/." "$ROOTFS/etc/"
+    fi
+    if [ -d "$INSTALLER_TOOLS_STAGE/rootfs/sbin" ]; then
+        for _gbin in sgdisk gdisk cgdisk fixparts; do
+            if [ -f "$INSTALLER_TOOLS_STAGE/rootfs/sbin/$_gbin" ]; then
+                install -m 0755 "$INSTALLER_TOOLS_STAGE/rootfs/sbin/$_gbin" "$ROOTFS/usr/sbin/$_gbin"
+            fi
+        done
+    fi
+    for _tool in usr/sbin/grub-install usr/lib/grub/i386-pc/grub-bios-setup usr/sbin/grub-mkconfig usr/sbin/grub-probe usr/bin/grub-mkimage usr/sbin/sgdisk; do
+        [ -x "$ROOTFS/$_tool" ] || { echo "ERROR: installer tool missing after offline bundle: $_tool" >&2; exit 1; }
+    done
+    [ -L "$ROOTFS/sbin" ] || { echo "ERROR: rootfs /sbin is no longer the expected usr-merge symlink" >&2; exit 1; }
+    for _moddir in usr/lib/grub/i386-pc usr/lib/grub/x86_64-efi; do
+        [ -f "$ROOTFS/$_moddir/normal.mod" ] || { echo "ERROR: GRUB module directory incomplete: $_moddir" >&2; exit 1; }
+    done
+    [ -f "$ROOTFS/usr/lib/grub/i386-pc/boot.img" ] || { echo "ERROR: GRUB BIOS boot.img missing" >&2; exit 1; }
+    echo "  installer toolchain bundled: sgdisk + GRUB BIOS (i386-pc) + UEFI (x86_64-efi)"
+else
+    echo "ERROR: cannot download Debian packages for the offline installer toolchain" >&2
+    exit 1
+fi
+rm -rf "$INSTALLER_TOOLS_STAGE"
 
 # 5.10e Bundle Visual Studio Code without apt.
 # VS Code is an Electron app: the .deb is self-contained apart from system GTK/NSS
