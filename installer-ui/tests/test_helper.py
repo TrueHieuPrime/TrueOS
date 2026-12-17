@@ -79,6 +79,10 @@ class InstallTargetFlowTests(unittest.TestCase):
             commands: list[list[str]] = []
 
             def record(argv, **kwargs):
+                # Regression: run_checked() only accepts timeout. Passing
+                # check=False raised TypeError, then rmtree on the still-mounted
+                # SquashFS surfaced as Errno 30 and aborted a completed rsync.
+                self.assertNotIn("check", kwargs, "run_checked() does not accept check=")
                 commands.append(list(argv))
                 return ""
 
@@ -168,6 +172,11 @@ class InstallTargetFlowTests(unittest.TestCase):
             self.assertTrue(any("x86_64-efi" in " ".join(c) for c in grub_commands))
             self.assertTrue(any("i386-pc" in " ".join(c) for c in grub_commands))
             self.assertTrue(any(c[:2] == ["chroot", "grub-mkconfig"] for c in commands))
+            unmounts = [c for c in commands if c and c[0] == "umount"]
+            self.assertTrue(any(str(target) in c for c in unmounts), "target root was never unmounted")
+            self.assertTrue(any("trueos-installer-source-" in " ".join(c) for c in unmounts), "source SquashFS was never unmounted")
+            # Happy-path plain unmount must succeed; no lazy/forced fallback needed.
+            self.assertFalse(any("-Rlf" in c for c in unmounts))
 
     def test_install_refuses_kernel_without_matching_modules(self):
         release = "6.6.84-amd64-desktop-hwe"
@@ -186,6 +195,7 @@ class InstallTargetFlowTests(unittest.TestCase):
             commands: list[list[str]] = []
 
             def record(argv, **kwargs):
+                self.assertNotIn("check", kwargs, "run_checked() does not accept check=")
                 commands.append(list(argv))
                 return ""
 

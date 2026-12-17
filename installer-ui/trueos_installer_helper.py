@@ -214,6 +214,29 @@ def run_checked(argv: list[str], *, timeout: int = 120) -> str:
     return result.stdout.strip()
 
 
+def unmount_path(path: Path, attempts: int = 3) -> bool:
+    """Detach a mount point, tolerating busy-loop races after rsync/chroot.
+
+    Do not use run_checked(..., check=False): run_checked has no ``check``
+    parameter. Try a normal unmount first, then lazy detach, then recursive
+    lazy force; confirm the path is no longer a mount before reporting success.
+    """
+    candidates = (["umount", str(path)], ["umount", "-l", str(path)], ["umount", "-Rlf", str(path)])
+    for _attempt in range(attempts):
+        for argv in candidates:
+            try:
+                run_checked(argv, timeout=30)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+                continue
+            try:
+                if not os.path.ismount(path):
+                    return True
+            except OSError:
+                return True
+        time.sleep(0.5)
+    return False
+
+
 def write_text(path: Path, content: str, mode: int = 0o644) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
@@ -278,13 +301,27 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
         target_mounts.append(root)
         (root / "boot/efi").mkdir(parents=True, exist_ok=True)
         emit(send, "progress", stage="copy", message="Đang sao chép hệ thống TrueOS offline…")
-        with tempfile.TemporaryDirectory(prefix="trueos-installer-source-") as source_tmp:
-            source_mount = Path(source_tmp) / "rootfs"
+        source_tmp = Path(tempfile.mkdtemp(prefix="trueos-installer-source-"))
+        source_mount = source_tmp / "rootfs"
+        source_mounted = False
+        cleanup_error: RuntimeError | None = None
+        try:
             source_mount.mkdir()
             run_checked(["mount", "-o", "loop,ro", str(Path(pf["media"]) / "live/filesystem.squashfs"), str(source_mount)], timeout=60)
+            source_mounted = True
             run_checked(["rsync", "-aHAX", "--numeric-ids", "--delete", "--exclude=/dev/*", "--exclude=/proc/*", "--exclude=/sys/*", "--exclude=/run/*", "--exclude=/tmp/*", "--exclude=/mnt/*", "--exclude=/media/*", "--exclude=/boot/efi/*", f"{source_mount}/", f"{root}/"], timeout=900)
-            run_checked(["umount", "-Rlf", str(source_mount)], timeout=30, check=False)
-            source_mount = None
+        finally:
+            # Never let TemporaryDirectory.rmtree() run against a still-mounted
+            # read-only SquashFS: that raises Errno 30 and masks the real error.
+            if source_mounted:
+                if unmount_path(source_mount):
+                    source_mount = None
+                else:
+                    cleanup_error = RuntimeError("Không thể unmount SquashFS nguồn sau khi sao chép hệ thống.")
+            if source_mount is None:
+                shutil.rmtree(source_tmp, ignore_errors=True)
+        if cleanup_error is not None:
+            raise cleanup_error
         (root / "boot/efi").mkdir(parents=True, exist_ok=True)
         run_checked(["mount", parts["2"], str(root / "boot/efi")], timeout=30)
         target_mounts.append(root / "boot/efi")
@@ -359,9 +396,9 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
         return {"ok": True, "device": device, "username": username, "display_name": display, "admin": admin, "autologin": autologin}
     finally:
         if source_mount:
-            run_command(["umount", "-Rlf", str(source_mount)], timeout=30, check=False)
+            unmount_path(source_mount)
         for mount in reversed(target_mounts):
-            run_command(["umount", "-Rlf", str(mount)], timeout=30, check=False)
+            unmount_path(mount)
 
 
 def handle(req: dict[str, Any], send: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
