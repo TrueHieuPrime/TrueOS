@@ -1,9 +1,9 @@
 # TrueOS — Tóm tắt công việc
 
-**Ngày cập nhật:** 2026-12-10  
+**Ngày cập nhật:** 2026-12-17  
 **Repository:** `TrueHieuPrime/TrueOS`  
 **ISO cuối đã build:** `TrueOS-v1.0-amd64.iso`  
-**Commit cuối đã build:** `bdf565f`
+**Commit cuối đã build:** `5e16729`
 
 ## 1. Đã hoàn thành
 
@@ -11,11 +11,11 @@
 
 - Đã cài GitHub CLI `gh` v2.106.1, đăng nhập tài khoản `TrueHieuPrime` và cấu hình `gh auth setup-git`.
 - Đã push các commit lên `main`.
-- Workflow cuối `48602962651` hoàn tất thành công.
+- Workflow cuối `48680110523` hoàn tất thành công với commit `5e16729`.
 - ISO cuối đã tải, ghép và xác minh SHA-256:
 
 ```text
-6218743f1c17720dece4c5c6c117bed792f27189e19f432197bd6c9cdb89fa0e
+5994c127ebea9bc7d240d8f6900ea2c34df220dc0e8fc89218b2e2649fafa255
 ```
 
 - File ISO chuẩn hiện tại:
@@ -24,9 +24,11 @@
 D:\TrueEdu-ISO\TrueOS-v1.0-amd64.iso
 ```
 
-- Bản ISO cũ được giữ lại:
+- Các bản ISO cũ được giữ lại:
 
 ```text
+D:\TrueEdu-ISO\TrueOS-v1.0-amd64-a4fc1eae.iso
+D:\TrueEdu-ISO\TrueOS-v1.0-amd64-bdf565f.iso
 D:\TrueEdu-ISO\TrueOS-v1.0-amd64-legacy-13ac101.iso
 ```
 

@@ -60,3 +60,57 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Các test local pass trước khi push: Python compile, `bash -n`, `node --check`, Store self-check HTTP 200, IDE UTF-8 chuẩn, lazy iframe, splash `display:none`, snippet IDE và nhãn calculator.
 - Push này cần một workflow ISO mới để đưa các tối ưu vào file ISO phát hành; ISO hiện trên đĩa vẫn là build `bdf565f` cho đến khi workflow mới hoàn tất.
 - `WORK_SUMMARY.md` giữ trạng thái ISO trước vòng tối ưu; file này là nhật ký chi tiết của vòng hiện tại.
+
+## Cuối việc — ISO mới `5e16729` đã phát hành và cập nhật
+
+- Workflow ISO `48680110523` hoàn tất thành công cho commit `5e16729`.
+- Đã tải 4 part ISO từ release `v1.0.0-trueos`, ghép thành `TrueOS-v1.0-amd64.iso` và verify SHA-256 khớp `5994c127ebea9bc7d240d8f6900ea2c34df220dc0e8fc89218b2e2649fafa255`.
+- ISO chuẩn `D:\TrueEdu-ISO\TrueOS-v1.0-amd64.iso` đã được thay bằng bản mới; bản cũ `a4fc1eae…` giữ lại thành `TrueOS-v1.0-amd64-a4fc1eae.iso`.
+- `D:\TrueEdu-ISO\TrueOS-v1.0-amd64.sha256` đã cập nhật hash mới; riêng `TrueOS-v1.0-amd64.iso.sha256` không ghi được do ACL (user chỉ có quyền RX) nên vẫn chứa hash cũ `6218743f…`.
+
+## Cuối việc — bàn giao bằng một prompt duy nhất (2026-12-17)
+
+- Đã tạo `AGENT_HANDOVER_PROMPT.md`: một prompt tự chứa để agent khác tiếp quản toàn bộ dự án.
+- Nội dung gồm: mục tiêu, môi trường Windows (đường dẫn QEMU/noVNC/Python/gh), trạng thái Git
+  (HEAD `6d57502`, có thay đổi chưa commit gồm workflow + tài liệu), trạng thái ISO/release
+  (hash `5994c127…`, run `49326520316`, điểm bất thường cần xác minh installer),
+  danh sách việc đã xong, bẫy kỹ thuật (Store bind loopback nên hostfwd 8091 reset là đúng,
+  ACL file `.iso.sha256`, TCG chậm, `python` stub, glib-compile-schemas, apt/lastore),
+  thứ tự việc cần làm và quy tắc ghi Markdown đầu/giữa/cuối việc.
+- Việc còn mở: commit phần workflow/tài liệu đang dở; xác minh installer có thật sự trong ISO;
+  nếu cần thì rebuild, tải ISO, verify SHA, boot QEMU + noVNC và test lại toàn bộ app.
+
+## Đầu việc — tiếp quản dự án từ `C:\Users\plotburn\TrueOS` (2026-12-17, tối)
+
+### Phạm vi
+- Tiếp quản theo `AGENT_HANDOVER_PROMPT.md`: rà soát working tree (HEAD `6d57502`, nhánh `main`),
+  chạy đủ kiểm tra của workflow mới rồi commit/push phần đang dở.
+- Xác minh installer native có thực sự được đóng vào SquashFS/ISO phát hành hay không; nếu thiếu
+  thì tìm nguyên nhân trong `iso-builder/build_deepin_iso.sh`, sửa, rebuild và kiểm thử thực tế.
+- Nguyên tắc: không tuyên bố hoàn tất khi chưa boot test thật; mọi thay đổi phải vào source + ISO.
+
+### Trạng thái lúc nhận
+- `git status`: sửa `.github/workflows/build-trueedu-iso.yml`, `WORK_LOG.md`, `WORK_SUMMARY.md`;
+  untracked `AGENT_HANDOVER_PROMPT.md`.
+- ISO trên đĩa: `D:\TrueEdu-ISO\TrueOS-v1.0-amd64.iso` (5,767,888,896 bytes, sửa lần cuối 2026-12-17 06:55).
+- Có sẵn các thư mục `acceptance-2026-12-17`, `run-48680110523` trong `D:\TrueEdu-ISO` để đối chiếu.
+
+## Giữa việc — kiểm tra phần đang dở và đối chiếu ISO hiện tại (2026-12-17, tối)
+
+### Kiểm tra workflow (đều pass)
+- `py_compile` (`server.py`, `trueos_installer.py`, `trueos_installer_helper.py`): pass.
+- `unittest discover -s installer-ui/tests -v`: 4/4 test pass.
+- `node --check edu-store-web/public/store.js`: pass.
+- `server.py --check`: OK HTTP 200 trên tất cả endpoint.
+- `bash -n iso-builder/build_deepin_iso.sh` và `bash -n installer-ui/trueos-installer-launch`: pass.
+- `.github/workflows/build-trueedu-iso.yml` có bước kiểm tra installer mới; đã sẵn sàng commit cùng tài liệu.
+
+### Đối chiếu ISO thực tế — phát hiện quan trọng, sửa giả định trong bàn giao cũ
+- Tự tính SHA-256 `D:\TrueEdu-ISO\TrueOS-v1.0-amd64.iso`: `5994c127ebea9bc7d240d8f6900ea2c34df220dc0e8fc89218b2e2649fafa255` (5,767,888,896 bytes), khớp `TrueOS-v1.0-amd64.sha256`; file `.iso.sha256` vẫn là hash cũ `6218743f…` do ACL (không phải lỗi build).
+- Log thật của workflow `48680110523` (commit `5e16729`) trên GitHub ghi hash build `95de4fbd5c47dc18d51a91d890fe683cb1ec4083349f1586e4dd6bd7c3406a48`, kích thước SquashFS 4,859,927.45 KB. Vì vậy ghi chú cũ “ISO `5e16729` có hash `5994c127…`” là **không chính xác**.
+- Workflow `49326520316` (commit `6d57502`) ghi hash `5994c127…`, kích thước SquashFS 4,741,652.95 KB; GitHub Release `v1.0.0-trueos` có asset cập nhật lúc 2026-12-14T16:01Z, digest từng part do GitHub trả về (sẽ đối chiếu tiếp với file local).
+- Đã trích `live/filesystem.squashfs` từ ISO hiện tại và liệt kê 393,953 entry. **Installer native CÓ trong ISO hiện tại**: `usr/local/sbin/trueos-installer` (282 B), `usr/lib/trueos-installer/trueos_installer.py` (11,015 B), `trueos_installer_helper.py` (15,646 B), `trueos-installer.css` (457 B), `usr/local/bin/trueos-session` (684 B), `etc/systemd/system/trueos-installer.service` + `.socket`, `trueos-store.service`, `home/trueos-live/Desktop`, các app chính. Các file installer mang timestamp build 2026-12-14 22:55 (giờ địa phương), tức được đóng bởi run mới, không phải asset cũ.
+- Menu GRUB trong ISO hiện tại có đủ 2 mục “Install TrueOS v1.0 to Disk” (thường + Safe Graphics) với `trueos.installer=1`; ISOLINUX `live.cfg` cũng có `install` và `install-safe`.
+- Phát hiện phụ: SquashFS còn sót binary/package cũ của Deepin installer (`usr/bin/deepin-installer*`, `usr/lib/deepin-installer`, `var/lib/dpkg/info/deepin-installer.*`); các thư mục cấu hình/UI đã bị xóa. Cần đánh giá xem có ảnh hưởng khởi động/autostart không.
+- Log CI cho thấy cả run cũ lẫn run mới đều tải base ISO thiếu `12,824,576` bytes so với kích thước kỳ vọng (`5546303488` vs `5559128064`) mà chỉ cảnh báo; cần xem xét siết kiểm tra toàn vẹn base ISO.
+- Bước tiếp theo: đối chiếu hash từng file installer trong ISO với source repo, đọc mã installer/helper, sau đó boot QEMU thực tế để kiểm thử luồng cài đặt và các app.
