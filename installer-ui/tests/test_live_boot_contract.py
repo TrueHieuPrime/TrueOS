@@ -64,6 +64,36 @@ class LiveBootContractTests(unittest.TestCase):
         self.assertNotRegex(self.script, r"usermod[^\n]*\bsudo\b[^\n]*trueos-live")
         self.assertNotRegex(self.script, r"trueos-live[^\n]*NOPASSWD")
 
+    def test_embedded_chroot_account_script_avoids_host_expanded_quoting(self):
+        # The account bootstrap is a host-side single-quoted argument to
+        # `/bin/sh -c`. Simple grep patterns in existing quotes are harmless,
+        # but awk programs or tr ' ' quoting inside it get their quotes stripped
+        # on the host, which then expands $1/$3 or makes dash report a syntax
+        # error ("end of file unexpected"). Keep such logic out of the block.
+        lines = self.script.splitlines()
+        starts = [
+            i for i, line in enumerate(lines)
+            if 'chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD=' in line
+        ]
+        self.assertEqual(len(starts), 1)
+        i = starts[0] + 1
+        embedded = []
+        while i < len(lines) and lines[i].strip() != "'":
+            embedded.append(lines[i])
+            i += 1
+        self.assertLess(i, len(lines), "unterminated embedded chroot script")
+        self.assertGreater(len(embedded), 20)
+        joined = "\n".join(embedded)
+        self.assertNotIn("awk ", joined)
+        self.assertNotIn("tr ' '", joined)
+        self.assertIn("grep -qw sudo", joined)
+        for number, line in enumerate(embedded, start=1):
+            # Every dollar sign must be inside double quotes or escaped; guard
+            # against raw positional parameters like awk's $1 leaking to host.
+            with self.subTest(embedded_line=number):
+                stripped = re.sub(r'"[^"]*"', '""', line)
+                self.assertNotRegex(stripped, r"(?<!\\)\$[0-9@*#?]")
+
 
 class InstallerToolchainBundleTests(unittest.TestCase):
     """The base Deepin image lacks sgdisk, grub-install and GRUB modules.

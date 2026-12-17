@@ -1160,7 +1160,7 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   _live_gid=$(grep "^trueos-live:" /etc/passwd | cut -d: -f4)
   [ -n "$_live_uid" ] && [ -n "$_live_gid" ] || { echo "ERROR: live account has no passwd UID/GID" >&2; exit 1; }
   [ "$_live_uid" -ge 1000 ] || { echo "ERROR: trueos-live UID $_live_uid is below UID_MIN 1000" >&2; exit 1; }
-  if id -nG trueos-live | tr ' ' '\n' | grep -qx sudo; then
+  if id -nG trueos-live | grep -qw sudo; then
     echo "ERROR: trueos-live must not be a sudo group member" >&2
     exit 1
   fi
