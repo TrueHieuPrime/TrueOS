@@ -21,6 +21,8 @@ class InstallerValidationTests(unittest.TestCase):
 
     def test_display_name_and_password(self):
         self.assertEqual(helper.validate_display_name("  Nguyễn   An  "), "Nguyễn An")
+        with self.assertRaises(ValueError):
+            helper.validate_display_name("Nguyễn: An")
         self.assertEqual(helper.validate_password("TrueOS-HocSinh!2026", "TrueOS-HocSinh!2026"), "TrueOS-HocSinh!2026")
         with self.assertRaises(ValueError):
             helper.validate_password("short", "short")
@@ -38,9 +40,15 @@ class InstallTargetFlowTests(unittest.TestCase):
     The squashfs copy stage used to raise NameError on an undefined temp path
     after the target disk had already been partitioned, so this test asserts the
     copy happens and the install reports success.
+
+    It also pins the real kernel release: the live media file is named
+    vmlinuz-6.6, but the target modules live under the full upstream release
+    (for example 6.6.84-amd64-desktop-hwe). Using the short series name makes
+    update-initramfs fail or emit an initramfs with no matching modules.
     """
 
     def test_install_copies_squashfs_and_reports_success(self):
+        release = "6.6.84-amd64-desktop-hwe"
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = pathlib.Path(tmpdir)
             media = tmp / "media"
@@ -52,7 +60,21 @@ class InstallTargetFlowTests(unittest.TestCase):
 
             target = tmp / "target"
             target.mkdir()
-            (target / "lib/modules/6.6").mkdir(parents=True)
+            (target / "lib/modules" / release).mkdir(parents=True)
+            (target / "boot").mkdir(parents=True)
+            (target / "boot" / f"config-{release}").write_bytes(b"CONFIG_RD_GZIP=y\n")
+            (target / "boot" / f"vmlinuz-{release}").write_bytes(b"already-installed-kernel")
+            stock_release = "6.12.20-amd64-desktop-rolling"
+            for name in (f"vmlinuz-{stock_release}", f"initrd.img-{stock_release}", f"config-{stock_release}", f"System.map-{stock_release}"):
+                (target / "boot" / name).write_bytes(b"stock-deepin")
+            (target / "etc/grub.d").mkdir(parents=True)
+            for obsolete in ("08_fallback_counting", "25_bli", "99_deepin-boot-kit"):
+                script = target / "etc/grub.d" / obsolete
+                script.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+                script.chmod(0o755)
+            (target / "etc/passwd").write_text("root:x:0:0:root:/root:/bin/bash\ntrueos-live:x:1000:1000::/home/trueos-live:/bin/bash\n", encoding="utf-8")
+            (target / "usr/share/xsessions").mkdir(parents=True)
+            (target / "usr/share/xsessions/dde-x11.desktop").write_text("[Desktop Entry]\nName=deepin\n", encoding="utf-8")
 
             commands: list[list[str]] = []
 
@@ -62,6 +84,22 @@ class InstallTargetFlowTests(unittest.TestCase):
 
             def fake_chroot(root, argv, **kwargs):
                 commands.append(["chroot", *argv])
+                if argv and argv[0] == "update-initramfs":
+                    (root / "boot" / f"initrd.img-{argv[-1]}").write_bytes(b"generated-initrd")
+                elif argv and argv[0] == "grub-mkconfig":
+                    cfg = root / "boot/grub/grub.cfg"
+                    cfg.parent.mkdir(parents=True, exist_ok=True)
+                    cfg.write_text(
+                        "menuentry 'TrueOS GNU/Linux' {\n"
+                        f"\tlinux /boot/vmlinuz-{release} root=UUID=test ro quiet splash\n"
+                        f"\tinitrd /boot/initrd.img-{release}\n"
+                        "}\n",
+                        encoding="utf-8",
+                    )
+                elif argv and argv[0] == "userdel" and argv[-1] == "trueos-live":
+                    passwd = root / "etc/passwd"
+                    kept = [line for line in passwd.read_text(encoding="utf-8").splitlines() if not line.startswith("trueos-live:")]
+                    passwd.write_text("\n".join(kept) + "\n", encoding="utf-8")
                 return ""
 
             disks = [{"path": "/dev/sdz", "name": "sdz", "size": 1_000_000, "model": "FakeDisk", "type": "disk"}]
@@ -70,7 +108,7 @@ class InstallTargetFlowTests(unittest.TestCase):
             with mock.patch.object(helper, "installer_mode", return_value=True), \
                     mock.patch.object(helper, "disk_rows", side_effect=lambda: list(disks)), \
                     mock.patch.object(helper, "disk_partitions", return_value={"1": "/dev/sdz1", "2": "/dev/sdz2", "3": "/dev/sdz3"}), \
-                    mock.patch.object(helper, "preflight", return_value={"media": str(media), "kernel": str(kernel), "initrd": str(media / "live/initrd-6.6"), "tools": True}), \
+                    mock.patch.object(helper, "preflight", return_value={"media": str(media), "kernel": str(kernel), "initrd": str(media / "live/initrd-6.6"), "tools": True, "release": release}), \
                     mock.patch.object(helper, "TARGET_ROOT", target), \
                     mock.patch.object(helper, "run_checked", side_effect=record), \
                     mock.patch.object(helper, "run_command", side_effect=record), \
@@ -101,6 +139,83 @@ class InstallTargetFlowTests(unittest.TestCase):
             self.assertIn("LABEL=TRUEOS_ROOT", fstab)
             self.assertIn("LABEL=TRUEOS_EFI", fstab)
             self.assertTrue(any(e.get("stage") == "complete" for e in events))
+            initramfs_calls = [c for c in commands if len(c) > 2 and c[0] == "chroot" and c[1] == "update-initramfs"]
+            self.assertEqual(len(initramfs_calls), 1)
+            self.assertEqual(initramfs_calls[0][-1], release)
+            self.assertTrue((target / "boot" / f"vmlinuz-{release}").is_file())
+            self.assertTrue((target / "boot" / f"initrd.img-{release}").is_file())
+            self.assertFalse((target / "boot" / "vmlinuz-6.6").exists())
+            self.assertTrue(any(c == ["chroot", "userdel", "-r", "trueos-live"] for c in commands))
+            lightdm = (target / "etc/lightdm/lightdm.conf.d/99-trueos-installed.conf").read_text(encoding="utf-8")
+            self.assertIn("user-session=dde-x11", lightdm)
+            self.assertIn("autologin-user=minhanh", lightdm)
+            self.assertIn("autologin-session=dde-x11", lightdm)
+            self.assertNotIn("user-session=deepin", lightdm)
+            self.assertNotIn("trueos-live:", (target / "etc/passwd").read_text(encoding="utf-8"))
+            for obsolete in ("08_fallback_counting", "25_bli", "99_deepin-boot-kit"):
+                self.assertFalse((target / "etc/grub.d" / obsolete).exists())
+            grub_defaults = (target / "etc/default/grub").read_text(encoding="utf-8")
+            self.assertIn('GRUB_DISTRIBUTOR="TrueOS"', grub_defaults)
+            self.assertIn('GRUB_DISABLE_OS_PROBER=true', grub_defaults)
+            disabled = target / "boot/stock-kernels-disabled"
+            for name in (f"vmlinuz-{stock_release}", f"initrd.img-{stock_release}", f"config-{stock_release}", f"System.map-{stock_release}"):
+                self.assertFalse((target / "boot" / name).exists(), name)
+                self.assertTrue((disabled / name).is_file(), name)
+            grub_cfg = (target / "boot/grub/grub.cfg").read_text(encoding="utf-8")
+            self.assertIn(f"/boot/vmlinuz-{release}", grub_cfg)
+            self.assertNotIn(stock_release, grub_cfg)
+            grub_commands = [c for c in commands if len(c) > 2 and c[0] == "chroot" and c[1] == "grub-install"]
+            self.assertTrue(any("x86_64-efi" in " ".join(c) for c in grub_commands))
+            self.assertTrue(any("i386-pc" in " ".join(c) for c in grub_commands))
+            self.assertTrue(any(c[:2] == ["chroot", "grub-mkconfig"] for c in commands))
+
+    def test_install_refuses_kernel_without_matching_modules(self):
+        release = "6.6.84-amd64-desktop-hwe"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            media = tmp / "media"
+            (media / "live").mkdir(parents=True)
+            kernel = media / "live/vmlinuz-6.6"
+            kernel.write_bytes(b"kernel")
+            (media / "live/initrd-6.6").write_bytes(b"initrd")
+            (media / "live/filesystem.squashfs").write_bytes(b"squash")
+            target = tmp / "target"
+            target.mkdir()
+            # Only the short series directory exists: not a usable module tree.
+            (target / "lib/modules/6.6").mkdir(parents=True)
+            commands: list[list[str]] = []
+
+            def record(argv, **kwargs):
+                commands.append(list(argv))
+                return ""
+
+            def fake_chroot(root, argv, **kwargs):
+                commands.append(["chroot", *argv])
+                return ""
+
+            disks = [{"path": "/dev/sdz", "name": "sdz", "size": 1_000_000, "model": "FakeDisk", "type": "disk"}]
+            with mock.patch.object(helper, "installer_mode", return_value=True), \
+                    mock.patch.object(helper, "disk_rows", side_effect=lambda: list(disks)), \
+                    mock.patch.object(helper, "disk_partitions", return_value={"1": "/dev/sdz1", "2": "/dev/sdz2", "3": "/dev/sdz3"}), \
+                    mock.patch.object(helper, "preflight", return_value={"media": str(media), "kernel": str(kernel), "initrd": str(media / "live/initrd-6.6"), "tools": True, "release": release}), \
+                    mock.patch.object(helper, "TARGET_ROOT", target), \
+                    mock.patch.object(helper, "run_checked", side_effect=record), \
+                    mock.patch.object(helper, "run_command", side_effect=record), \
+                    mock.patch.object(helper, "chroot_run", side_effect=fake_chroot), \
+                    mock.patch.object(helper.time, "sleep"):
+                with self.assertRaisesRegex(RuntimeError, release):
+                    helper.install_target({
+                        "device": "/dev/sdz",
+                        "display_name": "Nguyễn An",
+                        "username": "minhanh",
+                        "password": "TrueOS-HocSinh!2026",
+                        "password_confirmation": "TrueOS-HocSinh!2026",
+                        "admin": True,
+                        "autologin": True,
+                        "confirmation": "ERASE /dev/sdz",
+                        "hostname": "trueos-lab",
+                    }, lambda event: None)
+            self.assertFalse(any("update-initramfs" in c for c in commands))
 
 
 if __name__ == "__main__":

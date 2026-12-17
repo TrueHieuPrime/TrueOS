@@ -23,8 +23,9 @@ INSTALLER_FLAG = "trueos.installer=1"
 SOCKET_PATH = "/run/trueos-installer.sock"
 TARGET_ROOT = Path("/mnt/trueos-target")
 USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
-RESERVED_NAMES = {"root", "bin", "daemon", "sys", "sync", "games", "man", "lp", "mail", "news", "uucp", "proxy", "www-data", "backup", "list", "irc", "gnats", "nobody", "systemd-network", "systemd-resolve", "messagebus", "trueos", "trueos-live", "trueos-installer", "hocsinh", "giaovien"}
+RESERVED_NAMES = {"root", "bin", "daemon", "sys", "sync", "games", "man", "lp", "mail", "news", "uucp", "proxy", "www-data", "backup", "list", "irc", "gnats", "nobody", "systemd-network", "systemd-resolve", "systemd-timesync", "messagebus", "trueos", "trueos-live", "trueos-installer", "hocsinh", "giaovien", "lightdm", "deepin-anything", "deepin-sound-player", "deepin-linglong", "dde-dconfig-daemon", "dnsmasq", "usbmux", "avahi", "pulse", "geoclue", "polkitd", "_apt", "sstpc", "strongswan", "tss", "nm-openvpn", "nm-openconnect", "uuidd", "tcpdump", "_rpc", "statd"}
 REQUIRED_TOOLS = ("lsblk", "findmnt", "sgdisk", "partprobe", "mkfs.vfat", "mkfs.ext4", "mount", "umount", "rsync", "chroot", "grub-install", "grub-mkconfig", "useradd", "chpasswd", "update-initramfs")
+KERNEL_RELEASE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 
 
 def installer_mode() -> bool:
@@ -55,6 +56,8 @@ def validate_display_name(value: str) -> str:
     name = " ".join(value.strip().split())
     if not name or len(name) > 80:
         raise ValueError("Tên hiển thị phải có từ 1 đến 80 ký tự.")
+    if ":" in name or any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
+        raise ValueError("Tên hiển thị không được chứa dấu hai chấm hoặc ký tự điều khiển.")
     return name
 
 
@@ -113,6 +116,66 @@ def live_media_root() -> Path:
     raise RuntimeError("Không tìm thấy live media TrueOS đang chạy.")
 
 
+def live_kernel_release() -> str:
+    """Kernel release of the running live image.
+
+    The ISO names its kernel/initrd ``vmlinuz-6.6`` / ``initrd-6.6`` for the
+    6.6 LTS series, but the modules inside the rootfs are installed under the
+    full upstream release (for example ``6.6.84-amd64-desktop-hwe``).
+    update-initramfs needs that full release, otherwise it builds nothing.
+    """
+    try:
+        release = Path("/proc/sys/kernel/osrelease").read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise RuntimeError("Không đọc được phiên bản nhân live (/proc/sys/kernel/osrelease).") from exc
+    if not KERNEL_RELEASE_RE.fullmatch(release):
+        raise RuntimeError(f"Phiên bản nhân live không hợp lệ: {release!r}")
+    if not (Path("/lib/modules") / release).is_dir():
+        raise RuntimeError(f"Live rootfs thiếu module cho nhân đang chạy: /lib/modules/{release}")
+    if not (Path("/boot") / f"config-{release}").is_file():
+        raise RuntimeError(f"Live rootfs thiếu cấu hình nhân /boot/config-{release}; không thể tạo initramfs đúng.")
+    return release
+
+
+def installed_desktop_session(root: Path) -> str:
+    """Desktop file ID that LightDM must launch on the installed system.
+
+    The base image's Deepin greeter config mentions ``user-session=deepin``,
+    but the only X session shipped in the rootfs is ``dde-x11.desktop``
+    (its Name= field is "deepin"). LightDM selects sessions by the desktop file
+    ID, so the installed autologin config must say ``dde-x11``. A missing or
+    wrong ID makes autologin fail after the first reboot.
+    """
+    xsessions = root / "usr/share/xsessions"
+    available = {path.stem for path in xsessions.glob("*.desktop")} if xsessions.is_dir() else set()
+    for preferred in ("dde-x11", "deepin"):
+        if preferred in available:
+            return preferred
+    if len(available) == 1:
+        return next(iter(available))
+    raise RuntimeError("Không xác định được phiên đồ họa DDE trong /usr/share/xsessions.")
+
+
+def quarantine_stock_kernels(root: Path, release: str) -> None:
+    """Keep only the live 6.6 LTS kernel visible to grub-mkconfig.
+
+    The base rootfs also carries Deepin's rolling 6.12 kernel. GRUB's
+    version_find_latest would put that newer stock kernel at the top of the
+    menu, so the installer's 6.6.84 HWE entry would only be a fallback.
+    Move the other kernel images/initrds/configs to a non-scanned backup
+    directory, leaving only the release that matches the copied modules.
+    """
+    boot_dir = root / "boot"
+    keep = {f"vmlinuz-{release}", f"initrd.img-{release}", f"config-{release}", f"System.map-{release}"}
+    backup_dir = boot_dir / "stock-kernels-disabled"
+    for pattern in ("vmlinuz-*", "initrd.img-*", "config-*", "System.map-*"):
+        for path in sorted(boot_dir.glob(pattern)):
+            if path.name in keep or not path.is_file():
+                continue
+            backup_dir.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(path), str(backup_dir / path.name))
+
+
 def preflight() -> dict[str, Any]:
     missing = [tool for tool in REQUIRED_TOOLS if command_path(tool) is None]
     media = live_media_root()
@@ -122,7 +185,7 @@ def preflight() -> dict[str, Any]:
         raise RuntimeError("Thiếu công cụ installer: " + ", ".join(missing))
     if not kernel.is_file() or not initrd.is_file():
         raise RuntimeError("Live media thiếu kernel/initramfs 6.6.")
-    return {"media": str(media), "kernel": str(kernel), "initrd": str(initrd), "tools": True}
+    return {"media": str(media), "kernel": str(kernel), "initrd": str(initrd), "tools": True, "release": live_kernel_release()}
 
 
 def disk_partitions(device: str) -> dict[str, str]:
@@ -189,6 +252,9 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
     info = available[device]
     emit(send, "progress", stage="preflight", message="Đang kiểm tra công cụ và live media…")
     pf = preflight()
+    release = str(pf.get("release") or "").strip()
+    if not KERNEL_RELEASE_RE.fullmatch(release):
+        raise RuntimeError("Không xác định được phiên bản nhân cài đặt (release).")
     fresh = {row["path"]: row for row in disk_rows()}
     if device not in fresh or fresh[device]["size"] != info["size"] or fresh[device]["model"] != info["model"]:
         raise RuntimeError("Thông tin ổ đĩa đã thay đổi; không thực hiện xóa.")
@@ -224,16 +290,29 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
         target_mounts.append(root / "boot/efi")
         emit(send, "progress", stage="kernel", message="Đang tạo kernel/initramfs native…")
         (root / "boot").mkdir(exist_ok=True)
-        shutil.copy2(pf["kernel"], root / "boot/vmlinuz-6.6")
-        if not (root / "lib/modules").exists():
-            raise RuntimeError("Rootfs không có /lib/modules; từ chối cài native boot để tránh hệ thống không khởi động.")
-        chroot_run(root, ["update-initramfs", "-c", "-k", "6.6"], timeout=300)
+        # Install the live kernel under its real release name and only build an
+        # initramfs for a module tree that actually exists in the target.
+        modules_dir = root / "lib/modules" / release
+        if not modules_dir.is_dir():
+            raise RuntimeError(f"Rootfs thiếu /lib/modules/{release} tương ứng nhân live; từ chối tạo initramfs không khớp.")
+        if not (root / "boot" / f"config-{release}").is_file():
+            raise RuntimeError(f"Rootfs thiếu /boot/config-{release}; mkinitramfs sẽ không tạo được initrd cho nhân này.")
+        shutil.copy2(pf["kernel"], root / "boot" / f"vmlinuz-{release}")
+        chroot_run(root, ["update-initramfs", "-c", "-k", release], timeout=600)
+        initrd_path = root / "boot" / f"initrd.img-{release}"
+        if not initrd_path.is_file() or initrd_path.stat().st_size == 0:
+            raise RuntimeError(f"update-initramfs không tạo được /boot/initrd.img-{release}.")
         write_text(root / "etc/fstab", f"LABEL=TRUEOS_ROOT / ext4 noatime,commit=60 0 1\nLABEL=TRUEOS_EFI /boot/efi vfat umask=0077 0 1\n")
         write_text(root / "etc/hostname", str(request.get("hostname") or "trueos" ).strip() + "\n")
         emit(send, "progress", stage="accounts", message="Đang tạo tài khoản người dùng…")
-        for old in ("hocsinh", "giaovien"):
+        # hocsinh/giaovien are historical lab accounts; trueos-live is the
+        # installer's temporary live account and must not survive on the target.
+        for old in ("hocsinh", "giaovien", "trueos-live"):
             if old != username:
                 chroot_run(root, ["userdel", "-r", old], timeout=60, check=False)
+        passwd_after = (root / "etc/passwd").read_text(encoding="utf-8", errors="replace").splitlines()
+        if any(line.startswith("trueos-live:") for line in passwd_after):
+            raise RuntimeError("Không xóa được tài khoản live trueos-live khỏi hệ thống đích.")
         chroot_run(root, ["useradd", "-m", "-s", "/bin/bash", "-c", display, "-G", "audio,video,plugdev,netdev,dip", username], timeout=60)
         chroot_run(root, ["chpasswd"], timeout=30, input_text=f"{username}:{password}\n")
         if admin:
@@ -241,17 +320,41 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
         chroot_run(root, ["passwd", "-l", "root"], timeout=30, check=False)
         (root / "root/trueos-accounts.txt").unlink(missing_ok=True)
         write_text(root / "etc/hostname", str(request.get("hostname") or "trueos").strip() + "\n")
-        write_text(root / "etc/lightdm/lightdm.conf.d/99-trueos-installed.conf", f"[Seat:*]\nuser-session=deepin\nautologin-guest=false\n" + (f"autologin-user={username}\nautologin-user-timeout=0\nautologin-session=deepin\n" if autologin else ""))
+        session_id = installed_desktop_session(root)
+        write_text(root / "etc/lightdm/lightdm.conf.d/99-trueos-installed.conf", f"[Seat:*]\nuser-session={session_id}\nautologin-guest=false\n" + (f"autologin-user={username}\nautologin-user-timeout=0\nautologin-session={session_id}\n" if autologin else ""))
         for stale in ("50-trueos-autologin.conf", "99-trueos-live.conf"):
             (root / "etc/lightdm/lightdm.conf.d" / stale).unlink(missing_ok=True)
         emit(send, "progress", stage="bootloader", message="Đang cài bootloader UEFI/BIOS…")
+        # Installed TrueOS must boot the same 6.6.84 HWE kernel whose initramfs
+        # was just rebuilt, with a branded quiet menu. The base image's rolling
+        # 6.12 kernel is kept under boot/stock-kernels-disabled but is not
+        # offered to grub-mkconfig. The orphan increment/bli helpers come from
+        # newer GRUB scripts and reference modules absent in bookworm 2.06;
+        # the Deepin upgrade boot-kit is a live-only vendor hook.
+        quarantine_stock_kernels(root, release)
+        write_text(root / "etc/default/grub", (
+            'GRUB_DEFAULT=0\n'
+            'GRUB_TIMEOUT=5\n'
+            'GRUB_TIMEOUT_STYLE=menu\n'
+            'GRUB_DISTRIBUTOR="TrueOS"\n'
+            'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n'
+            'GRUB_CMDLINE_LINUX=""\n'
+            'GRUB_DISABLE_OS_PROBER=true\n'
+        ))
+        for obsolete in ("08_fallback_counting", "25_bli", "99_deepin-boot-kit"):
+            (root / "etc/grub.d" / obsolete).unlink(missing_ok=True)
         chroot_run(root, ["grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", "--bootloader-id=TrueOS", "--removable", "--recheck"], timeout=180)
         chroot_run(root, ["grub-install", "--target=i386-pc", "--recheck", device], timeout=180)
         chroot_run(root, ["grub-mkconfig", "-o", "/boot/grub/grub.cfg"], timeout=120)
         for stale in ("trueos-installer.socket", "trueos-installer.service"):
             (root / "etc/systemd/system" / stale).unlink(missing_ok=True)
+        (root / "etc/systemd/system/sockets.target.wants/trueos-installer.socket").unlink(missing_ok=True)
         shutil.rmtree(root / "usr/lib/trueos-installer", ignore_errors=True)
         (root / "usr/local/sbin/trueos-installer-helper").unlink(missing_ok=True)
+        grub_cfg = root / "boot/grub/grub.cfg"
+        grub_text = grub_cfg.read_text(encoding="utf-8", errors="replace") if grub_cfg.is_file() else ""
+        if f"/boot/vmlinuz-{release}" not in grub_text or "6.12.20-amd64-desktop-rolling" in grub_text:
+            raise RuntimeError("grub.cfg không trỏ đúng nhân 6.6 LTS đã cài hoặc còn menu nhân stock 6.12.")
         emit(send, "progress", stage="complete", message="Cài đặt hoàn tất.")
         return {"ok": True, "device": device, "username": username, "display_name": display, "admin": admin, "autologin": autologin}
     finally:
