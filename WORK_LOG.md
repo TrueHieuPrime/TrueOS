@@ -114,3 +114,24 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Phát hiện phụ: SquashFS còn sót binary/package cũ của Deepin installer (`usr/bin/deepin-installer*`, `usr/lib/deepin-installer`, `var/lib/dpkg/info/deepin-installer.*`); các thư mục cấu hình/UI đã bị xóa. Cần đánh giá xem có ảnh hưởng khởi động/autostart không.
 - Log CI cho thấy cả run cũ lẫn run mới đều tải base ISO thiếu `12,824,576` bytes so với kích thước kỳ vọng (`5546303488` vs `5559128064`) mà chỉ cảnh báo; cần xem xét siết kiểm tra toàn vẹn base ISO.
 - Bước tiếp theo: đối chiếu hash từng file installer trong ISO với source repo, đọc mã installer/helper, sau đó boot QEMU thực tế để kiểm thử luồng cài đặt và các app.
+
+### Đối chiếu file installer trong ISO với repo
+- Hash SHA-256 các file trích từ SquashFS khớp 100% source tại HEAD: `trueos_installer.py`, `trueos_installer_helper.py`, `trueos-installer.css`, `trueos-installer-launch`, `server.py`, `trueos-browser.py`.
+- `trueos-installer-launch` từ chối chạy nếu `/proc/cmdline` không có `trueos.installer=1`.
+
+### Commit/push phần đang dở
+- Push commit `d7d498b` bị GitHub từ chối: token gh hiện tại thiếu scope `workflow`, không cho cập nhật `.github/workflows/build-trueedu-iso.yml`.
+- Đã tách phần workflow ra khỏi commit; push thành công commit `3a8cd38` (`docs: record native installer verification in current ISO`) gồm WORK_LOG, WORK_SUMMARY, AGENT_HANDOVER_PROMPT lên `origin/main`.
+- Phần sửa workflow kiểm tra installer vẫn giữ nguyên trong working tree local (chưa push được), chờ cấp scope `workflow`.
+- Workflow `50078001733` chạy trên `3a8cd38` báo success lúc 2026-12-17T14:48:59Z (theo dõi asset release sau).
+
+### Boot thật ISO hiện tại bằng launcher chính thức (QEMU TCG + noVNC VNC 5900/6080)
+- QEMU PID 10760 khởi động 21:33:30; desktop hiện sau khoảng 5 phút; ảnh OCR xác nhận có wallpaper TrueOS, panel giờ 21:41 17/12/2026, 10 biểu tượng desktop (Computer, LibreOffice Writer, Máy tính khoa học, Sổ tay công thức, TrueCode IDE, Focus Guard, TrueOS Store, Trình duyệt TrueOS, Visual Studio Code…).
+- Mở được terminal Deepin (Ctrl+Alt+T sau khi đóng launcher) và chạy lệnh thật trong guest.
+
+### BUG NGHIÊM TRỌNG phát hiện khi test thật: live session đăng nhập sai tài khoản
+- Trong terminal guest: `whoami` → `user`; `id` → `uid=1000(user) gid=1000(user) groups=...27(sudo),29(audio),44(video),...`; `sudo -n id` → `uid=0(root)` (thành công không cần mật khẩu).
+- Đây KHÔNG phải tài khoản `trueos-live` dự kiến: SquashFS chỉ có `trueos-live` (uid 997, system account, nhóm phụ `trueos-installer`, KHÔNG ở nhóm `sudo`); không có `user` trong `/etc/passwd` tĩnh và `/home` chỉ có `trueos-live`.
+- Nguyên nhân gốc: base dùng `live-config` (`/usr/lib/live/config/0030-user-setup`, `0040-sudo`, `0100-lightdm`). Khi cmdline không có `username=`, live-config tự tạo user mặc định `user` (UID 1000), thêm `/etc/sudoers.d/live` NOPASSWD và sửa `autologin-user` trong `/etc/lightdm/lightdm.conf` thành `user`, đè lên cấu hình `99-trueos-live.conf` ta đặt sẵn.
+- Hậu quả: live desktop chạy bằng tài khoản có toàn quyền root không mật khẩu, không thuộc nhóm `trueos-installer`; desktop/autostart chạy từ home `user` không phải home TrueOS đã chuẩn bị; wizard native nếu chạy dưới `user` sẽ không kết nối được socket root-only (Permission denied). Cần sửa bắt buộc trước khi coi installer/live session hoạt động.
+- Hướng sửa dự kiến: tạo `trueos-live` là tài khoản người dùng thường (UID >= UID_MIN 1000, không `--system`) với mật khẩu random, không sudo; thêm `live-config.username=trueos-live live-config.noroot` vào mọi entry Live/Install trong GRUB và ISOLINUX để live-config dùng đúng tài khoản, không tạo `user`/không cấp NOPASSWD sudo; thêm test hồi quy; rebuild và boot lại xác minh `whoami`, `id`, `sudo -n id` thất bại, installer UI kết nối backend.

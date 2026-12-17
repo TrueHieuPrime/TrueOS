@@ -1138,8 +1138,9 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   update-desktop-database /usr/share/applications || true
 
   # Dedicated unprivileged accounts: the service user is never a login user;
-  # the installer live session is a locked, non-admin account used only while
-  # trueos.installer=1 is active.
+  # the live desktop/installer session is a normal, non-admin user used only
+  # while the live ISO is running. Do NOT create it with --system: UID_MIN is
+  # 1000, and LightDM/deepin-daemon treat lower UIDs as system accounts.
   if ! grep -q '^trueos:' /etc/passwd; then
     useradd --system --no-create-home --home-dir /opt/trueos --shell /usr/sbin/nologin trueos || { echo "ERROR: cannot create trueos service user" >&2; exit 1; }
   fi
@@ -1149,13 +1150,26 @@ chroot "$ROOTFS" env TRUEOS_TEACHER_PASSWORD="${TRUEOS_TEACHER_PASSWORD:-}" /bin
   fi
   grep -q '^trueos-installer:' /etc/group
   if ! grep -q '^trueos-live:' /etc/passwd; then
-    useradd --system --create-home --home-dir /home/trueos-live --shell /bin/bash --user-group trueos-live || { echo "ERROR: cannot create trueos-live account" >&2; exit 1; }
+    useradd --create-home --home-dir /home/trueos-live --shell /bin/bash --user-group trueos-live || { echo "ERROR: cannot create trueos-live account" >&2; exit 1; }
   fi
   grep -q '^trueos-live:' /etc/passwd
+  # Kernel cmdline sets live-config.username=trueos-live + live-config.noroot,
+  # so live-config reuses this account and never creates its default passwordless
+  # sudo user "user". Fail the build if this account is not a regular login user.
+  _live_uid="$(awk -F: '$1=="trueos-live"{print $3}' /etc/passwd)"
+  _live_gid="$(awk -F: '$1=="trueos-live"{print $4}' /etc/passwd)"
+  [ -n "$_live_uid" ] && [ -n "$_live_gid" ] || { echo "ERROR: live account has no passwd UID/GID" >&2; exit 1; }
+  [ "$_live_uid" -ge 1000 ] || { echo "ERROR: trueos-live UID $_live_uid is below UID_MIN 1000" >&2; exit 1; }
+  if id -nG trueos-live | tr ' ' '\n' | grep -qx sudo; then
+    echo "ERROR: trueos-live must not be a sudo group member" >&2
+    exit 1
+  fi
   for _group in audio video trueos-installer; do
     getent group "$_group" >/dev/null 2>&1 || { echo "ERROR: missing live group $_group" >&2; exit 1; }
     usermod -aG "$_group" trueos-live
   done
+  # Random, unrecoverable-at-runtime password: autologin needs no password, but
+  # there is no known shared credential for the live/installer account.
   _livepw=$(python3 -c "import secrets;print(secrets.token_urlsafe(24))")
   echo "trueos-live:$_livepw" | chpasswd
 
@@ -1578,6 +1592,12 @@ if [ -d "$ISO_TREE/isolinux" ]; then
     cp "$BRAND_OUT/isolinux-splash.png" "$ISO_TREE/isolinux/splash.png"
 fi
 
+# TrueOS live account policy lives on the kernel command line, not only in
+# lightdm.conf.d: live-config's 0030-user-setup/0040-sudo/0100-lightdm components
+# otherwise create a separate passwordless-sudo "user" (UID 1000) and rewrite
+# autologin to it. Every entry carries live-config.username=trueos-live and
+# live-config.noroot so the prepared non-admin trueos-live account is reused,
+# no NOPASSWD sudo rule is generated, and installer mode connects to its socket.
 # Rewrite UEFI GRUB menu: auto-boot in 4s, Vietnamese locale, Zero Chinese, TrueOS branding + Safe Graphics
 if [ -f "$ISO_TREE/boot/grub/grub.cfg" ]; then
     cat > "$ISO_TREE/boot/grub/grub.cfg" <<'EOF'
@@ -1598,22 +1618,22 @@ background_image /boot/grub/background.png
 
 menuentry "Try TrueOS v1.0 Live Desktop (Powered by Deepin)" {
 	set gfxpayload=keep
-	linux	/live/vmlinuz-6.6 boot=live components quiet splash union=overlay locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash union=overlay live-config.username=trueos-live live-config.noroot locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
 	initrd	/live/initrd-6.6
 }
 menuentry "Try TrueOS v1.0 Live Desktop (Safe Graphics / nomodeset)" {
 	set gfxpayload=1024x768x32,keep
-	linux	/live/vmlinuz-6.6 boot=live components quiet splash nomodeset union=overlay locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash nomodeset union=overlay live-config.username=trueos-live live-config.noroot locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
 	initrd	/live/initrd-6.6
 }
 menuentry "Install TrueOS v1.0 to Disk (Kernel 6.6 LTS)" {
 	set gfxpayload=keep
-	linux	/live/vmlinuz-6.6 boot=live components quiet splash union=overlay trueos.installer=1 locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash union=overlay trueos.installer=1 live-config.username=trueos-live live-config.noroot locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
 	initrd	/live/initrd-6.6
 }
 menuentry "Install TrueOS v1.0 to Disk (Safe Graphics / nomodeset)" {
 	set gfxpayload=1024x768x32,keep
-	linux	/live/vmlinuz-6.6 boot=live components quiet splash nomodeset union=overlay trueos.installer=1 locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
+	linux	/live/vmlinuz-6.6 boot=live components quiet splash nomodeset union=overlay trueos.installer=1 live-config.username=trueos-live live-config.noroot locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh console=tty --
 	initrd	/live/initrd-6.6
 }
 menuentry "Check TrueOS ISO SHA256 Integrity" {
@@ -1650,25 +1670,25 @@ label live
 	menu default
 	linux /live/vmlinuz-6.6
 	initrd /live/initrd-6.6
-	append boot=live components quiet splash vga=791 union=overlay locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
+	append boot=live components quiet splash vga=791 union=overlay live-config.username=trueos-live live-config.noroot locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
 
 label live-safe
 	menu label Try TrueOS v1.0 Live (^Safe Graphics / nomodeset)
 	linux /live/vmlinuz-6.6
 	initrd /live/initrd-6.6
-	append boot=live components quiet splash nomodeset vga=791 union=overlay locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
+	append boot=live components quiet splash nomodeset vga=791 union=overlay live-config.username=trueos-live live-config.noroot locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
 
 label install
 	menu label ^Install TrueOS v1.0 to Disk (Kernel 6.6 LTS)
 	linux /live/vmlinuz-6.6
 	initrd /live/initrd-6.6
-	append boot=live components quiet splash vga=791 union=overlay trueos.installer=1 locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
+	append boot=live components quiet splash vga=791 union=overlay trueos.installer=1 live-config.username=trueos-live live-config.noroot locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
 
 label install-safe
 	menu label Install TrueOS v1.0 (Safe Graphics / nomodeset)
 	linux /live/vmlinuz-6.6
 	initrd /live/initrd-6.6
-	append boot=live components quiet splash nomodeset vga=791 union=overlay trueos.installer=1 locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
+	append boot=live components quiet splash nomodeset vga=791 union=overlay trueos.installer=1 live-config.username=trueos-live live-config.noroot locales=vi_VN.UTF-8 keyboard-layouts=us timezone=Asia/Ho_Chi_Minh
 
 label live-sha256check
 	menu label ^Check TrueOS ISO SHA256
