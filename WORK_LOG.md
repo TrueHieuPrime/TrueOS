@@ -326,3 +326,10 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Test: **56 unittest PASS** (thêm test beacon với đồng hồ giả, test socket thật xác nhận heartbeat tới client, test flow chứng minh không có lệnh phân vùng nào chạy trên ổ 8 GiB).
 - Build CI run **50525439907** success (commit `6205be2`); kiểm gói cài đặt trong ISO bằng cách trích squashfs và so byte-for-byte với source.
 - Ghi chú harness: `vncctl.py` **không gửi Shift** → không gõ được `_ : *` trong guest; đã ghi lại cách làm việc an toàn (Tab completion, tránh URL) trong `NOTES-vnc-harness-limits.md`. Vì vậy B2 (chuẩn hoá `file://`) **chưa kết luận được qua GUI**; `normalize_url()` đúng theo code inspection.
+
+## Phiên 2026-12-20 (sáng, tiếp) — Chỉ báo "hoàn tất" khi hệ thống boot được
+
+- Thêm **cổng kiểm tra khởi động** `boot_readiness_errors()` trong helper: trước khi trả `ok: True`, kiểm 5 thứ mà GRUB/kernel đọc khi boot — `/etc/os-release`, `/boot/initrd.img-<release>` (khác rỗng), `/boot/grub/grub.cfg` (khác rỗng), mục `TRUEOS_ROOT` trong `/etc/fstab`, và EFI loader dưới `/boot/efi/EFI`. Thiếu bất kỳ thứ nào → **raise** với danh sách thiếu và yêu cầu cài lại, thay vì báo thành công.
+- Payload thành công có thêm `verified: [...]`; UI hiện "Đã kiểm tra: …" trong thông báo hoàn tất.
+- Test: **62 unittest PASS**; fixture flow test bổ sung os-release + EFI loader (như grub-install thật để lại) và assert 5 mục verified; 6 test mới cho từng artefact thiếu.
+- Build CI run **50525439907** trước đó đã xác nhận cơ chế đóng gói; vòng này build từ commit `d93ee04`.
