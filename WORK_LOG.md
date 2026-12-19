@@ -317,3 +317,12 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Boot hệ thống đã cài: autologin `minhanh@trueos`, `trueos-store` **active**, Store render đủ; gõ `toan` → 5 phần mềm (U1 đúng trên bản cài).
 - Ghi chú: Store bind loopback trong guest nên hostfwd 8091 không tới (đúng thiết kế). `rsync --info=progress2` cho % dao động → nên thêm `--no-inc-recursive`.
 - Chi tiết: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\NOTES-installed-a08910c.md`, mục 24 của `FIX-2026-12-19.md`, và `GOAL-IDEAS-2026-12-20.md`.
+
+## Phiên 2026-12-20 (sáng) — Installer: heartbeat, chặn ổ nhỏ, % ổn định
+
+- **Heartbeat**: bước dài im lặng (`update-initramfs`, `grub-install`) trước đây không phát event nào. Thêm `ProgressBeacon` trong helper: mỗi 60 s gửi lại stage/message cuối kèm `heartbeat=true`; ghi socket được khoá để không xen kẽ. `serve_socket` cũng thoát êm khi listener đóng (không rò traceback).
+- **Chặn ổ quá nhỏ trước khi ghi**: `target_size_error()` từ chối ổ < 20 GiB **trước** lệnh `sgdisk` đầu tiên, kèm thông điệp "chưa có dữ liệu nào bị xóa". Trước đây ổ nhỏ vẫn bị xoá rồi mới fail vì hết chỗ.
+- **% không nhảy lùi**: rsync thêm `--no-inc-recursive` (trước đó `--info=progress2` co giãn mẫu số: 88% → 76% → 99% → 93%).
+- Test: **56 unittest PASS** (thêm test beacon với đồng hồ giả, test socket thật xác nhận heartbeat tới client, test flow chứng minh không có lệnh phân vùng nào chạy trên ổ 8 GiB).
+- Build CI run **50525439907** success (commit `6205be2`); kiểm gói cài đặt trong ISO bằng cách trích squashfs và so byte-for-byte với source.
+- Ghi chú harness: `vncctl.py` **không gửi Shift** → không gõ được `_ : *` trong guest; đã ghi lại cách làm việc an toàn (Tab completion, tránh URL) trong `NOTES-vnc-harness-limits.md`. Vì vậy B2 (chuẩn hoá `file://`) **chưa kết luận được qua GUI**; `normalize_url()` đúng theo code inspection.
