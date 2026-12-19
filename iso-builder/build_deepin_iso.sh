@@ -16,7 +16,7 @@ export DEBIAN_FRONTEND=noninteractive
 WORK_DIR="${WORK_DIR:-/work}"
 PREBUILT_DIR="$WORK_DIR/iso-builder/prebuilt"
 OUT_DIR="$WORK_DIR/iso-builder/out"
-BASE_ISO_URL="${DEEPIN_ISO_URL:-https://mirrors.edge.kernel.org/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso}"
+BASE_ISO_URL="${DEEPIN_ISO_URL:-https://mirrors.nju.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso}"
 BUILD_DIR="/tmp/trueos-deepin-build"
 BASE_ISO="$BUILD_DIR/deepin-base.iso"
 SQUASH_IN="$BUILD_DIR/filesystem.squashfs.orig"
@@ -56,7 +56,15 @@ echo "Source: $BASE_ISO_URL"
 # mid-transfer stream reset surfaces as curl exit 92 (HTTP/2 framing error), which
 # killed a run at 37%. Force HTTP/1.1, allow resume, and retry the whole transfer a
 # few times so a single reset cannot abort the remaster.
-EXPECTED_ISO_BYTES="${DEEPIN_ISO_BYTES:-5559128064}"
+#
+# 2026-12-19: mirrors.edge.kernel.org throttled to ~30 KB/s (a CI remaster hit the
+# 60-minute job timeout after downloading only 99 MB of 5289 MiB), so the default
+# mirror moved to mirrors.nju.edu.cn (~3.4 MB/s in testing). Upstream also
+# republished the 23.1 amd64 ISO in the meantime: every mirror now serves
+# 5,546,303,488 bytes instead of the previously pinned 5,559,128,064, so the size
+# pin below was updated to the currently published official file. When it drifts
+# again, override with DEEPIN_ISO_URL / DEEPIN_ISO_BYTES instead of editing this.
+EXPECTED_ISO_BYTES="${DEEPIN_ISO_BYTES:-5546303488}"
 
 download_iso() {
     attempt=1
