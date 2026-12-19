@@ -333,3 +333,10 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Payload thành công có thêm `verified: [...]`; UI hiện "Đã kiểm tra: …" trong thông báo hoàn tất.
 - Test: **62 unittest PASS**; fixture flow test bổ sung os-release + EFI loader (như grub-install thật để lại) và assert 5 mục verified; 6 test mới cho từng artefact thiếu.
 - Build CI run **50525439907** trước đó đã xác nhận cơ chế đóng gói; vòng này build từ commit `d93ee04`.
+
+## Phiên 2026-12-20 (sáng, tiếp 2) — Cảnh báo khả dụng + nút khởi động lại
+
+- **Cảnh báo khả dụng** (`usability_warnings`, chỉ advisory, không chặn cài): store unit đã enable, tài khoản có trong `/etc/passwd`, `/home/<user>` tồn tại, và khi chọn autologin thì `lightdm.conf.d/99-trueos-installed.conf` phải trỏ đúng user. Payload trả `warnings=[...]`, UI hiện "Lưu ý: …".
+- **Nút "Khởi động lại máy"** sau khi cài xong (thay cho "Đã cài xong" bị disable): chạy `systemctl reboot`; nếu polkit từ chối thì đọc mã trả về và hướng dẫn khởi động lại bằng menu, không treo ở "Đang khởi động lại…".
+- Test: **67 unittest PASS** (5 test mới cho từng mục khả dụng thiếu + trường hợp tắt autologin); fixture flow test bổ sung store wants symlink, tài khoản và home, assert `warnings == []`.
+- Build CI từ commit `7855fdb`.
