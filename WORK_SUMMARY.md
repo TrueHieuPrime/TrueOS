@@ -233,6 +233,34 @@ Một số tối ưu chỉnh local từng ghi nhận (lazy-load Store iframe, d�
 - **Checksum cũ:** `.iso.sha256` stale `6218743f…` do ACL; file đúng là `TrueOS-v1.0-amd64.sha256` với hash `14fcf02b…04efe3ad`. Không phải lỗi build.
 - **Hạn chế cũ chưa xác minh lại trên ổ cài:** VS Code chưa có gói tiếng Việt chính thức (UI tiếng Anh); `dde-shell`/dock Qt thiếu `.qm`; TCG chậm; compositing bị tắt trong VM có thể nhắc “ứng dụng cần hiệu ứng cửa sổ”; ghi chú cũ về IDE Python cp1252/`python -X utf8`.
 
+## 7bis. Retest ứng dụng trên ổ cài `000ee85` (2026-12-18)
+
+Báo cáo chi tiết: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\RETEST-REPORT-2026-12-18.md`.
+
+Kết luận nhanh (không tuyên bố "mọi app OK"):
+
+- Desktop + ổ cài: đăng nhập `minhanh`/`trueos`/kernel `6.6.84-amd64-desktop-hwe`; locale `vi_VN.UTF-8`; font Google Sans cài đúng; GTK theme `deepin-dark`. Còn lưu ý cosmetic: thanh tiêu đề trên cùng và dải ~30px trên dock vẫn sáng dù theme tối.
+- **Store KHÔNG đạt:** "Tải & Cài ngay" cho cả APT và `.exe` trả `ok:true`/"Đã cài", API đánh dấu `installed`, nhưng payload ghi `mode: dry_run_apt` / `execution_mode: dry_run`, `wine_binary: null`; `dpkg`/`pgrep`/`dpkg.log` xác nhận không có gói/tiến trình/apt thật. Fixture bundled `.exe` 128 byte là "Harmless Test Fixture", không phải phần mềm.
+- **Wine không có trong PATH** trong guest (`command -v wine wine64` rỗng; `wine --version` → không tìm thấy lệnh). TrueOS Store "Windows .exe" path chỉ demo dry-run.
+- Deepin Calculator native mở và tính được `7 × 8 = 56`; Web preview calculator và trang Sổ tay/Bảng tuần hoàn chỉ render/một phần tương tác — chưa đủ kết luận toàn bộ.
+- Chưa retest (không ghi đạt): Focus Guard, TrueCode IDE, VS Code, browser `window.open`/`file://`. Hai subagent UI thất bại vì lỗi máy chủ (HTTP 522/TRANSPORT); evidence thư mục: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\`.
+- **Chưa rebuild/ISO mới**: ghi nhận trên `000ee85`; không commit/push; `.github/workflows/...` vẫn modified sẵn.
+
+## 7ter. Bản vá audit 2026-12-19 (đã sửa trong working tree — CHƯA rebuild ISO, CHƯA runtime-verify trên guest)
+
+Chi tiết từng mục: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\FIX-2026-12-19.md`. Mục này **không** tuyên bố nghiệm thu; mọi thứ vẫn `Chưa đến mức "đạt"` cho tới khi rebuild ISO và retest trên VM.
+
+- **Store server (`edu-store-web/server.py`):** cài APT chỉ chạy thật khi `--allow-live-apt` + `posix` + có `apt-get`, kèm kiểm chứng `dpkg-query -W -f=${Status}` chứa `install ok installed`; mọi trường hợp còn lại (fixture ≤1KB, thiếu wine64, thiếu `--allow-live-apt`, `os.name != posix`) → trả `simulated: true` và **không** ghi `installed` vào `state.json`; history ghi thêm `simulated: true`. `/api/focus/start` validate `subject` (≤80 ký tự) và `minutes` qua `parse_focus_minutes` (nguyên, 1..=480; sai → HTTP 400); `/api/focus/stop` + `/api/focus/check` validate target (1–253 ký tự); các endpoint focus trả `error` khi focus-guard thoát ≠ 0. `/api/ide/run` thêm `error` khi chạy lỗi/timeout.
+- **Store web (`edu-store-web/public/store.js`):** tìm kiếm bỏ dấu tiếng Việt (`foldVi`); kết quả cài hiển thị rõ "MÔ PHỎNG — KHÔNG CÀI ĐẶT THẬT" kèm `detail.note`/`detail.command`; cài hàng loạt đếm cài thật/mô phỏng/lỗi; drawer tự cập nhật badge/nút sau khi cài xong; script phòng máy sinh ra trung thực (không `--dry-run`, kiểm fixture 128B, báo `wc -c`, yêu cầu root, báo rõ là tham khảo); subtitle view "đã cài đặt" đúng nghĩa (chỉ bản cài thật).
+- **Focus Guard (Rust):** mọi JSON có `enforcement: "simulate"`; `--minutes` giới hạn 1..=480 (lỗi → exit 2); `focus_policy.toml` + README ghi rõ **không chặn thật** (không iptables/hosts/kill); thêm `ENFORCEMENT_MODE` + `ended` vào JSON; thêm `README.md` cho crate.
+- **Preview desktop (`eduos_desktop_preview.html`):** sửa lỗi token `%` (pct postfix), `tan` gần ±kπ báo lỗi, IDE Python hiển thị `error`/stderr, tự ẩn iframe khi chạy Python/đổi ngôn ngữ, poll `/api/focus/status` 1s để ẩn/hiện badge focus (gguard `focusLoading`), parse phút nghiêm ngặt (1..=480), `openWindowForHash()` dùng chung cho `hashchange`, nhãn "36 nguyên tố đầu (H→Kr)".
+- **TrueOS Browser (`iso-builder/assets/trueos-browser.py`):** `normalize_url()` (đường dẫn cục bộ→`file://`, có scheme giữ nguyên, bare host→http); popup `window.open`/`target=_blank` qua tín hiệu `create` (mở cửa sổ thật); `js can open windows` bật; thoát khi đóng cửa sổ cuối.
+- **ISO builder (`iso-builder/build_deepin_iso.sh`):** fallback calculator → `http://127.0.0.1:8090/desktop#calc` (trước đây thiếu `#calc` → rơi vào Store). `bash -n` OK.
+- **verify đã chạy (mức công cụ, chưa phải runtime):** `python -m py_compile edu-store-web/server.py` OK; self-test cục bộ (parse_focus_minutes 11/11, is_fixture_exe 3/3, install_app dry-run wine+apt đều `simulated=True`, state không bẩn) OK; `node --check` store.js + script preview OK; `foldVi` test 8/8; `bash -n` build_deepin_iso.sh OK. **Chưa** rebuild ISO, **chưa** retest trên VM.
+- **verify Rust (mới, 2026-12-19):** đã cài `stable-x86_64-pc-windows-gnu` + mingw-w64; `cargo test -p focus-guard` → **10 unit + 1 integration PASS, exit 0**. Compile phát hiện 14 struct literal thiếu field `enforcement` (đã bổ sung). Runtime CLI: `--minutes 0/481/1.5/abc/-5` → exit 2; `start --json` có `enforcement:"simulate"`; `status` có `ended` + đếm ngược; `check-target facebook.com` → `WOULD_BLOCK (dry-run)`.
+- **verify HTTP end-to-end (mới):** `python edu-store-web/server.py --check` PASS exit 0 với `target/release/focus-guard.exe` mới build. Test trực tiếp: minutes 0/600/1.9 → 400; subject rỗng → 400 (sửa lỗi cũ đổi ngầm thành "Toán 12"); target rỗng → 400; start/stop 200 có `enforcement`/`ended`; `/api/install` trả `simulated:true`, `installed:{}`. Lưu ý: `find_rust_binary` ưu tiên `target/release` nên đã rebuild release (ảnh hưởng server cục bộ, **không** ảnh hưởng ISO vì builder tự compile trong container Debian 12).
+- **verify UI thật (mới, Chromium headless/Puppeteer):** **30/30 + 7/7 PASS** — `parseFocusMinutes` 7 ca, `%` postfix `5%+1=1.05`, `tan` cực báo lỗi + `tan(45)` hiển thị `1`, hash routing `#calc/#focus/#ide`, badge + dòng "CHẾ ĐỘ MÔ PHỎNG", `foldVi`/tìm không dấu (`toan`==`toán`), IDE `SyntaxError` + ẩn/hiện khung HTML, badge focus tự hiện/đếm ngược/tự ẩn. Script: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\uitest\`.
+
 ## 8. Đường dẫn quan trọng
 
 | Mục | Đường dẫn |

@@ -160,8 +160,17 @@ function setTypeFilter(val) {
    Filtered apps
    ================================================================ */
 
+/* Go dau tieng Viet (NFD) de tim kiem khong dau van tim duoc, vd "toan" -> "Toan"/"To&aacute;n". */
+function foldVi(s) {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
 function getFiltered() {
-  var q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+  var q = foldVi((document.getElementById('searchInput').value || '').trim());
   var fmt = STORE.typeFilterId;
 
   return STORE.apps.filter(function (app) {
@@ -170,7 +179,7 @@ function getFiltered() {
     if (STORE.currentView === 'installed' && !STORE.installedMap[app.id]) return false;
     if (fmt !== 'all' && app.install_type !== fmt) return false;
     if (q) {
-      var hay = (app.name + ' ' + (app.subject || '') + '' + (app.summary || '') + ' ' + (app.package_or_exe || '')).toLowerCase();
+      var hay = foldVi(app.name + ' ' + (app.subject || '') + ' ' + (app.summary || '') + ' ' + (app.package_or_exe || ''));
       if (hay.indexOf(q) === -1) return false;
     }
     return true;
@@ -208,7 +217,7 @@ function renderView() {
     hero.style.display = 'none';
     headEl.style.display = 'flex';
     document.getElementById('viewHeadTitle').textContent = 'Ứng dụng đã cài đặt (' + Object.keys(STORE.installedMap).length + ')';
-    document.getElementById('viewHeadSub').textContent = 'Các phần mềm đã cấu hình sẵn sàng (prefix cô lập + shortcut .desktop).';
+    document.getElementById('viewHeadSub').textContent = 'Chỉ hiển thị ứng dụng được xác nhận cài đặt thật (APT/Wine qua edu-exe-runner). Chế độ mô phỏng không tính vào đây.';
     document.getElementById('viewHeadActions').innerHTML = '';
   } else {
     hero.style.display = 'flex';
@@ -443,24 +452,55 @@ function installApp(appId, logBox) {
     })
     .then(function (data) {
       if (data.installed) STORE.installedMap = data.installed;
-      logBox.textContent = JSON.stringify(data, null, 2);
+      var lines = [];
+      if (data.simulated) {
+        lines.push('MÔ PHỎNG — KHÔNG CÀI ĐẶT THẬT');
+        if (data.detail && data.detail.note) lines.push(data.detail.note);
+        if (data.detail && data.detail.command) lines.push('Lệnh tương đương: ' + data.detail.command);
+      } else {
+        lines.push('[Đã cài đặt thật]');
+        if (data.detail && data.detail.command) lines.push('Lệnh: ' + data.detail.command);
+        if (data.detail && data.detail.mode) lines.push('Chế độ: ' + data.detail.mode);
+      }
+      lines.push('');
+      lines.push(JSON.stringify(data, null, 2));
+      logBox.textContent = lines.join('\n');
       renderSidebar();
       renderView();
+      refreshDetailAfterInstall(appId, logBox);
     })
     .catch(function (e) {
       logBox.textContent = 'Lỗi: ' + String(e.message || e);
     });
 }
 
+/* Giữ nội dung logBox nhưng cập nhật lại badge/nút trong drawer sau khi cài xong. */
+function refreshDetailAfterInstall(appId, logBox) {
+  if (STORE._detailId !== appId) return;
+  var app = STORE.apps.filter(function (a) { return a.id === appId; })[0];
+  if (!app) return;
+  var savedText = null, savedDisplay = null;
+  if (logBox) { savedText = logBox.textContent; savedDisplay = logBox.style.display; }
+  renderDetail(app);
+  var newBox = document.getElementById('dResultBox');
+  if (newBox && savedText !== null && savedDisplay === 'block') {
+    newBox.textContent = savedText;
+    newBox.style.display = 'block';
+  }
+}
+
 function installAllSelected() {
   var ids = STORE.selectedIds.slice();
   if (ids.length === 0) return;
-  var results = [];
+  var okReal = 0, simulated = 0, failed = 0;
+  var failedIds = [];
   var next = function (i) {
     if (i >= ids.length) {
       renderSidebar();
       renderView();
-      showToast('Đã xử lý xong ' + ids.length + ' ứng dụng');
+      var msg = 'Hoàn tất: ' + okReal + ' cài thật, ' + simulated + ' mô phỏng, ' + failed + ' lỗi / ' + ids.length + ' ứng dụng';
+      if (failedIds.length) msg += ' (lỗi: ' + failedIds.join(', ') + ')';
+      showToast(msg);
       return;
     }
     fetch('/api/install', {
@@ -478,11 +518,12 @@ function installAllSelected() {
       })
       .then(function (data) {
         if (data.installed) STORE.installedMap = data.installed;
-        results.push(ids[i] + ': OK');
+        if (data.simulated) simulated++; else okReal++;
         next(i + 1);
       })
       .catch(function () {
-        results.push(ids[i] + ': ERR');
+        failed++;
+        failedIds.push(ids[i]);
         next(i + 1);
       });
   };
@@ -491,20 +532,64 @@ function installAllSelected() {
 
 function downloadLabScript() {
   var sel = STORE.apps.filter(function (a) { return STORE.selectedSet.has(a.id); });
+  if (sel.length === 0) { showToast('Chưa chọn ứng dụng nào'); return; }
   var aptPkgs = sel.filter(function (a) { return a.install_type === 'apt'; }).map(function (a) { return a.package_or_exe; });
   var exeApps = sel.filter(function (a) { return a.install_type === 'wine_exe'; }).map(function (a) { return a.package_or_exe; });
   var lines = [
-    '#!/usr/bin/env sh',
-    'set -eu',
-    '# Kịch bản cài đặt hàng loạt cho phòng tin học TrueOS (i3-7100 / 4GB RAM / 1TB HDD)',
+    '#!/usr/bin/env bash',
+    'set -euo pipefail',
+    '# Kịch bản tham khảo cho phòng máy TrueOS (i3-7100 / 4GB RAM / 1TB HDD).',
+    '#',
+    '# LƯU Ý QUAN TRỌNG:',
+    '#  - Đây là kịch bản THAM KHẢO, không phải trình cài đặt hoàn chỉnh.',
+    '#  - Phần apt-get cần chạy với quyền root và kho apt hợp lệ (mạng/nội bộ).',
+    '#  - Các file .exe trong repo hiện là fixture thử 128 byte, KHÔNG phải bộ cài thật.',
+    '#    Script sẽ bỏ qua (không cài) các fixture thay vì giả vờ cài thành công.',
+    '#  - Để cài thật các app Wine, cần bộ cài .exe thật, wine64 và prefix hợp lệ.',
+    '#  - Hãy đọc và chỉnh sửa trước khi chạy; không chạy trên máy đang dùng nếu chưa kiểm tra.',
     ''
   ];
+  lines.push('if [ "$(id -u)" != "0" ]; then');
+  lines.push('  echo "Lỗi: hãy chạy bằng root (sudo bash cai_phong_may_trueos.sh)." >&2');
+  lines.push('  exit 1');
+  lines.push('fi');
+  lines.push('');
   if (aptPkgs.length > 0) {
-    lines.push('sudo apt-get update && sudo apt-get install -y --no-install-recommends ' + aptPkgs.join(' '));
+    lines.push('if command -v apt-get >/dev/null 2>&1; then');
+    lines.push('  echo "==> apt-get: ' + aptPkgs.join(' ') + '"');
+    lines.push('  apt-get update');
+    lines.push('  apt-get install -y --no-install-recommends ' + aptPkgs.join(' '));
+    lines.push('else');
+    lines.push('  echo "Không tìm thấy apt-get: bỏ qua phần APT." >&2');
+    lines.push('fi');
+    lines.push('');
   }
-  exeApps.forEach(function (exe) {
-    lines.push('edu-exe-runner "/opt/trueos/apps/' + exe + '" --low-ram --dry-run');
-  });
+  if (exeApps.length > 0) {
+    lines.push('SAMPLE_DIR="/opt/trueos/demo-kit/assets/sample_app"');
+    lines.push('if ! command -v edu-exe-runner >/dev/null 2>&1; then');
+    lines.push('  echo "Không tìm thấy edu-exe-runner: bỏ qua phần ứng dụng .exe." >&2');
+    lines.push('else');
+    lines.push('  if ! command -v wine64 >/dev/null 2>&1; then');
+    lines.push('    echo "CẢNH BÁO: không có wine64; các app .exe sẽ không chạy được." >&2');
+    lines.push('  fi');
+    exeApps.forEach(function (exe) {
+      lines.push('  installer="$SAMPLE_DIR/' + exe + '"');
+      lines.push('  if [ ! -f "$installer" ]; then');
+      lines.push('    echo "Bỏ qua ' + exe + ': không tìm thấy tại $installer (bộ cài chưa được đóng gói)." >&2');
+      lines.push('    continue');
+      lines.push('  fi');
+      lines.push('  size=$(wc -c < "$installer" | tr -d " ")');
+      lines.push('  if [ "$size" -le 1024 ]; then');
+      lines.push('    echo "Bỏ qua ' + exe + ': tệp ${size} byte là fixture thử nghiệm, không phải bộ cài thật." >&2');
+      lines.push('    continue');
+      lines.push('  fi');
+      lines.push('  echo "==> edu-exe-runner $installer"');
+      lines.push('  edu-exe-runner "$installer" --low-ram || echo "Lỗi khi chạy ' + exe + '" >&2');
+    });
+    lines.push('fi');
+    lines.push('');
+  }
+  lines.push('echo "Hoàn tất kịch bản tham khảo. Hãy kiểm tra lại từng ứng dụng đã cài."');
   var blob = new Blob([lines.join('\n') + '\n'], { type: 'text/x-shellscript' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

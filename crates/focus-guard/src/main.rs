@@ -75,9 +75,13 @@ fn main() {
             },
             "--minutes" => match require_value(rest, &mut i, "--minutes") {
                 Ok(v) => match v.parse::<u64>() {
-                    Ok(m) => minutes = Some(m),
+                    Ok(m) if (1..=480).contains(&m) => minutes = Some(m),
+                    Ok(_) => {
+                        eprintln!("[focus-guard] Gia tri --minutes phai trong khoang 1..=480 phut: {v}");
+                        process::exit(2);
+                    }
                     Err(_) => {
-                        eprintln!("[focus-guard] Gia tri --minutes khong hop le: {v}");
+                        eprintln!("[focus-guard] Gia tri --minutes khong hop le (phai la so nguyen 1..=480): {v}");
                         process::exit(2);
                     }
                 },

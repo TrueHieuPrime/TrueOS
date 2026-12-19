@@ -1,3 +1,7 @@
+# TrueOS Focus Guard — chỉ ĐÁNH GIÁ + GHI LOG, KHÔNG chặn thật.
+# Mọi kết quả (Allow/Block) chỉ là verdict chính sách; chương trình không sửa
+# hosts/firewall, không kill tiến trình, không cgroup. Mọi JSON đều có
+# enforcement = "simulate". Muốn chặn thật cần privileged helper riêng.
 policy_name = "EduOS Default Study Policy (i3-7100 / 4GB RAM / 1TB HDD)"
 strict_mode = false
 log_cooldown_secs = 30

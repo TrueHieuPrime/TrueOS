@@ -1,9 +1,29 @@
+//! Focus Guard — NOI BO danh gia (evaluate) muc tieu va ghi event log.
+//!
+//! QUAN TRONG (su that ve pham vi):
+//! - Focus Guard KHONG chan ung dung/tien trinh, KHONG chan mang/mien,
+//!   KHONG kill process, KHONG dung iptables/nftables/hosts/cgroup/job control.
+//! - Moi duong di (ke ca khi KHONG truyen `--dry-run`) deu la dry-run ve mat
+//!   hanh dong he thong: no chi tinh toan verdict va ghi log.
+//! - Muon chan that can mot privileged helper / OS-level policy rieng
+//!   (ngoai pham vi crate nay).
+//! - Moi output JSON deu co `enforcement: "simulate"` de client khong nham
+//!   sang che do chan that. Truong `dry_run` giu nguyen nghia cu (flag CLI).
+
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+
+/// Che do thuc thi cua Focus Guard. Hien tai LUON la "simulate" vi crate
+/// nay khong thuc thi chan (khong iptables/hosts/kill/cgroup).
+pub const ENFORCEMENT_MODE: &str = "simulate";
+
+fn default_enforcement() -> String {
+    ENFORCEMENT_MODE.to_string()
+}
 
 #[derive(Debug)]
 pub enum FocusError {
@@ -92,12 +112,20 @@ pub struct SessionState {
     pub dry_run: bool,
     pub stopped_at: Option<DateTime<Utc>>,
     pub stop_reason: Option<String>,
+    /// Luon la "simulate": Focus Guard khong thuc thi chan (xem ENFORCEMENT_MODE).
+    #[serde(default = "default_enforcement")]
+    pub enforcement: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionStatus {
     pub active: bool,
     pub expired: bool,
+    /// true khi KHONG co phien nao dang chay (active == false), bat ke ly do
+    /// (het gio / dung thu cong / chua tung co phien). Giup client khong nham
+    /// lan giua 'phien het han' va 'phien bi dung'.
+    #[serde(default)]
+    pub ended: bool,
     pub subject: Option<String>,
     pub session_id: Option<String>,
     pub planned_minutes: u64,
@@ -106,6 +134,9 @@ pub struct SessionStatus {
     pub remaining_formatted: String,
     pub progress_percent: f64,
     pub dry_run: bool,
+    /// Luon la "simulate": khong co enforcement that su.
+    #[serde(default = "default_enforcement")]
+    pub enforcement: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,6 +171,9 @@ pub struct CheckResult {
     pub log_written: bool,
     pub log_suppressed_reason: Option<String>,
     pub timestamp: DateTime<Utc>,
+    /// Luon la "simulate": verdict/action chi la danh gia, khong chan that.
+    #[serde(default = "default_enforcement")]
+    pub enforcement: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -152,6 +186,9 @@ pub struct FocusEvent {
     pub action: String,
     pub reason: String,
     pub dry_run: bool,
+    /// Luon la "simulate": su kien chi phan anh danh gia/ghi log, khong phai chan that.
+    #[serde(default = "default_enforcement")]
+    pub enforcement: String,
 }
 
 fn home_dir() -> PathBuf {
@@ -518,6 +555,7 @@ pub fn start_session(
         dry_run,
         stopped_at: None,
         stop_reason: None,
+        enforcement: default_enforcement(),
     };
 
     write_session(state_dir, &session)?;
@@ -539,6 +577,7 @@ pub fn start_session(
                 session.subject, session.planned_minutes
             ),
             dry_run,
+            enforcement: default_enforcement(),
         },
         default_max_log_bytes(),
     )?;
@@ -559,6 +598,8 @@ pub fn compute_session_status(session: Option<&SessionState>, now: DateTime<Utc>
             remaining_formatted: "00:00".to_string(),
             progress_percent: 0.0,
             dry_run: false,
+            ended: true,
+            enforcement: default_enforcement(),
         };
     };
 
@@ -581,6 +622,8 @@ pub fn compute_session_status(session: Option<&SessionState>, now: DateTime<Utc>
             remaining_formatted: "00:00".to_string(),
             progress_percent: pct,
             dry_run: s.dry_run,
+            ended: true,
+            enforcement: default_enforcement(),
         };
     }
 
@@ -597,6 +640,8 @@ pub fn compute_session_status(session: Option<&SessionState>, now: DateTime<Utc>
             remaining_formatted: "00:00".to_string(),
             progress_percent: 100.0,
             dry_run: s.dry_run,
+            ended: true,
+            enforcement: default_enforcement(),
         };
     }
 
@@ -616,6 +661,8 @@ pub fn compute_session_status(session: Option<&SessionState>, now: DateTime<Utc>
         remaining_formatted: format_duration(remaining),
         progress_percent: pct,
         dry_run: s.dry_run,
+        ended: false,
+        enforcement: default_enforcement(),
     }
 }
 
@@ -643,6 +690,7 @@ fn load_and_refresh_session(
                 action: "SESSION_COMPLETED".to_string(),
                 reason: "Phien hoc da hoan thanh het thoi luong du kien".to_string(),
                 dry_run: session.dry_run,
+                enforcement: default_enforcement(),
             },
             default_max_log_bytes(),
         )?;
@@ -696,6 +744,7 @@ pub fn stop_session(
                 },
                 reason: stop_msg,
                 dry_run: effective_dry_run,
+                enforcement: default_enforcement(),
             },
             default_max_log_bytes(),
         )?;
@@ -729,6 +778,7 @@ pub fn evaluate_target(
             log_written: false,
             log_suppressed_reason: None,
             timestamp: now,
+            enforcement: default_enforcement(),
         };
     }
 
@@ -747,6 +797,7 @@ pub fn evaluate_target(
                 log_written: false,
                 log_suppressed_reason: None,
                 timestamp: now,
+                enforcement: default_enforcement(),
             };
         }
     }
@@ -766,6 +817,7 @@ pub fn evaluate_target(
                 log_written: false,
                 log_suppressed_reason: None,
                 timestamp: now,
+                enforcement: default_enforcement(),
             };
         }
     }
@@ -789,6 +841,7 @@ pub fn evaluate_target(
                 log_written: false,
                 log_suppressed_reason: None,
                 timestamp: now,
+                enforcement: default_enforcement(),
             };
         }
     }
@@ -812,6 +865,7 @@ pub fn evaluate_target(
                 log_written: false,
                 log_suppressed_reason: None,
                 timestamp: now,
+                enforcement: default_enforcement(),
             };
         }
     }
@@ -834,6 +888,7 @@ pub fn evaluate_target(
             log_written: false,
             log_suppressed_reason: None,
             timestamp: now,
+            enforcement: default_enforcement(),
         };
     }
 
@@ -850,6 +905,7 @@ pub fn evaluate_target(
         log_written: false,
         log_suppressed_reason: None,
         timestamp: now,
+        enforcement: default_enforcement(),
     }
 }
 
@@ -941,6 +997,7 @@ pub fn check_target_and_log_opts(
             action: result.action.clone(),
             reason: result.reason.clone(),
             dry_run: result.dry_run,
+            enforcement: default_enforcement(),
         },
         policy.max_log_bytes,
     )?;
@@ -1055,6 +1112,7 @@ blacklist_domains = ["tiktok.com"]
             dry_run: true,
             stopped_at: None,
             stop_reason: None,
+            enforcement: default_enforcement(),
         };
 
         let edu_yt = evaluate_target(
@@ -1089,6 +1147,7 @@ blacklist_domains = ["tiktok.com"]
             dry_run: false,
             stopped_at: None,
             stop_reason: None,
+            enforcement: default_enforcement(),
         };
 
         let mid = compute_session_status(Some(&session), now + Duration::minutes(15));
@@ -1126,6 +1185,7 @@ blacklist_domains = ["tiktok.com"]
             dry_run: true,
             stopped_at: None,
             stop_reason: None,
+            enforcement: default_enforcement(),
         };
 
         let unknown = evaluate_target("example-random-site.org", &policy, Some(&session), true, now);

@@ -615,7 +615,7 @@ pre.code-block { font-family: "Google Sans Code", monospace; font-size: 12px; li
   <div id="dockApps" style="display:flex;gap:4px"></div>
   <div class="dock-sep"></div>
   <div class="dock-tray">
-    <span class="badge-live" id="focusBadge" style="display:none">Focus</span>
+    <span class="badge-live" id="focusBadge" style="display:none" title="Focus Guard — chế độ mô phỏng (không chặn thật)">Focus (mô phỏng)</span>
     <button class="tray-btn" id="themeToggle"><span id="desktopThemeLabel">Sáng</span></button>
     <span class="tray-btn" id="langBadge" style="cursor:default" title="Ngôn ngữ: Tiếng Việt">VIE</span>
     <div class="clock"><strong id="clockTime">--:--</strong><span id="clockDate">--/--/----</span></div>
@@ -693,7 +693,7 @@ function openWindow(id) {
       storeFrame.src = storeFrame.dataset.src || '/';
     }
   }
-  if (id === 'win-focus') loadFocus();
+  if (id === 'win-focus') { loadFocus(); startFocusPolling(); }
   if (id === 'win-hw') loadHw();
   if (id === 'win-calc' && typeof calcFocus === 'function') calcFocus();
   if (id === 'win-browser') { const a = document.getElementById('brAddr'); if (a) a.focus(); }
@@ -706,6 +706,7 @@ function closeWindow(id) {
   document.querySelectorAll('.dock-item').forEach(d => {
     if (d.dataset.app === id) d.classList.remove('open');
   });
+  if (id === 'win-focus') loadFocus(); // đánh giá lại polling/badge khi đóng cửa sổ Focus
 }
 function focusWin(w) { w.style.zIndex = ++zTop; }
 
@@ -821,6 +822,7 @@ const winDefs = {
       <span class="chip" data-target="geogebra.org">geogebra.org</span>
       <span class="chip" data-target="steam.exe">steam.exe</span>
     </div>
+    <div class="meta" style="font-size:11px;color:var(--muted);margin-top:-4px">CHẾ ĐỘ MÔ PHỎNG: Focus Guard chỉ ghi log và hiển thị trạng thái, KHÔNG chặn mạng/ứng dụng thật.</div>
     <div class="status-box" id="focusStatus"><span class="meta">Đang tải…</span></div>` },
   'win-exe': { title:'Chạy .exe', icon:'exe', body:`
     <div class="field-row">
@@ -880,6 +882,7 @@ const winDefs = {
       </div>
     </div>
     <div class="chem-panel" id="chemPtable">
+      <p style="margin:0 4px 8px;color:var(--muted);font-size:12px;">Bản demo: 36 nguyên tố đầu (H → Kr)</p>
       <div class="ptable" id="ptableGrid"></div>
       <div class="el-detail" id="elDetail">Bấm vào một nguyên tố để xem chi tiết.</div>
     </div>` }
@@ -968,7 +971,7 @@ function tokenizeCalc(raw) {
       const word = s.slice(i, j).toLowerCase();
       if (word === 'pi') {
         tokens.push({ type: 'num', value: Math.PI });
-      } else if (['sin', 'cos', 'tan', 'log', 'ln', 'sqrt'].includes(word)) {
+      } else if (['sin', 'cos', 'tan', 'log', 'ln', 'sqrt', 'mod'].includes(word)) {
         tokens.push({ type: 'fn', value: word });
       } else {
         throw new Error('Hàm không hỗ trợ: ' + word);
@@ -986,6 +989,12 @@ function tokenizeCalc(raw) {
       i++;
       continue;
     }
+    if (ch === ',') {
+      // Dấu phẩy làm ngăn cách đối số trong hàm nhiều tham số, ví dụ mod(a, b)
+      tokens.push({ type: 'arg', value: ',' });
+      i++;
+      continue;
+    }
     throw new Error('Ký tự không hợp lệ: ' + ch);
   }
 
@@ -995,7 +1004,10 @@ function tokenizeCalc(raw) {
     const cur = tokens[idx];
     const prev = out[out.length - 1];
     if (prev) {
-      const prevEndsVal = prev.type === 'num' || (prev.type === 'paren' && prev.value === ')');
+      // '%' là hậu tố nên kết thúc một vế (như ')'); cần ghép nhân ẩn phía sau (vd 5%2 = 0.05*2)
+      const prevEndsVal = prev.type === 'num'
+        || (prev.type === 'paren' && prev.value === ')')
+        || (prev.type === 'op' && prev.value === '%');
       const curStartsVal = cur.type === 'num' || cur.type === 'fn' || (cur.type === 'paren' && cur.value === '(');
       if (prevEndsVal && curStartsVal) {
         out.push({ type: 'op', value: '*' });
@@ -1018,7 +1030,7 @@ function evalCalcExpr(raw, degMode) {
   if (openCount > 0) expr += ')'.repeat(openCount);
 
   const tokens = tokenizeCalc(expr);
-  const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '%': 2, 'u-': 3, 'u+': 3, '^': 4 };
+  const prec = { '+': 1, '-': 1, '*': 2, '/': 2, 'u-': 3, 'u+': 3, '^': 4 };
   const rightAssoc = { '^': true, 'u-': true, 'u+': true };
   const output = [];
   const ops = [];
@@ -1031,19 +1043,20 @@ function evalCalcExpr(raw, degMode) {
       ops.push(t);
     } else if (t.type === 'op') {
       const prev = tokens[i - 1];
-      const isUnary = !prev || prev.type === 'op' || prev.type === 'fn' || (prev.type === 'paren' && prev.value === '(');
+      const isUnary = !prev
+        || (prev.type === 'op' && prev.value !== '%')
+        || prev.type === 'fn'
+        || prev.type === 'arg'
+        || (prev.type === 'paren' && prev.value === '(');
       let opVal = t.value;
+      if (opVal === '%') {
+        // '%' luôn là phần trăm hậu tố: x% = x / 100 (không còn modulo nhị phân).
+        // Muốn lấy dư, dùng hàm mod(a, b).
+        output.push({ type: 'op', value: 'pct' });
+        continue;
+      }
       if (isUnary && (opVal === '-' || opVal === '+')) {
         opVal = opVal === '-' ? 'u-' : 'u+';
-      } else if (opVal === '%') {
-        const next = tokens[i + 1];
-        const nextIsOperand = next && (next.type === 'num' || next.type === 'fn' || (next.type === 'paren' && next.value === '(') || (next.type === 'op' && (next.value === '-' || next.value === '+')));
-        if (!nextIsOperand) {
-          // Postfix percentage: x% => x / 100
-          output.push({ type: 'num', value: 100 });
-          output.push({ type: 'op', value: '/' });
-          continue;
-        }
       }
       if (opVal !== 'u-' && opVal !== 'u+') {
         while (ops.length) {
@@ -1061,6 +1074,12 @@ function evalCalcExpr(raw, degMode) {
         }
       }
       ops.push({ type: 'op', value: opVal });
+    } else if (t.type === 'arg') {
+      // Flush toán tử về output cho đến khi gặp '(' của hàm chứa nó
+      while (ops.length && !(ops[ops.length - 1].type === 'paren' && ops[ops.length - 1].value === '(')) {
+        output.push(ops.pop());
+      }
+      if (!ops.length) throw new Error('Dấu phẩy chỉ dùng trong hàm mod(a, b)');
     } else if (t.type === 'paren' && t.value === '(') {
       ops.push(t);
     } else if (t.type === 'paren' && t.value === ')') {
@@ -1089,6 +1108,9 @@ function evalCalcExpr(raw, degMode) {
         if (stack.length < 1) throw new Error('Biểu thức lỗi');
         const a = stack.pop();
         stack.push(tok.value === 'u-' ? -a : a);
+      } else if (tok.value === 'pct') {
+        if (stack.length < 1) throw new Error('Biểu thức lỗi');
+        stack.push(stack.pop() / 100);
       } else {
         if (stack.length < 2) throw new Error('Biểu thức lỗi');
         const b = stack.pop();
@@ -1099,20 +1121,30 @@ function evalCalcExpr(raw, degMode) {
         else if (tok.value === '/') {
           if (b === 0) throw new Error('Không thể chia cho 0');
           stack.push(a / b);
-        } else if (tok.value === '%') {
-          if (b === 0) throw new Error('Không thể chia cho 0');
-          stack.push(a % b);
         } else if (tok.value === '^') {
           stack.push(Math.pow(a, b));
         }
       }
     } else if (tok.type === 'fn') {
+      if (tok.value === 'mod') {
+        if (stack.length < 2) throw new Error('Thiếu đối số cho mod (cần mod(a, b))');
+        const b = stack.pop();
+        const a = stack.pop();
+        if (b === 0) throw new Error('Không thể chia cho 0');
+        stack.push(a % b);
+        continue;
+      }
       if (stack.length < 1) throw new Error('Thiếu đối số cho ' + tok.value);
       const a = stack.pop();
       const rad = degMode ? (a * Math.PI) / 180 : a;
       if (tok.value === 'sin') stack.push(Math.sin(rad));
       else if (tok.value === 'cos') stack.push(Math.cos(rad));
-      else if (tok.value === 'tan') stack.push(Math.tan(rad));
+      else if (tok.value === 'tan') {
+        // tan không xác định tại các điểm (k + 1/2)·π (bội số lẻ của 90°).
+        // cos(rad) rất gần 0 => báo lỗi thay vì trả về số khổng lồ giả.
+        if (Math.abs(Math.cos(rad)) < 1e-12) throw new Error('tan không xác định');
+        stack.push(Math.tan(rad));
+      }
       else if (tok.value === 'log') {
         if (a <= 0) throw new Error('log yêu cầu số dương');
         stack.push(Math.log10(a));
@@ -1385,12 +1417,18 @@ document.getElementById('ideLang').addEventListener('change', e => {
   const map = { python: 'py_basic', html: 'html_card' };
   document.getElementById('ideSnippet').value = map[e.target.value];
   ideEditor.value = SNIPPETS[map[e.target.value]];
+  // Chuyển khỏi HTML: ẩn khung preview cũ và xoá srcdoc cũ
+  if (idePreview) {
+    idePreview.classList.remove('show');
+    idePreview.removeAttribute('srcdoc');
+  }
   syncGutter();
 });
 document.getElementById('ideClear').addEventListener('click', () => {
   ideEditor.value = ''; syncGutter();
   ideOutput.innerHTML = '<span class="meta">Đã xóa.</span>';
   idePreview.classList.remove('show');
+  idePreview.removeAttribute('srcdoc');
 });
 document.getElementById('ideDownload').addEventListener('click', () => {
   const lang = document.getElementById('ideLang').value;
@@ -1405,6 +1443,9 @@ document.getElementById('ideRun').addEventListener('click', runCode);
 async function runCode() {
   const language = document.getElementById('ideLang').value;
   const code = ideEditor.value;
+  // Chạy code mới: ẩn khung preview HTML cũ và xoá srcdoc cũ
+  idePreview.classList.remove('show');
+  idePreview.removeAttribute('srcdoc');
   if (language === 'html') {
     idePreview.srcdoc = code;
     idePreview.classList.add('show');
@@ -1412,48 +1453,132 @@ async function runCode() {
     return;
   }
   ideOutput.innerHTML = '<span class="meta">Đang chạy…</span>';
+  // Tách lỗi vận chuyển (không kết nối / HTTP không phải JSON) khỏi lỗi chạy code
+  let r = null;
   try {
-    const r = await fetch('/api/ide/run', {
+    r = await fetch('/api/ide/run', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' },
       body: JSON.stringify({ language, code })
     });
-    const d = await r.json();
-    if (!r.ok || d.ok === false) {
-      throw new Error(d.error || ('HTTP ' + r.status));
-    }
-    let html = '';
-    if (d.stdout) html += `<span class="ok">${escapeHtml(d.stdout)}</span>`;
-    if (d.stderr) html += `<span class="err">${escapeHtml(d.stderr)}</span>`;
-    html += `<span class="meta">\n⏱ ${d.elapsed_ms ?? '?'} ms · exit ${d.exit_code ?? '?'}</span>`;
-    ideOutput.innerHTML = html;
-  } catch (err) {
-    ideOutput.innerHTML = `<span class="err">Lỗi: ${escapeHtml(String(err))}</span>`;
+  } catch (netErr) {
+    ideOutput.innerHTML = `<span class="err">Không kết nối được tới máy chủ chạy code (${escapeHtml(String(netErr && netErr.message || netErr))}). Kiểm tra dịch vụ EduStore đang chạy.</span>`;
+    return;
   }
+  let d = null;
+  try {
+    d = await r.json();
+  } catch (parseErr) {
+    ideOutput.innerHTML = `<span class="err">Lỗi HTTP ${r.status}: phản hồi từ máy chủ không phải JSON.</span>`;
+    return;
+  }
+  const runFailed = !r.ok || !d || d.ok === false;
+  if (runFailed) {
+    // Lỗi chạy code / lỗi nghiệp vụ: ưu tiên d.error, hiện stdout/stderr thô
+    let html = '';
+    if (d && d.error) html += `<span class="err">${escapeHtml(String(d.error))}</span>\n`;
+    if (d && d.stdout) html += `<span class="ok">${escapeHtml(d.stdout)}</span>`;
+    if (d && d.stderr) html += `<span class="err">${escapeHtml(d.stderr)}</span>`;
+    if (!html) {
+      html = `<span class="err">Lỗi HTTP ${r.status}${r.statusText ? ' (' + escapeHtml(r.statusText) + ')' : ''}.</span>`;
+    }
+    if (d && d.elapsed_ms != null) html += `<span class="meta">\n⏱ ${d.elapsed_ms} ms · exit ${d.exit_code ?? '?'}</span>`;
+    ideOutput.innerHTML = html;
+    return;
+  }
+  let html = '';
+  if (d.stdout) html += `<span class="ok">${escapeHtml(d.stdout)}</span>`;
+  if (d.stderr) html += `<span class="err">${escapeHtml(d.stderr)}</span>`;
+  html += `<span class="meta">\n⏱ ${d.elapsed_ms ?? '?'} ms · exit ${d.exit_code ?? '?'}</span>`;
+  ideOutput.innerHTML = html;
 }
 function escapeHtml(s) { return s.replace(/[&<>]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;' }[c])); }
 
 /* ---------- Focus ---------- */
+let focusPollTimer = null;
+let focusLoading = false;
+
+function startFocusPolling() {
+  if (focusPollTimer) return;
+  focusPollTimer = setInterval(() => { loadFocus(); }, 1000);
+}
+function stopFocusPolling() {
+  if (!focusPollTimer) return;
+  clearInterval(focusPollTimer);
+  focusPollTimer = null;
+}
+function isFocusWindowOpen() {
+  const w = document.getElementById('win-focus');
+  return !!(w && w.classList.contains('open'));
+}
+// Rút message lỗi từ response của focus API (HTTP 200 nhưng body báo lỗi / raw stderr)
+function focusResponseError(d, httpStatus) {
+  if (!d) return 'Phản hồi từ máy chủ không phải JSON (HTTP ' + httpStatus + ').';
+  if (d.error) return String(d.error);
+  if (typeof d.exit_code === 'number' && d.exit_code !== 0) {
+    if (typeof d.raw === 'string' && d.raw.trim()) return d.raw.trim();
+    return 'Máy chủ báo lỗi (exit ' + d.exit_code + ').';
+  }
+  if (typeof d.raw === 'string' && d.raw.trim()) return d.raw.trim();
+  if (d.ok === false) return 'Máy chủ báo không thành công.';
+  return null;
+}
 async function loadFocus() {
+  if (focusLoading) return;
+  focusLoading = true;
   const box = document.getElementById('focusStatus');
   try {
     const r = await fetch('/api/focus/status');
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
-    const st = data.status || {};
-    box.innerHTML = `<span class="k">Trạng thái</span><div class="v">${st.active ? 'Đang tập trung' : 'Tự do'}</div>` +
-      (st.subject ? `<div class="k">Môn học</div><div class="v">${escapeHtml(st.subject)}</div>` : '') +
-      (st.remaining_formatted ? `<div class="k">Còn lại</div><div class="v">${escapeHtml(st.remaining_formatted)}</div>` : '');
-    document.getElementById('focusBadge').style.display = st.active ? '' : 'none';
-  } catch { box.innerHTML = '<span class="meta">Không tải được trạng thái.</span>'; }
+    const st = (data && data.status) || {};
+    let html = `<span class="k">Trạng thái</span><div class="v">${st.active ? 'Đang tập trung' : 'Tự do'}</div>`;
+    if (st.active) {
+      if (st.subject) html += `<div class="k">Môn học</div><div class="v">${escapeHtml(st.subject)}</div>`;
+      if (st.remaining_formatted) html += `<div class="k">Còn lại</div><div class="v">${escapeHtml(st.remaining_formatted)}</div>`;
+    }
+    box.innerHTML = html;
+    const badge = document.getElementById('focusBadge');
+    if (badge) badge.style.display = st.active ? '' : 'none';
+    // Poll khi cửa sổ Focus đang mở HOẶC khi phiên đang chạy (để badge tự tắt khi hết giờ)
+    if (st.active || isFocusWindowOpen()) startFocusPolling(); else stopFocusPolling();
+  } catch (e) {
+    box.innerHTML = '<span class="meta">Không tải được trạng thái.</span>';
+    if (isFocusWindowOpen()) startFocusPolling(); else stopFocusPolling();
+  } finally {
+    focusLoading = false;
+  }
+}
+function parseFocusMinutes(raw) {
+  // Chỉ chấp nhận chữ số (1-480), từ chối mọi dạng khác như 1e2, 0x10, 4.5, abc
+  const text = String(raw == null ? '' : raw).trim();
+  if (!/^[0-9]+$/.test(text)) return null;
+  const n = parseInt(text, 10);
+  if (!Number.isInteger(n) || n < 1 || n > 480) return null;
+  return n;
 }
 async function startFocus(min) {
   const box = document.getElementById('focusStatus');
-  const subject = document.getElementById('focusSubject').value || 'Học tập';
-  const minutes = min || Number(document.getElementById('focusMinutes').value) || 45;
+  const subject = (document.getElementById('focusSubject').value || '').trim() || 'Học tập';
+  let minutes;
+  if (min !== undefined) {
+    // Nhánh gọi nội bộ (ví dụ nút hành động nhanh): số nguyên 1..480
+    minutes = parseFocusMinutes(min);
+  } else {
+    minutes = parseFocusMinutes(document.getElementById('focusMinutes').value);
+  }
+  if (minutes == null) {
+    box.innerHTML = '<span class="k">Lỗi</span><div class="v" style="color:var(--err)">Số phút không hợp lệ: hãy nhập số nguyên từ 1 đến 480.</div>';
+    return;
+  }
   box.innerHTML = '<span class="meta">Đang bật phiên tập trung…</span>';
   try {
     const r = await fetch('/api/focus/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' }, body: JSON.stringify({ subject, minutes }) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json().catch(() => null);
+    const errMsg = focusResponseError(d, r.status);
+    if (!r.ok || errMsg) {
+      box.innerHTML = `<span class="k">Lỗi</span><div class="v" style="color:var(--err)">Không bật được phiên tập trung: ${escapeHtml(errMsg || ('HTTP ' + r.status))}</div>`;
+      return;
+    }
     await loadFocus();
   } catch (err) {
     box.innerHTML = `<span class="k">Lỗi</span><div class="v" style="color:var(--err)">Không bật được phiên tập trung: ${escapeHtml(String(err.message || err))}</div>`;
@@ -1465,7 +1590,12 @@ document.getElementById('focusStop').addEventListener('click', async () => {
   box.innerHTML = '<span class="meta">Đang dừng phiên…</span>';
   try {
     const r = await fetch('/api/focus/stop', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' }, body: '{}' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json().catch(() => null);
+    const errMsg = focusResponseError(d, r.status);
+    if (!r.ok || errMsg) {
+      box.innerHTML = `<span class="k">Lỗi</span><div class="v" style="color:var(--err)">Không dừng được phiên: ${escapeHtml(errMsg || ('HTTP ' + r.status))}</div>`;
+      return;
+    }
     await loadFocus();
   } catch (err) {
     box.innerHTML = `<span class="k">Lỗi</span><div class="v" style="color:var(--err)">Không dừng được phiên: ${escapeHtml(String(err.message || err))}</div>`;
@@ -1476,8 +1606,9 @@ document.querySelectorAll('[data-target]').forEach(c => c.addEventListener('clic
   box.innerHTML = '<span class="meta">Đang kiểm tra…</span>';
   try {
     const r = await fetch('/api/focus/check', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' }, body: JSON.stringify({ target: c.dataset.target }) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const d = await r.json();
+    const d = await r.json().catch(() => null);
+    const errMsg = focusResponseError(d, r.status);
+    if (!r.ok || errMsg) throw new Error(errMsg || ('HTTP ' + r.status));
     const allowed = d.verdict === 'ALLOW';
     box.innerHTML =
       `<span class="k">Kiểm tra</span><div class="v">${escapeHtml(c.dataset.target)}</div>` +
@@ -1694,17 +1825,21 @@ function initCheatWindow() {
 initBrowserWindow();
 initCheatWindow();
 
-/* ---------- Startup ---------- */
-switch (window.location.hash) {
-  case '#ide': openWindow('win-ide'); break;
-  case '#calc':
-  case '#calculator': openWindow('win-calc'); break;
-  case '#browser': openWindow('win-browser'); break;
-  case '#chem': openWindow('win-chem'); break;
-  case '#focus': openWindow('win-focus'); break;
-  case '#store':
-  default: openWindow('win-store'); break;
+/* ---------- Điều hướng theo hash (dùng chung cho startup và hashchange) ---------- */
+function openWindowForHash() {
+  switch (window.location.hash) {
+    case '#ide': openWindow('win-ide'); break;
+    case '#calc':
+    case '#calculator': openWindow('win-calc'); break;
+    case '#browser': openWindow('win-browser'); break;
+    case '#chem': openWindow('win-chem'); break;
+    case '#focus': openWindow('win-focus'); break;
+    case '#store':
+    default: openWindow('win-store'); break;
+  }
 }
+window.addEventListener('hashchange', openWindowForHash);
+openWindowForHash();
 </script>
 </body>
 </html>

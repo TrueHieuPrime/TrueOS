@@ -16,6 +16,7 @@ Usage:
 """
 
 import sys
+from pathlib import Path
 
 FALLBACK_URL = "http://127.0.0.1:8090/"
 
@@ -55,7 +56,33 @@ def load_gtk():
     raise ImportError("no WebKit2 4.1/4.0 typelib found")
 
 
-def build_window(Gtk, WebKit2, url):
+def normalize_url(target):
+    """Normalize a user-supplied target into something loadable.
+
+    - existing local paths (absolute or relative) become file:// URIs
+    - anything with an explicit scheme (http://, https://, file://, …) is kept
+    - bare hosts get an http:// prefix (legacy behaviour)
+    """
+    if not target:
+        return None
+    t = target.strip()
+    if not t:
+        return None
+    low = t.lower()
+    if low.startswith("file://"):
+        return t
+    if "://" in t:
+        return t
+    try:
+        p = Path(t)
+        if p.exists():
+            return p.resolve().as_uri()
+    except (OSError, ValueError):
+        pass
+    return "http://" + t.lstrip("/")
+
+
+def build_window(Gtk, WebKit2, url, windows):
     window = Gtk.Window(title="TrueOS Browser")
     window.set_default_size(1280, 800)
     window.set_position(Gtk.WindowPosition.CENTER)
@@ -78,7 +105,7 @@ def build_window(Gtk, WebKit2, url):
         header.pack_start(widget)
 
     url_entry = Gtk.Entry()
-    url_entry.set_text(url)
+    url_entry.set_text(url or "")
     url_entry.set_placeholder_text("Nhập địa chỉ rồi nhấn Enter")
     url_entry.set_hexpand(True)
     header.pack_start(url_entry)
@@ -89,6 +116,17 @@ def build_window(Gtk, WebKit2, url):
     window.add(content)
 
     webview = WebKit2.WebView()
+    # Allow JS (window.open, target=_blank) to open new windows.
+    try:
+        settings = webview.get_settings()
+        settings.set_property("javascript-can-open-windows-automatically", True)
+    except Exception:
+        try:
+            settings = WebKit2.Settings()
+            settings.set_property("javascript-can-open-windows-automatically", True)
+            webview.set_settings(settings)
+        except Exception:
+            pass
     webview.set_hexpand(True)
     webview.set_vexpand(True)
 
@@ -108,14 +146,12 @@ def build_window(Gtk, WebKit2, url):
     status.set_ellipsize(3)  # Pango.EllipsizeMode.END
     content.pack_start(status, False, False, 0)
 
-    state = {"url": url}
+    state = {"url": url or ""}
 
     def navigate(target):
+        target = normalize_url(target)
         if not target:
             return
-        target = target.strip()
-        if "://" not in target:
-            target = "http://" + target
         state["url"] = target
         url_entry.set_text(target)
         webview.load_uri(target)
@@ -133,6 +169,13 @@ def build_window(Gtk, WebKit2, url):
 
     def on_home(_button):
         navigate(FALLBACK_URL)
+
+    def on_create(_view, _navigation_action):
+        # WebKit emits "create" for window.open()/target=_blank. Build a real
+        # window + WebView for it; WebKit loads the requested content into the
+        # WebView we return.
+        _popup_window, popup_webview = build_window(Gtk, WebKit2, None, windows)
+        return popup_webview
 
     def on_activate(entry):
         navigate(entry.get_text())
@@ -160,11 +203,26 @@ def build_window(Gtk, WebKit2, url):
     url_entry.connect("activate", on_activate)
     webview.connect("load-changed", on_load_changed)
     webview.connect("load-failed", on_load_failed)
-    window.connect("destroy", Gtk.main_quit)
+    webview.connect("create", on_create)
 
-    navigate(url)
+    def on_destroy(_win):
+        windows.discard(window)
+        try:
+            window._webview_ref = None
+        except Exception:
+            pass
+        # Quit only when the last window is closed.
+        if not windows:
+            Gtk.main_quit()
+
+    window.connect("destroy", on_destroy)
+    windows.add(window)
+    window._webview_ref = webview  # keep a Python reference (avoid GC)
+
+    if url:
+        navigate(url)
     window.show_all()
-    return window
+    return window, webview
 
 
 def main(argv):
@@ -173,9 +231,7 @@ def main(argv):
         return USAGE_ERROR
 
     url = argv[1] if len(argv) == 2 else FALLBACK_URL
-    if not url.lower().startswith(("http://", "https://")):
-        # Allow "localhost:8090" style input.
-        url = "http://" + url.lstrip("/")
+    url = normalize_url(url) or FALLBACK_URL
 
     try:
         Gtk, WebKit2, label = load_gtk()
@@ -184,7 +240,8 @@ def main(argv):
 
     sys.stderr.write("TrueOS Browser: using %s\n" % label)
     try:
-        build_window(Gtk, WebKit2, url)
+        windows = set()
+        build_window(Gtk, WebKit2, url, windows)
         Gtk.main()
     except KeyboardInterrupt:
         return 0

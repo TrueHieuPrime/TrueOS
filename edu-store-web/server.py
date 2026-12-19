@@ -14,6 +14,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -94,7 +95,12 @@ def find_rust_binary(name: str, repo_root: Path = REPO_ROOT) -> Path:
     raise FileNotFoundError(f"Khong tim thay binary '{name}'. Hay chay 'cargo build --workspace'.")
 
 
-def run_rust_json(argv: list[str]) -> tuple[int, Any]:
+def run_rust_json_full(argv: list[str]) -> tuple[int, Any, str, str]:
+    """Chạy helper Rust, trả về (exit_code, data, stdout, stderr).
+
+    data là JSON đã parse nếu stdout/stderr hợp lệ, ngược lại là
+    {"raw": <text>, "exit_code": code}. Không ném ngoại lệ.
+    """
     proc = subprocess.run(
         argv,
         shell=False,
@@ -104,11 +110,70 @@ def run_rust_json(argv: list[str]) -> tuple[int, Any]:
         errors="replace",
         check=False,
     )
-    text = proc.stdout.strip() or proc.stderr.strip()
+    stdout = proc.stdout or ""
+    stderr = proc.stderr or ""
+    text = stdout.strip() or stderr.strip()
     try:
-        return proc.returncode, json.loads(text)
+        data: Any = json.loads(text)
     except json.JSONDecodeError:
-        return proc.returncode, {"raw": text, "exit_code": proc.returncode}
+        data = {"raw": text, "exit_code": proc.returncode}
+    return proc.returncode, data, stdout, stderr
+
+
+def run_rust_json(argv: list[str]) -> tuple[int, Any]:
+    code, data, _stdout, _stderr = run_rust_json_full(argv)
+    return code, data
+
+
+def last_nonempty_line(text: str) -> str:
+    """Dòng nội dung cuối cùng (bỏ dòng trống) — dùng làm `error` ngắn gọn."""
+    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    return lines[-1] if lines else ""
+
+
+def parse_focus_minutes(raw: Any) -> tuple[int | None, str | None]:
+    """Kiểm tra số phút cho /api/focus/start.
+
+    Chỉ chấp nhận số nguyên 1..480. Từ chối bool, số thập phân, chuỗi rỗng,
+    0, số âm và giá trị > 480. Trả về (minutes, None) khi hợp lệ,
+    ngược lại (None, thông báo lỗi tiếng Việt).
+    """
+    if isinstance(raw, bool):
+        return None, "Số phút phải là số nguyên từ 1 đến 480 (không chấp nhận true/false)."
+    if isinstance(raw, int):
+        minutes = raw
+    elif isinstance(raw, float):
+        if not raw.is_integer():
+            return None, "Số phút phải là số nguyên, không chấp nhận số thập phân."
+        minutes = int(raw)
+    elif isinstance(raw, str):
+        s = raw.strip()
+        if not s:
+            return None, "Số phút không được để trống."
+        if not re.fullmatch(r"[0-9]+", s):
+            return None, "Số phút phải là số nguyên từ 1 đến 480."
+        minutes = int(s)
+    else:
+        return None, "Số phút phải là số nguyên từ 1 đến 480."
+    if minutes < 1 or minutes > 480:
+        return None, f"Số phút phải nằm trong khoảng 1 đến 480 (nhận được {minutes})."
+    return minutes, None
+
+
+def is_fixture_exe(path: Path) -> bool:
+    """Nhận diện file installer giả lập (fixture 128 byte / chữ ký demo)."""
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return True
+    if size <= 1024:
+        return True
+    try:
+        with path.open("rb") as fh:
+            head = fh.read(256)
+    except OSError:
+        return True
+    return b"Harmless Test Fixture" in head
 
 
 def load_catalog(paths: StorePaths) -> dict[str, Any]:
@@ -145,6 +210,8 @@ def install_app(paths: StorePaths, app_id: str, allow_live_apt: bool = False) ->
     install_type = app["install_type"]
     pkg_or_exe = app["package_or_exe"]
 
+    simulated = False
+
     if install_type == "wine_exe":
         bundled = paths.repo_root / "demo-kit" / "assets" / "sample_app" / Path(pkg_or_exe).name
         if bundled.exists():
@@ -154,6 +221,12 @@ def install_app(paths: StorePaths, app_id: str, allow_live_apt: bool = False) ->
             ensure_sample_exe(exe_target)
 
         runner_bin = str(find_rust_binary("edu-exe-runner", paths.repo_root))
+        # Fixture 128 byte va may thieu wine64 deu KHONG the cai that:
+        # chi chay che do mo phong (dry-run) va bao ro cho client.
+        fixture = is_fixture_exe(exe_target)
+        wine_ok = bool(shutil.which("wine64"))
+        if fixture or not wine_ok:
+            simulated = True
         argv = [
             runner_bin,
             str(exe_target),
@@ -164,11 +237,24 @@ def install_app(paths: StorePaths, app_id: str, allow_live_apt: bool = False) ->
             str(paths.desktop_dir),
             "--json",
         ]
-        if exe_target.stat().st_size <= 1024 or not shutil.which("wine64"):
+        if simulated:
             argv.append("--dry-run")
         code, detail = run_rust_json(argv)
         if code != 0:
             raise RuntimeError(f"edu-exe-runner failed: {detail}")
+        if simulated:
+            detail = dict(detail) if isinstance(detail, dict) else {"raw": detail}
+            detail["mode"] = "dry_run_exe"
+            detail["simulated"] = True
+            reasons = []
+            if fixture:
+                reasons.append("tệp installer là fixture thử nghiệm (128 byte)")
+            if not wine_ok:
+                reasons.append("máy không có wine64")
+            detail["note"] = (
+                "CHỈ MÔ PHỎNG, KHÔNG CÀI ĐẶT THẬT (" + ", ".join(reasons) + "). "
+                "Không có ứng dụng nào được cài vào hệ thống."
+            )
     elif install_type == "apt":
         if allow_live_apt and os.name == "posix" and shutil.which("apt-get"):
             cmd = ["apt-get", "install", "-y", "--no-install-recommends", pkg_or_exe]
@@ -184,14 +270,53 @@ def install_app(paths: StorePaths, app_id: str, allow_live_apt: bool = False) ->
             }
             if proc.returncode != 0:
                 raise RuntimeError(f"apt-get that bai: {proc.stderr[-300:]}")
+            # apt exit 0 van chua chac goi da nam trong he thong: xac minh bang dpkg-query.
+            verify = subprocess.run(
+                ["dpkg-query", "-W", "-f=${Status}", pkg_or_exe],
+                shell=False, capture_output=True, text=True, check=False,
+            )
+            if "install ok installed" not in verify.stdout:
+                raise RuntimeError(
+                    f"apt-get ket thuc 0 nhung goi '{pkg_or_exe}' chua duoc cai "
+                    f"(dpkg-query: {verify.stdout.strip() or verify.stderr.strip()})"
+                )
+            detail["verified"] = True
         else:
+            simulated = True
             detail = {
                 "mode": "dry_run_apt",
                 "command": f"sudo apt-get install -y --no-install-recommends {pkg_or_exe}",
-                "note": "Che do mo phong an toan; khong thay doi he thong chu.",
+                "simulated": True,
+                "note": "CHỈ MÔ PHỎNG: không chạy apt-get, hệ thống không thay đổi. "
+                        "Để cài thật cần build service với quyền root/privileged helper và bật --allow-live-apt.",
             }
     else:
-        detail = {"mode": "web", "target": pkg_or_exe}
+        simulated = True
+        detail = {"mode": "web", "target": pkg_or_exe, "simulated": True}
+
+    if simulated:
+        # Mo phong KHONG duoc ghi vao danh sach "da cai" - tranh tuyen bo sai.
+        state = load_state(paths)
+        state.setdefault("history", []).append(
+            {
+                "timestamp": now_iso(),
+                "id": app_id,
+                "name": app["name"],
+                "version": app["version"],
+                "install_type": install_type,
+                "simulated": True,
+            }
+        )
+        state["history"] = state["history"][-25:]
+        save_state(paths, state)
+        return {
+            "ok": True,
+            "simulated": True,
+            "id": app_id,
+            "version": app["version"],
+            "installed": state.get("installed", {}),
+            "detail": detail,
+        }
 
     state = load_state(paths)
     state.setdefault("installed", {})[app_id] = {
@@ -213,6 +338,7 @@ def install_app(paths: StorePaths, app_id: str, allow_live_apt: bool = False) ->
 
     return {
         "ok": True,
+        "simulated": False,
         "id": app_id,
         "version": app["version"],
         "installed": state["installed"],
@@ -548,28 +674,44 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
 
                 if p == "/api/focus/start":
                     focus_bin = str(find_rust_binary("focus-guard", paths.repo_root))
-                    subject = str(payload.get("subject", "Toán 12"))
-                    minutes = str(int(payload.get("minutes", 45)))
-                    _, data = run_rust_json(
+                    raw_subject = payload.get("subject")
+                    subject = str(raw_subject).strip() if raw_subject is not None else ""
+                    if not subject:
+                        self._reject(HTTPStatus.BAD_REQUEST, "Tên môn học không được để trống.")
+                        return
+                    if len(subject) > 80:
+                        self._reject(HTTPStatus.BAD_REQUEST, "Tên môn học quá dài (tối đa 80 ký tự).")
+                        return
+                    minutes, merr = parse_focus_minutes(payload.get("minutes", 45))
+                    if merr is not None:
+                        self._reject(HTTPStatus.BAD_REQUEST, merr)
+                        return
+                    code, data, _out, err = run_rust_json_full(
                         [
                             focus_bin,
                             "start",
                             "--subject",
                             subject,
                             "--minutes",
-                            minutes,
+                            str(minutes),
                             "--state-dir",
                             str(paths.focus_state_dir),
                             "--dry-run",
                             "--json",
                         ]
                     )
+                    if not isinstance(data, dict):
+                        data = {"raw": data}
+                    if code != 0:
+                        data["ok"] = False
+                        data["exit_code"] = code
+                        data["error"] = last_nonempty_line(err) or data.get("error") or f"focus-guard thoát với mã {code}"
                     self._send_json(HTTPStatus.OK, data)
                     return
 
                 if p == "/api/focus/stop":
                     focus_bin = str(find_rust_binary("focus-guard", paths.repo_root))
-                    _, data = run_rust_json(
+                    code, data, _out, err = run_rust_json_full(
                         [
                             focus_bin,
                             "stop",
@@ -579,13 +721,22 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                             "--json",
                         ]
                     )
+                    if not isinstance(data, dict):
+                        data = {"raw": data}
+                    if code != 0:
+                        data["ok"] = False
+                        data["exit_code"] = code
+                        data["error"] = last_nonempty_line(err) or data.get("error") or f"focus-guard thoát với mã {code}"
                     self._send_json(HTTPStatus.OK, data)
                     return
 
                 if p == "/api/focus/check":
                     focus_bin = str(find_rust_binary("focus-guard", paths.repo_root))
-                    target = str(payload.get("target", "tiktok.com"))
-                    _, data = run_rust_json(
+                    target = str(payload.get("target", "tiktok.com")).strip()
+                    if not target or len(target) > 253:
+                        self._reject(HTTPStatus.BAD_REQUEST, "Target không hợp lệ (1-253 ký tự).")
+                        return
+                    code, data, _out, err = run_rust_json_full(
                         [
                             focus_bin,
                             "check-target",
@@ -598,6 +749,12 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                             "--json",
                         ]
                     )
+                    if not isinstance(data, dict):
+                        data = {"raw": data}
+                    if code != 0:
+                        data["ok"] = False
+                        data["exit_code"] = code
+                        data["error"] = last_nonempty_line(err) or data.get("error") or f"focus-guard thoát với mã {code}"
                     self._send_json(HTTPStatus.OK, data)
                     return
 
@@ -627,7 +784,7 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                         )
                         return
                     exe_arg = str(cand)
-                    code, data = run_rust_json(
+                    code, data, _out, err = run_rust_json_full(
                         [
                             runner_bin,
                             exe_arg,
@@ -640,6 +797,10 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                             "--json",
                         ]
                     )
+                    if not isinstance(data, dict):
+                        data = {"raw": data}
+                    if code != 0:
+                        data["error"] = last_nonempty_line(err) or data.get("error") or f"edu-exe-runner thoát với mã {code}"
                     self._send_json(HTTPStatus.OK if code == 0 else HTTPStatus.BAD_REQUEST, data)
                     return
 
@@ -675,17 +836,20 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                         try:
                             exit_code, stdout, stderr = run_student_code(code, sandbox_dir)
                             elapsed_ms = int((time.perf_counter() - t0) * 1000)
-                            self._send_json(
-                                HTTPStatus.OK,
-                                {
-                                    "ok": exit_code == 0,
-                                    "language": "python",
-                                    "exit_code": exit_code,
-                                    "stdout": stdout[:16384],
-                                    "stderr": stderr[:16384],
-                                    "elapsed_ms": elapsed_ms,
-                                },
-                            )
+                            ide_resp = {
+                                "ok": exit_code == 0,
+                                "language": "python",
+                                "exit_code": exit_code,
+                                "stdout": stdout[:16384],
+                                "stderr": stderr[:16384],
+                                "elapsed_ms": elapsed_ms,
+                            }
+                            if exit_code != 0:
+                                ide_resp["error"] = (
+                                    last_nonempty_line(stderr)
+                                    or f"Chương trình kết thúc với mã {exit_code}"
+                                )
+                            self._send_json(HTTPStatus.OK, ide_resp)
                         except subprocess.TimeoutExpired:
                             elapsed_ms = int((time.perf_counter() - t0) * 1000)
                             self._send_json(
@@ -696,6 +860,7 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                                     "exit_code": -1,
                                     "stdout": "",
                                     "stderr": "Quá thời gian chạy cho phép (timeout 5s).",
+                                    "error": "Quá thời gian chạy cho phép (timeout 5s).",
                                     "elapsed_ms": elapsed_ms,
                                 },
                             )

@@ -738,7 +738,7 @@ for app in /usr/bin/deepin-calculator /usr/lib/deepin-calculator/deepin-calculat
     fi
 done
 # Last resort: open the TrueOS desktop preview in a browser window.
-exec /usr/local/bin/trueos-browser "http://127.0.0.1:8090/desktop"
+exec /usr/local/bin/trueos-browser "http://127.0.0.1:8090/desktop#calc"
 EOF
 chmod 0755 "$ROOTFS/usr/local/bin/trueos-calculator"
 
