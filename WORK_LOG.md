@@ -378,3 +378,17 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Ghi chú: giữ nguyên URL không đồng nghĩa WebKit cho chạy script trong `data:` — đó là
   chính sách của WebKit; lỗi đã sửa là ở tầng chuẩn hoá URL.
 - Build CI từ commit `615034e`.
+
+## Phiên 2026-12-20 (sáng, tiếp 6) — B1: pin bằng contract test
+
+- Thử quan sát B1 (popup) trên bản cài `d93ee04`: viết trang test bằng TrueCode IDE rồi mở
+  `file:///.../p.html`. Kết quả: file ghi vào `/tmp` **riêng của service** (`PrivateTmp=yes`)
+  nên trình duyệt không thấy; khi chuyển sang `.runtime` thì chuỗi gõ dài bị hỏng ký tự
+  (`-`→`€`, mất `<a`, `=`→`:`) — giới hạn harness, không phải lỗi sản phẩm.
+- Bù lại: thêm `iso-builder/tests/test_browser_popup.py` — **6 contract test** pin B1 ở mức mã
+  nguồn: setting `javascript-can-open-windows-automatically=True`, `webview.connect("create", on_create)`,
+  `on_create` gọi `build_window(...)` và `return popup_webview`, `build_window` giữ cửa sổ
+  trong `windows` (chống GC) và chấp nhận `url=None`. Tổng `iso-builder/tests` = **15 test PASS**.
+- Ghi nhận hành vi (đúng bảo mật, cần biết khi dùng IDE làm shell): service chỉ ghi được trong
+  `/opt/trueos/edu-store-web/.runtime`; `/tmp` là private tmpfs.
+- Không đổi mã sản phẩm (test-only) → không cần build.
