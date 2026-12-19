@@ -340,3 +340,11 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - **Nút "Khởi động lại máy"** sau khi cài xong (thay cho "Đã cài xong" bị disable): chạy `systemctl reboot`; nếu polkit từ chối thì đọc mã trả về và hướng dẫn khởi động lại bằng menu, không treo ở "Đang khởi động lại…".
 - Test: **67 unittest PASS** (5 test mới cho từng mục khả dụng thiếu + trường hợp tắt autologin); fixture flow test bổ sung store wants symlink, tài khoản và home, assert `warnings == []`.
 - Build CI từ commit `7855fdb`.
+
+## Phiên 2026-12-20 (sáng, tiếp 3) — B2 chuẩn hoá `file://` + xác định C1
+
+- **B2**: `normalize_url` trong `iso-builder/assets/trueos-browser.py` giờ coi **mọi đường dẫn tuyệt đối** là yêu cầu file: không tồn tại cũng trả `file:///...` (WebKit báo "file not found") thay vì rơi về `http://opt/...` gây lỗi DNS khó hiểu. URI dựng bằng `urllib.parse.quote` vì trên nền không POSIX `Path("/opt/...").as_uri()` ném ValueError.
+- Thêm `iso-builder/tests/test_browser_url.py` (**8 test**): file tuyệt đối/tương đối tồn tại, đường dẫn tuyệt đối thiếu, scheme giữ nguyên, host trần, input rỗng/khoảng trắng, fallback URL. `py_compile` OK.
+- **C1 xác định**: builder cài `qalculate-gtk`; `trueos-calculator` chỉ fallback sang preview `#calc` khi thiếu native ⇒ icon "Máy tính" mở native, không còn mâu thuẫn nhãn. Ghi vào `GOAL-IDEAS-2026-12-20.md`.
+- Thử B2 qua GUI trong guest: **không thực hiện được** — harness VNC không gửi Shift (không gõ được `_`) và bàn phím trong phiên này bị kẹt sau `alt-f4`/mất focus, `ctrl-alt-t` không mở terminal. Ghi nhận là giới hạn harness, đã bù bằng unit test ở trên.
+- Build CI từ commit `ef4a79a`.
