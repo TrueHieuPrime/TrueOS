@@ -17,6 +17,7 @@ Usage:
 
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 FALLBACK_URL = "http://127.0.0.1:8090/"
 
@@ -79,6 +80,13 @@ def normalize_url(target):
             return p.resolve().as_uri()
     except (OSError, ValueError):
         pass
+    # An absolute path is a file request, never a host name. Loading it as a
+    # file:// URI lets WebKit report "file not found" instead of a confusing
+    # DNS error ("Error resolving 'opt'") when the path has a typo.
+    if t.startswith("/"):
+        # Built by hand rather than via Path.as_uri(): on non-POSIX hosts a
+        # "/opt/..." string is not an absolute path, so as_uri() would raise.
+        return "file://" + quote(t)
     return "http://" + t.lstrip("/")
 
 
