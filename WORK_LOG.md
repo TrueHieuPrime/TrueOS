@@ -407,3 +407,19 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Ghi chú thêm (đã thử): `.runtime` là 0700 và `/dev/shm` bị cô lập → IDE **không thể** đưa file
   sang phiên desktop; ghi ở `NOTES-vnc-harness-limits.md`.
 - Build CI từ commit `acc222a` (cần ISO mới để thấy popup có nội dung).
+
+## Phiên 2026-12-20 (sáng, tiếp 8) — Cài lại để kiểm B1: chặn bởi harness, guard xác nhận đúng
+
+- Thử cài ISO `acc222a` (50550845168) để quan sát popup có nội dung. Trích kernel/initrd,
+  tạo đĩa mới, boot installer: form hiện đúng.
+- **Lỗi harness do chính tôi gây ra**: bản `vncctl.py` viết lại gõ chữ hoa bằng
+  `shift + chữ thường` → guest nhận **chữ thường** (`ERASE` → `erase`) ⇒ installer từ chối.
+  Đã sửa: chữ hoa dùng `client.keyPress(ch)` (keysym) như bản cũ; kiểm lại ô xác nhận hiện
+  đúng `ERASE /dev/vda`.
+- **Bằng chứng tích cực về sản phẩm**: guard xác nhận so khớp chính xác và từ chối đúng,
+  kèm thông điệp "Chưa có dữ liệu nào bị ghi lên ổ đĩa…"; qcow2 vẫn **196 KiB** sau nhiều
+  lần thử ⇒ thiết kế an toàn hoạt động như thiết kế.
+- Vẫn chưa cài xong để kiểm B1 GUI: sau khi sửa chữ hoa, thao tác form/nút trong harness
+  không ổn định (giá trị gửi đi vẫn bị coi là sai dù hiển thị đúng). Dừng, ghi nhận.
+- Bài học + chi tiết: mục 5–7 của `NOTES-vnc-harness-limits.md`.
+- Không đổi mã sản phẩm trong vòng này.
