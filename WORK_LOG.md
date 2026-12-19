@@ -348,3 +348,19 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - **C1 xác định**: builder cài `qalculate-gtk`; `trueos-calculator` chỉ fallback sang preview `#calc` khi thiếu native ⇒ icon "Máy tính" mở native, không còn mâu thuẫn nhãn. Ghi vào `GOAL-IDEAS-2026-12-20.md`.
 - Thử B2 qua GUI trong guest: **không thực hiện được** — harness VNC không gửi Shift (không gõ được `_`) và bàn phím trong phiên này bị kẹt sau `alt-f4`/mất focus, `ctrl-alt-t` không mở terminal. Ghi nhận là giới hạn harness, đã bù bằng unit test ở trên.
 - Build CI từ commit `ef4a79a`.
+
+## Phiên 2026-12-20 (sáng, tiếp 4) — Sửa harness VNC để kiểm được UI thật
+
+- `tools/vncctl.py` (harness ngoài repo) được **viết lại**: gõ được ký tự cần Shift
+  (trước đây `_`→`-`, `:`→`;`, `*`→`8`), thêm lệnh `release` để gỡ modifier kẹt, hỗ trợ
+  tổ hợp phím tổng quát, và `type_shifted` luôn nhả Shift trong `finally`.
+- Kiểm chứng: gõ 219 ký tự có `"`, `(`, `)`, `_`, `/`, `;` vào TrueCode IDE và chạy
+  thành công.
+- Kỹ thuật mới: dùng **TrueCode IDE làm "shell"** trong guest (server chạy Python) để
+  kiểm file đang cài khi terminal không mở được. Đã dùng để chạy `normalize_url` của
+  `/opt/trueos/bin/trueos-browser.py` trên bản cài `d93ee04` (trước bản vá B2):
+  kết quả `http://opt/x.html` — **negative control** đúng với lỗi cũ mà bản vá `ef4a79a`
+  sửa; bản vá đã có 8 unit test và đã kiểm byte-for-byte trong ISO vòng 5.
+- Ghi chú đầy đủ: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\NOTES-vnc-harness-limits.md`;
+  bản `vncctl.py` đã sửa lưu tại `...\acceptance-2026-12-18-retest\tools\vncctl.py`.
+- Không đổi mã sản phẩm trong vòng này (không cần build).
