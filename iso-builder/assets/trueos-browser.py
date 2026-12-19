@@ -190,9 +190,17 @@ def build_window(Gtk, WebKit2, url, windows):
 
     def on_create(_view, _navigation_action):
         # WebKit emits "create" for window.open()/target=_blank. Build a real
-        # window + WebView for it; WebKit loads the requested content into the
-        # WebView we return.
-        _popup_window, popup_webview = build_window(Gtk, WebKit2, None, windows)
+        # window + WebView for it. The target URI is loaded explicitly: relying
+        # on WebKit to fill the returned view produced an empty window in
+        # practice (observed with a target=_blank link from the preview page),
+        # especially for window.open(..., "noopener") calls.
+        uri = None
+        try:
+            request = _navigation_action.get_request() if _navigation_action else None
+            uri = request.get_uri() if request is not None else None
+        except Exception:
+            uri = None
+        _popup_window, popup_webview = build_window(Gtk, WebKit2, uri, windows)
         return popup_webview
 
     def on_activate(entry):
