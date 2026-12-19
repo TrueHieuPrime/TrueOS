@@ -1,0 +1,238 @@
+"""Pure helpers for the TrueOS installer UI.
+
+This module intentionally imports **no GTK** so the logic can be unit-tested on
+any machine (including CI) without a display or the `gi` bindings.
+
+It owns three things:
+  * mapping backend progress stages to a progress-bar fraction,
+  * the timeout policy (idle timeout + hard cap) used by the socket client,
+  * the user-facing failure text, which must be honest about a partially
+    written disk.
+"""
+from __future__ import annotations
+
+
+import json
+import socket
+import time
+from typing import Any, Callable
+
+SOCKET_PATH = "/run/trueos-installer.sock"
+# AF_UNIX exists on Linux (production). Windows builds of Python may omit it;
+# the fallback keeps this module importable so the pure logic stays testable.
+DEFAULT_SOCKET_FAMILY = getattr(socket, "AF_UNIX", socket.AF_INET)
+
+# Backend stages, in the order trueos_installer_helper.py emits them.
+STAGE_ORDER = (
+    "preflight",
+    "disk",
+    "mount",
+    "copy",
+    "kernel",
+    "accounts",
+    "bootloader",
+    "complete",
+)
+
+# Fraction shown when a stage starts. The copy stage dominates wall-clock time,
+# so it gets a wide span and is interpolated over time instead of jumping.
+STAGE_FRACTIONS = {
+    "preflight": 0.02,
+    "disk": 0.06,
+    "mount": 0.10,
+    "copy": 0.18,
+    "kernel": 0.84,
+    "accounts": 0.90,
+    "bootloader": 0.96,
+    "complete": 1.0,
+}
+
+# Stages after which the target disk has already been erased/partitioned.
+DISK_TOUCHED_STAGES = frozenset({"disk", "mount", "copy", "kernel", "accounts", "bootloader"})
+
+# No event for this long means the backend is wedged, not merely slow.
+IDLE_TIMEOUT_SECONDS = 300
+# Absolute ceiling so a backend that keeps emitting events forever still ends.
+HARD_TIMEOUT_SECONDS = 3 * 60 * 60
+
+# Expected duration of the copy stage, used to interpolate its fraction.
+COPY_ESTIMATE_SECONDS = 900.0
+
+
+class InstallerTimeout(RuntimeError):
+    """Raised when the backend stops making progress or exceeds the hard cap."""
+
+    def __init__(self, message: str, *, kind: str, stage: str | None, seconds: float) -> None:
+        super().__init__(message)
+        self.kind = kind  # "idle" | "hard"
+        self.stage = stage
+        self.seconds = seconds
+
+
+class InstallerClient:
+    """Talks to the privileged backend over the installer-only socket.
+
+    The install request can legitimately run for a long time on slow disks, so
+    the timeout is *progress aware*: every event the backend emits keeps the
+    session alive, and only a genuinely wedged backend (or the hard ceiling)
+    makes the UI give up.
+    """
+
+    def __init__(
+        self,
+        socket_path: str | tuple[str, int] = SOCKET_PATH,
+        *,
+        family: int = DEFAULT_SOCKET_FAMILY,
+        idle_timeout: float = IDLE_TIMEOUT_SECONDS,
+        hard_timeout: float = HARD_TIMEOUT_SECONDS,
+    ) -> None:
+        self.socket_path = socket_path
+        self.family = family
+        self.idle_timeout = idle_timeout
+        self.hard_timeout = hard_timeout
+        self.last_stage: str | None = None
+
+    def request(
+        self,
+        payload: dict[str, Any],
+        on_event: Callable[[dict[str, Any]], None] | None = None,
+    ) -> dict[str, Any]:
+        self.last_stage = None
+        with socket.socket(self.family, socket.SOCK_STREAM) as sock:
+            sock.settimeout(self.idle_timeout)
+            sock.connect(self.socket_path)
+            sock.sendall((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
+            final: dict[str, Any] | None = None
+            started = time.monotonic()
+            with sock.makefile("r", encoding="utf-8") as stream:
+                while True:
+                    elapsed = time.monotonic() - started
+                    if elapsed > self.hard_timeout:
+                        raise InstallerTimeout(
+                            "vượt thời gian cài đặt tối đa",
+                            kind="hard",
+                            stage=self.last_stage,
+                            seconds=elapsed,
+                        )
+                    try:
+                        line = stream.readline()
+                    except socket.timeout:
+                        raise InstallerTimeout(
+                            "backend không gửi tiến độ mới",
+                            kind="idle",
+                            stage=self.last_stage,
+                            seconds=self.idle_timeout,
+                        ) from None
+                    if not line:
+                        break
+                    if not line.strip():
+                        continue
+                    item = json.loads(line)
+                    if item.get("stage"):
+                        self.last_stage = str(item["stage"])
+                    if item.get("event"):
+                        # Progress events are never the result, even when no
+                        # callback was supplied.
+                        if on_event:
+                            on_event(item)
+                        continue
+                    final = item
+            if final is None:
+                raise RuntimeError("Installer backend không trả kết quả.")
+            return final
+
+
+def stage_fraction(stage: str | None, *, copy_elapsed: float | None = None) -> float | None:
+    """Return the progress fraction for *stage*.
+
+    Returns ``None`` for an unknown stage so callers can leave the bar alone.
+    During the long copy stage the fraction ramps with elapsed time, capped at
+    the start of the next stage.
+    """
+    if stage is None:
+        return None
+    base = STAGE_FRACTIONS.get(stage)
+    if base is None:
+        return None
+    if stage == "copy" and copy_elapsed is not None:
+        span_end = STAGE_FRACTIONS["kernel"]
+        ratio = max(0.0, min(1.0, copy_elapsed / COPY_ESTIMATE_SECONDS))
+        return base + (span_end - base) * ratio
+    return base
+
+
+def stage_label(stage: str | None) -> str:
+    return {
+        "preflight": "kiểm tra môi trường",
+        "disk": "phân vùng ổ đĩa",
+        "mount": "mount phân vùng",
+        "copy": "sao chép hệ thống",
+        "kernel": "tạo kernel/initramfs",
+        "accounts": "tạo tài khoản",
+        "bootloader": "cài bootloader",
+        "complete": "hoàn tất",
+    }.get(stage or "", stage or "không rõ")
+
+
+def disk_is_touched(stage: str | None) -> bool:
+    return (stage or "") in DISK_TOUCHED_STAGES
+
+
+def failure_message(exc: BaseException, *, stage: str | None = None) -> str:
+    """Build the message shown when installation does not finish.
+
+    The text must never imply the machine is safe to reboot into: once the
+    disk stage has run, the target disk is partially written and unbootable.
+    """
+    if stage is None:
+        stage = getattr(exc, "stage", None)
+    touched = disk_is_touched(stage)
+    where = f" ở bước “{stage_label(stage)}”" if stage else ""
+
+    if isinstance(exc, InstallerTimeout):
+        if exc.kind == "idle":
+            head = (
+                f"Trình cài đặt không nhận được tiến độ mới trong "
+                f"{int(exc.seconds)} giây{where}."
+            )
+        else:
+            head = (
+                f"Quá thời gian cài đặt tối đa ({int(exc.seconds // 60)} phút){where}."
+            )
+    else:
+        detail = str(exc).strip() or exc.__class__.__name__
+        head = f"Cài đặt thất bại{where}: {detail}"
+
+    if touched:
+        tail = (
+            " Ổ đĩa đích đã bị xóa/ghi một phần và KHÔNG khởi động được. "
+            "Hãy chạy lại trình cài đặt trên cùng ổ đĩa để hoàn tất (dữ liệu cũ trên ổ đã mất). "
+            "Nếu lỗi lặp lại, xem /tmp/trueos-installer.log và báo lại bước bị lỗi."
+        )
+    else:
+        tail = " Chưa có dữ liệu nào bị ghi lên ổ đĩa; bạn có thể sửa lỗi rồi thử lại."
+    return head + tail
+
+
+class ProgressTracker:
+    """Tracks the current stage so failures can name the step that broke."""
+
+    def __init__(self) -> None:
+        self.stage: str | None = None
+        self.copy_started_at: float | None = None
+        self.events = 0
+
+    def on_event(self, event: dict, *, now: float) -> tuple[str, float | None, str | None]:
+        """Consume a backend event and return (message, fraction, stage)."""
+        stage = event.get("stage")
+        message = event.get("message") or "Đang xử lý…"
+        if stage:
+            self.stage = stage
+            if stage == "copy" and self.copy_started_at is None:
+                self.copy_started_at = now
+        self.events += 1
+
+        elapsed = None
+        if self.stage == "copy" and self.copy_started_at is not None:
+            elapsed = max(0.0, now - self.copy_started_at)
+        return str(message), stage_fraction(self.stage, copy_elapsed=elapsed), self.stage

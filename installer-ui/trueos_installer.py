@@ -6,40 +6,20 @@ trueos_installer_helper.py over the installer-only UNIX socket.
 """
 from __future__ import annotations
 
-import json
 import re
-import socket
 import threading
-from typing import Any, Callable
+import time
+from typing import Any
 
 import gi
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib, Gdk
 
-SOCKET_PATH = "/run/trueos-installer.sock"
+from installer_ui_logic import InstallerClient, ProgressTracker, failure_message
+
 USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
-
-
-class InstallerClient:
-    def request(self, payload: dict[str, Any], on_event: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
-            sock.settimeout(900)
-            sock.connect(SOCKET_PATH)
-            sock.sendall((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
-            final: dict[str, Any] | None = None
-            with sock.makefile("r", encoding="utf-8") as stream:
-                for line in stream:
-                    if not line.strip():
-                        continue
-                    item = json.loads(line)
-                    if item.get("event") and on_event:
-                        on_event(item)
-                    else:
-                        final = item
-            if final is None:
-                raise RuntimeError("Installer backend không trả kết quả.")
-            return final
+INSTALLER_LOG_PATH = "/tmp/trueos-installer.log"
 
 
 def format_size(size: int) -> str:
@@ -186,6 +166,13 @@ class InstallerWindow(Gtk.Window):
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def log_line(self, text: str) -> None:
+        try:
+            with open(INSTALLER_LOG_PATH, "a", encoding="utf-8") as handle:
+                handle.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
+        except OSError:
+            pass
+
     def populate_disks(self, result: dict[str, Any]) -> bool:
         self.disk_combo.remove_all()
         self.disks = result.get("disks", []) if result.get("ok") else []
@@ -216,25 +203,42 @@ class InstallerWindow(Gtk.Window):
             "hostname": "trueos",
         }
         self.install_button.set_sensitive(False)
+        self.progress.set_fraction(0.0)
+        tracker = ProgressTracker()
+        self.log_line(f"=== install start device={payload['device']} user={payload['username']} ===")
 
         def on_event(event: dict[str, Any]) -> None:
-            GLib.idle_add(self.set_status, event.get("message", "Đang xử lý…"))
+            message, fraction, stage = tracker.on_event(event, now=time.monotonic())
+            if stage:
+                self.log_line(f"[{stage}] {message}")
+            GLib.idle_add(self.set_status, message, fraction)
 
         def worker() -> None:
             try:
                 result = self.client.request(payload, on_event=on_event)
-                GLib.idle_add(self.finish, result)
+                GLib.idle_add(self.finish, result, None, tracker.stage)
             except Exception as exc:
-                GLib.idle_add(self.finish, {"ok": False, "error": str(exc)})
+                stage = self.client.last_stage or tracker.stage
+                self.log_line(f"[{stage or '-'}] ERROR {exc!r}")
+                GLib.idle_add(self.finish, {"ok": False}, exc, stage)
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def finish(self, result: dict[str, Any]) -> bool:
-        self.install_button.set_sensitive(True)
+    def finish(self, result: dict[str, Any], exc: BaseException | None = None, stage: str | None = None) -> bool:
         if result.get("ok"):
             self.set_status("Cài đặt hoàn tất. Bạn có thể khởi động lại máy.", 1.0)
-        else:
-            self.set_status("Cài đặt thất bại: " + str(result.get("error", "Lỗi không xác định")))
+            self.install_button.set_sensitive(False)
+            self.install_button.set_label("Đã cài xong")
+            return False
+
+        error = exc if exc is not None else RuntimeError(str(result.get("error") or "Lỗi không xác định"))
+        message = failure_message(error, stage=stage)
+        self.log_line(f"[{stage or '-'}] FAILED {message}")
+        # Keep the button usable: after a partial write the only recovery is a
+        # fresh run of the installer on the same disk.
+        self.install_button.set_sensitive(True)
+        self.install_button.set_label("Thử cài lại")
+        self.set_status(message)
         return False
 
 

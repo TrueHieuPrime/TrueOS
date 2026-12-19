@@ -420,6 +420,7 @@ chmod 0755 "$ROOTFS/usr/local/bin/trueos-session"
 # when the dedicated boot entry carries trueos.installer=1.
 install -m 0755 "$WORK_DIR/installer-ui/trueos_installer.py" "$ROOTFS/usr/lib/trueos-installer/trueos_installer.py"
 install -m 0755 "$WORK_DIR/installer-ui/trueos_installer_helper.py" "$ROOTFS/usr/lib/trueos-installer/trueos_installer_helper.py"
+install -m 0644 "$WORK_DIR/installer-ui/installer_ui_logic.py" "$ROOTFS/usr/lib/trueos-installer/installer_ui_logic.py"
 install -m 0644 "$WORK_DIR/installer-ui/trueos-installer.css" "$ROOTFS/usr/lib/trueos-installer/trueos-installer.css"
 install -m 0755 "$WORK_DIR/installer-ui/trueos-installer-launch" "$ROOTFS/usr/local/sbin/trueos-installer"
 
