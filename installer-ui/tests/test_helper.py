@@ -20,6 +20,52 @@ class InstallerValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             helper.validate_username("root")
 
+
+class TargetSizeGuardTests(unittest.TestCase):
+    """An undersized disk must be refused before anything is written."""
+
+    def test_large_enough_disks_pass(self):
+        self.assertIsNone(helper.target_size_error(helper.MIN_TARGET_BYTES))
+        self.assertIsNone(helper.target_size_error(32 * 1024**3))
+
+    def test_small_disk_is_refused_with_clear_text(self):
+        message = helper.target_size_error(8 * 1024**3)
+        self.assertIsNotNone(message)
+        self.assertIn("tối thiểu", message)
+        self.assertIn("Chưa có dữ liệu nào bị xóa", message)
+
+    def test_unknown_size_is_refused(self):
+        for value in (None, 0, -5, "abc"):
+            message = helper.target_size_error(value)
+            self.assertIsNotNone(message, value)
+            self.assertIn("chưa có dữ liệu nào bị xóa", message.lower())
+
+    def test_install_refuses_small_disk_before_touching_it(self):
+        commands = []
+
+        def record(argv, **kwargs):
+            commands.append(list(argv))
+            return ""
+
+        disks = [{"path": "/dev/sdz", "name": "sdz", "size": 8 * 1024**3, "model": "TinyDisk", "type": "disk"}]
+        with mock.patch.object(helper, "installer_mode", return_value=True), \
+                mock.patch.object(helper, "disk_rows", side_effect=lambda: list(disks)), \
+                mock.patch.object(helper, "run_checked", side_effect=record), \
+                mock.patch.object(helper, "run_command", side_effect=record):
+            with self.assertRaisesRegex(ValueError, "tối thiểu"):
+                helper.install_target({
+                    "device": "/dev/sdz",
+                    "display_name": "Nguyễn An",
+                    "username": "minhanh",
+                    "password": "TrueOS-HocSinh!2026",
+                    "password_confirmation": "TrueOS-HocSinh!2026",
+                    "admin": True,
+                    "autologin": True,
+                    "confirmation": "ERASE /dev/sdz",
+                    "hostname": "trueos-lab",
+                }, lambda _e: None)
+        self.assertEqual(commands, [], "no partitioning tool may run on a disk that is too small")
+
     def test_display_name_and_password(self):
         self.assertEqual(helper.validate_display_name("  Nguyễn   An  "), "Nguyễn An")
         with self.assertRaises(ValueError):
@@ -113,7 +159,7 @@ class InstallTargetFlowTests(unittest.TestCase):
                 commands.append(list(argv))
                 send({"event": "progress", "stage": "copy", "percent": 42, "message": "copy 42%"})
 
-            disks = [{"path": "/dev/sdz", "name": "sdz", "size": 1_000_000, "model": "FakeDisk", "type": "disk"}]
+            disks = [{"path": "/dev/sdz", "name": "sdz", "size": 32 * 1024**3, "model": "FakeDisk", "type": "disk"}]
             events: list[dict] = []
 
             with mock.patch.object(helper, "installer_mode", return_value=True), \
@@ -216,7 +262,7 @@ class InstallTargetFlowTests(unittest.TestCase):
                 commands.append(["chroot", *argv])
                 return ""
 
-            disks = [{"path": "/dev/sdz", "name": "sdz", "size": 1_000_000, "model": "FakeDisk", "type": "disk"}]
+            disks = [{"path": "/dev/sdz", "name": "sdz", "size": 32 * 1024**3, "model": "FakeDisk", "type": "disk"}]
             with mock.patch.object(helper, "installer_mode", return_value=True), \
                     mock.patch.object(helper, "disk_rows", side_effect=lambda: list(disks)), \
                     mock.patch.object(helper, "disk_partitions", return_value={"1": "/dev/sdz1", "2": "/dev/sdz2", "3": "/dev/sdz3"}), \

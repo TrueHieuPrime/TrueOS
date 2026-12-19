@@ -210,6 +210,85 @@ def emit(send: Callable[[dict[str, Any]], None], event: str, **payload: Any) -> 
     send({"event": event, **payload})
 
 
+class ProgressBeacon:
+    """Keep the installer UI alive during long steps that emit nothing.
+
+    ``update-initramfs`` and ``grub-install`` can run for minutes without a
+    single message. Rather than relying on a generous socket timeout, the beacon
+    re-sends the last progress payload (same stage/message) as a heartbeat every
+    ``interval`` seconds, so the UI knows the backend is still working.
+
+    Writes are serialised because the heartbeat thread and the main thread share
+    the same socket.
+    """
+
+    def __init__(
+        self,
+        send: Callable[[dict[str, Any]], None],
+        *,
+        interval: float = 60.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._send_raw = send
+        self._interval = interval
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._last_at = clock()
+        self._last_payload: dict[str, Any] = {}
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    @property
+    def stage(self) -> str | None:
+        return self._last_payload.get("stage")
+
+    def send(self, payload: dict[str, Any]) -> None:
+        # ``event`` payloads are progress; the final result has no "stage" and
+        # must not become the base of future heartbeats.
+        if payload.get("event") and payload.get("stage"):
+            self._last_payload = dict(payload)
+        self._last_at = self._clock()
+        with self._lock:
+            self._send_raw(payload)
+
+    def maybe_heartbeat(self) -> bool:
+        """Emit a heartbeat if the backend has been silent long enough."""
+        if not self._last_payload:
+            return False
+        if self._clock() - self._last_at < self._interval:
+            return False
+        self._last_at = self._clock()
+        heartbeat = {**self._last_payload, "event": "progress", "heartbeat": True}
+        with self._lock:
+            self._send_raw(heartbeat)
+        return True
+
+    def _run(self) -> None:
+        tick = max(0.05, self._interval / 4.0)
+        while not self._stop.wait(tick):
+            try:
+                self.maybe_heartbeat()
+            except OSError:
+                return
+
+    def start(self) -> "ProgressBeacon":
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+            self._thread = None
+
+    def __enter__(self) -> "ProgressBeacon":
+        return self.start()
+
+    def __exit__(self, *_exc: object) -> None:
+        self.stop()
+
+
 def run_checked(argv: list[str], *, timeout: int = 120) -> str:
     result = run_command(argv, timeout=timeout)
     return result.stdout.strip()
@@ -356,6 +435,29 @@ def chroot_run(root: Path, argv: list[str], *, timeout: int = 120, input_text: s
             run_command(["umount", "-Rlf", str(target)], timeout=20, check=False)
 
 
+# The installed rootfs is ~13 GiB; leave headroom for updates and student files.
+MIN_TARGET_BYTES = 20 * 1024**3
+
+
+def target_size_error(size_bytes: int | float | None) -> str | None:
+    """Return a user-facing message when the target disk is too small.
+
+    Checked *before* the first write so an undersized disk is never erased.
+    """
+    try:
+        size = int(size_bytes)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return "Không xác định được dung lượng ổ đĩa; chưa có dữ liệu nào bị xóa."
+    if size <= 0:
+        return "Không xác định được dung lượng ổ đĩa; chưa có dữ liệu nào bị xóa."
+    if size < MIN_TARGET_BYTES:
+        return (
+            f"Ổ đĩa chỉ có {format_size(size)}, trong khi TrueOS cần tối thiểu "
+            f"{format_size(MIN_TARGET_BYTES)}. Chưa có dữ liệu nào bị xóa — hãy chọn ổ lớn hơn."
+        )
+    return None
+
+
 def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
     if not installer_mode():
         raise PermissionError("Installer chỉ được phép chạy với trueos.installer=1.")
@@ -372,6 +474,11 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
     if confirmation != f"ERASE {device}":
         raise ValueError(f"Xác nhận phải chính xác là: ERASE {device}")
     info = available[device]
+    size_problem = target_size_error(info["size"])
+    if size_problem:
+        # Refuse before the first write: a disk that cannot hold the system
+        # must never be erased just to fail half way through.
+        raise ValueError(size_problem)
     emit(send, "progress", stage="preflight", message="Đang kiểm tra công cụ và live media…")
     pf = preflight()
     release = str(pf.get("release") or "").strip()
@@ -415,6 +522,10 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
                     "--numeric-ids",
                     "--delete",
                     "--info=progress2",
+                    # Without this, --info=progress2 keeps re-scaling its
+                    # denominator while the file list grows, so the percentage
+                    # jumps backwards (observed 88% -> 76% -> 99% -> 93%).
+                    "--no-inc-recursive",
                     "--exclude=/dev/*",
                     "--exclude=/proc/*",
                     "--exclude=/sys/*",
@@ -532,7 +643,12 @@ def handle(req: dict[str, Any], send: Callable[[dict[str, Any]], None]) -> dict[
 
 def serve_socket(sock: socket.socket) -> None:
     while True:
-        conn, _ = sock.accept()
+        try:
+            conn, _ = sock.accept()
+        except OSError:
+            # The listener was closed (shutdown/reload): leave quietly instead
+            # of letting a traceback escape from the service thread.
+            return
         with conn:
             def send(payload: dict[str, Any]) -> None:
                 conn.sendall((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
@@ -540,7 +656,13 @@ def serve_socket(sock: socket.socket) -> None:
                 raw = conn.makefile("rb").readline(65536)
                 if not raw:
                     continue
-                result = handle(json.loads(raw.decode("utf-8")), send)
+                payload = json.loads(raw.decode("utf-8"))
+                beacon = ProgressBeacon(send)
+                beacon.start()
+                try:
+                    result = handle(payload, beacon.send)
+                finally:
+                    beacon.stop()
                 send(result)
             except Exception as exc:
                 send({"ok": False, "error": str(exc)})
