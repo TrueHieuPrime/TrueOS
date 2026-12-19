@@ -305,3 +305,15 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - **Installer chạy được nhưng không hoàn tất dưới TCG**: `sock.settimeout(900)` bị vượt (rsync ~11 MB/s) → "Cài đặt thất bại: timed out", đĩa ghi dở 11.2 GiB, không boot. Đây là giới hạn môi trường giả lập, nhưng lộ điểm cần cải thiện: timeout không kèm cảnh báo đĩa đã ghi dở.
 - Chi tiết + bằng chứng: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\NOTES-rebuild-retest-2026-12-19.md` và mục 23 của `FIX-2026-12-19.md`.
 - CHƯA làm được: boot hệ thống **đã cài** từ ISO mới; kiểm B1/B2 bằng GTK thật; quyết định C1.
+
+## Phiên 2026-12-20 (rạng sáng) — Vá installer + cài đặt thành công
+
+- Xác định **hai** mốc 900 s cùng giết lần cài chậm: `sock.settimeout(900)` trong UI và `timeout=900` của rsync trong helper.
+- Bản vá (commit `4ee6d74`, `a08910c`): timeout theo tiến độ (idle 900 s + trần 3 h), **stream % thật** từ `rsync --info=progress2` (helper đọc `\r`, phát `stage=copy, percent=N` mỗi ~2 s, watchdog 4 h thay cap 900 s), progress bar theo đúng 8 stage của backend, thông báo lỗi trung thực (đĩa ghi dở KHÔNG boot được + hướng dẫn cài lại + log `/tmp/trueos-installer.log`), nút "Thử cài lại".
+- Logic tách ra `installer-ui/installer_ui_logic.py` (không import GTK) để test được; builder đóng gói thêm file này.
+- Test: **45 unittest PASS** (thêm 20 test UI/logic + 5 test socket + parser/streaming rsync; sửa 2 test cũ mock `run_checked` cho rsync).
+- Build CI run **50517308050** success; ISO SHA-256 `fc6e400e…f246`; so byte-for-byte 3 file installer trong squashfs với source → **MATCH**.
+- **Cài đặt thành công lần đầu dưới TCG**: 01:02 bấm cài → 01:23 "Cài đặt hoàn tất", đĩa 13 GiB (trước đây luôn chết ở 11.2 GiB với "timed out").
+- Boot hệ thống đã cài: autologin `minhanh@trueos`, `trueos-store` **active**, Store render đủ; gõ `toan` → 5 phần mềm (U1 đúng trên bản cài).
+- Ghi chú: Store bind loopback trong guest nên hostfwd 8091 không tới (đúng thiết kế). `rsync --info=progress2` cho % dao động → nên thêm `--no-inc-recursive`.
+- Chi tiết: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\NOTES-installed-a08910c.md`, mục 24 của `FIX-2026-12-19.md`, và `GOAL-IDEAS-2026-12-20.md`.
