@@ -49,6 +49,16 @@ class NormalizeUrlTests(unittest.TestCase):
         for url in ("http://127.0.0.1:8090/", "https://example.org/x?y=1", "file:///etc/hostname"):
             self.assertEqual(browser.normalize_url(url), url)
 
+    def test_schemes_without_double_slash_are_untouched(self):
+        """data:/mailto:/about: have no "//" and used to become http:// hosts."""
+        for url in (
+            "data:text/html,<h1>hi</h1>",
+            "mailto:someone@example.com",
+            "about:blank",
+            "javascript:void(0)",
+        ):
+            self.assertEqual(browser.normalize_url(url), url)
+
     def test_bare_host_gets_http_prefix(self):
         self.assertEqual(browser.normalize_url("example.com"), "http://example.com")
         self.assertEqual(browser.normalize_url("127.0.0.1:8090"), "http://127.0.0.1:8090")

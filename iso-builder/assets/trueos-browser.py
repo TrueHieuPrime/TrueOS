@@ -16,12 +16,20 @@ Usage:
 """
 
 import sys
+import re
 from pathlib import Path
 from urllib.parse import quote
 
 FALLBACK_URL = "http://127.0.0.1:8090/"
 
 USAGE_ERROR = 3
+
+# Any "scheme:" prefix, including the schemes that do not use "//" (data:,
+# mailto:, about:, javascript:). Without this they were treated as host names
+# and became "http://data:text/html,..." — observed with a data: URL.
+# A scheme needs at least two characters so a Windows drive letter ("C:") is
+# not mistaken for one.
+SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.\-]+:")
 
 
 def fail_missing_bindings(detail):
@@ -73,6 +81,8 @@ def normalize_url(target):
     if low.startswith("file://"):
         return t
     if "://" in t:
+        return t
+    if SCHEME_RE.match(t):
         return t
     try:
         p = Path(t)
