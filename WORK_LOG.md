@@ -364,3 +364,17 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Ghi chú đầy đủ: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\NOTES-vnc-harness-limits.md`;
   bản `vncctl.py` đã sửa lưu tại `...\acceptance-2026-12-18-retest\tools\vncctl.py`.
 - Không đổi mã sản phẩm trong vòng này (không cần build).
+
+## Phiên 2026-12-20 (sáng, tiếp 5) — Browser: giữ scheme không có `//`
+
+- Thử B1 bằng `data:` URL trong guest thì phát hiện lỗi thật: `normalize_url` chỉ nhận dạng
+  scheme có `://`, nên `data:text/html,...` (và `mailto:`, `about:`, `javascript:`) bị coi là
+  host và đổi thành `http://data:text/html,...` → cửa sổ báo "The URL can't be shown".
+- Sửa: nhận dạng `^[a-zA-Z][a-zA-Z0-9+.\-]+:` (tối thiểu 2 ký tự để `C:` của Windows không
+  bị hiểu là scheme) và trả nguyên URL; nhánh file cục bộ vẫn được xét trước nên `file://`
+  không đổi hành vi.
+- Test: `iso-builder/tests/test_browser_url.py` lên **9 test** (thêm data:/mailto:/about:/
+  javascript:). `py_compile` OK.
+- Ghi chú: giữ nguyên URL không đồng nghĩa WebKit cho chạy script trong `data:` — đó là
+  chính sách của WebKit; lỗi đã sửa là ở tầng chuẩn hoá URL.
+- Build CI từ commit `615034e`.
