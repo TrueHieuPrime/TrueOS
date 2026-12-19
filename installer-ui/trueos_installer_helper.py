@@ -15,6 +15,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -214,6 +215,104 @@ def run_checked(argv: list[str], *, timeout: int = 120) -> str:
     return result.stdout.strip()
 
 
+RSYNC_PERCENT_RE = re.compile(r"(\d{1,3})%")
+# A full copy is ~11 GiB; on a healthy HDD that is minutes, but a dying disk can
+# take far longer. This is a last-resort guard, not the primary safety net.
+RSYNC_TIMEOUT_SECONDS = 4 * 60 * 60
+
+
+def parse_progress_percent(text: str) -> int | None:
+    """Return the percentage from an rsync ``--info=progress2`` line."""
+    match = RSYNC_PERCENT_RE.search(text or "")
+    if not match:
+        return None
+    try:
+        value = int(match.group(1))
+    except ValueError:
+        return None
+    if value < 0 or value > 100:
+        return None
+    return value
+
+
+def run_rsync_with_progress(
+    argv: list[str],
+    send: Callable[[dict[str, Any]], None],
+    *,
+    timeout: int = RSYNC_TIMEOUT_SECONDS,
+    interval: float = 2.0,
+) -> None:
+    """Run rsync and forward its progress percentage to the installer UI.
+
+    ``--info=progress2`` rewrites a single line using carriage returns, so the
+    stream is split on both ``\\r`` and ``\\n`` instead of read line by line.
+    Emitting an event at least every couple of seconds also keeps the UI's
+    progress-aware socket timeout satisfied during a long copy.
+    """
+    proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        argv,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    if proc.stdout is None:  # pragma: no cover - PIPE always provides stdout
+        raise RuntimeError("Không đọc được tiến độ sao chép.")
+
+    # read1() blocks while the child is silent, so the deadline is enforced by a
+    # watchdog thread rather than by checking the clock between reads.
+    timed_out = threading.Event()
+
+    def _kill_on_timeout() -> None:
+        timed_out.set()
+        proc.kill()
+
+    watchdog = threading.Timer(timeout, _kill_on_timeout)
+    watchdog.daemon = True
+    watchdog.start()
+
+    buffer = b""
+    last_emit = 0.0
+    last_percent = -1
+    try:
+        while True:
+            chunk = proc.stdout.read1(512)
+            if not chunk:
+                break
+            buffer += chunk
+            pieces = re.split(rb"[\r\n]", buffer)
+            buffer = pieces.pop()
+            for raw in pieces:
+                percent = parse_progress_percent(raw.decode("utf-8", "replace"))
+                if percent is None:
+                    continue
+                now = time.monotonic()
+                if percent == last_percent and now - last_emit < interval:
+                    continue
+                if now - last_emit < interval and percent < 100:
+                    continue
+                last_emit, last_percent = now, percent
+                emit(
+                    send,
+                    "progress",
+                    stage="copy",
+                    percent=percent,
+                    message=f"Đang sao chép hệ thống TrueOS offline… {percent}%",
+                )
+        code = proc.wait()
+    finally:
+        watchdog.cancel()
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        try:
+            proc.stdout.close()
+        except OSError:  # pragma: no cover - already closed
+            pass
+    if timed_out.is_set():
+        raise subprocess.TimeoutExpired(argv, timeout)
+    if code != 0:
+        raise subprocess.CalledProcessError(code, argv)
+
+
 def unmount_path(path: Path, attempts: int = 3) -> bool:
     """Detach a mount point, tolerating busy-loop races after rsync/chroot.
 
@@ -309,7 +408,26 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
             source_mount.mkdir()
             run_checked(["mount", "-o", "loop,ro", str(Path(pf["media"]) / "live/filesystem.squashfs"), str(source_mount)], timeout=60)
             source_mounted = True
-            run_checked(["rsync", "-aHAX", "--numeric-ids", "--delete", "--exclude=/dev/*", "--exclude=/proc/*", "--exclude=/sys/*", "--exclude=/run/*", "--exclude=/tmp/*", "--exclude=/mnt/*", "--exclude=/media/*", "--exclude=/boot/efi/*", f"{source_mount}/", f"{root}/"], timeout=900)
+            run_rsync_with_progress(
+                [
+                    "rsync",
+                    "-aHAX",
+                    "--numeric-ids",
+                    "--delete",
+                    "--info=progress2",
+                    "--exclude=/dev/*",
+                    "--exclude=/proc/*",
+                    "--exclude=/sys/*",
+                    "--exclude=/run/*",
+                    "--exclude=/tmp/*",
+                    "--exclude=/mnt/*",
+                    "--exclude=/media/*",
+                    "--exclude=/boot/efi/*",
+                    f"{source_mount}/",
+                    f"{root}/",
+                ],
+                send,
+            )
         finally:
             # Never let TemporaryDirectory.rmtree() run against a still-mounted
             # read-only SquashFS: that raises Errno 30 and masks the real error.

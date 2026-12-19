@@ -50,8 +50,11 @@ STAGE_FRACTIONS = {
 # Stages after which the target disk has already been erased/partitioned.
 DISK_TOUCHED_STAGES = frozenset({"disk", "mount", "copy", "kernel", "accounts", "bootloader"})
 
-# No event for this long means the backend is wedged, not merely slow.
-IDLE_TIMEOUT_SECONDS = 300
+# No event for this long means the backend is wedged, not merely slow. The copy
+# stage streams percentages every couple of seconds, and the longest genuinely
+# silent step (update-initramfs) is capped at 600 s in the helper, so 900 s of
+# total silence is a real problem rather than a slow machine.
+IDLE_TIMEOUT_SECONDS = 900
 # Absolute ceiling so a backend that keeps emitting events forever still ends.
 HARD_TIMEOUT_SECONDS = 3 * 60 * 60
 
@@ -142,7 +145,12 @@ class InstallerClient:
             return final
 
 
-def stage_fraction(stage: str | None, *, copy_elapsed: float | None = None) -> float | None:
+def stage_fraction(
+    stage: str | None,
+    *,
+    copy_elapsed: float | None = None,
+    copy_percent: int | float | None = None,
+) -> float | None:
     """Return the progress fraction for *stage*.
 
     Returns ``None`` for an unknown stage so callers can leave the bar alone.
@@ -154,9 +162,21 @@ def stage_fraction(stage: str | None, *, copy_elapsed: float | None = None) -> f
     base = STAGE_FRACTIONS.get(stage)
     if base is None:
         return None
+    if stage == "copy" and copy_percent is not None:
+        span_end = STAGE_FRACTIONS["kernel"]
+        ratio = max(0.0, min(1.0, float(copy_percent) / 100.0))
+        if ratio <= 0.0:
+            return base
+        if ratio >= 1.0:
+            return span_end
+        return base + (span_end - base) * ratio
     if stage == "copy" and copy_elapsed is not None:
         span_end = STAGE_FRACTIONS["kernel"]
         ratio = max(0.0, min(1.0, copy_elapsed / COPY_ESTIMATE_SECONDS))
+        if ratio <= 0.0:
+            return base
+        if ratio >= 1.0:
+            return span_end
         return base + (span_end - base) * ratio
     return base
 
@@ -235,4 +255,11 @@ class ProgressTracker:
         elapsed = None
         if self.stage == "copy" and self.copy_started_at is not None:
             elapsed = max(0.0, now - self.copy_started_at)
-        return str(message), stage_fraction(self.stage, copy_elapsed=elapsed), self.stage
+        percent = event.get("percent")
+        if not isinstance(percent, (int, float)):
+            percent = None
+        return (
+            str(message),
+            stage_fraction(self.stage, copy_elapsed=elapsed, copy_percent=percent),
+            self.stage,
+        )

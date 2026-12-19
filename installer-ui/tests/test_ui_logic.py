@@ -41,6 +41,24 @@ class StageFractionTests(unittest.TestCase):
             logic.STAGE_FRACTIONS["copy"],
         )
 
+    def test_copy_percent_takes_priority_over_elapsed(self):
+        start = logic.STAGE_FRACTIONS["copy"]
+        end = logic.STAGE_FRACTIONS["kernel"]
+        self.assertEqual(logic.stage_fraction("copy", copy_percent=0), start)
+        self.assertEqual(logic.stage_fraction("copy", copy_percent=100), end)
+        half = logic.stage_fraction("copy", copy_percent=50, copy_elapsed=999)
+        self.assertAlmostEqual(half, start + (end - start) / 2, places=6)
+
+    def test_copy_percent_is_clamped(self):
+        self.assertEqual(
+            logic.stage_fraction("copy", copy_percent=-5),
+            logic.STAGE_FRACTIONS["copy"],
+        )
+        self.assertEqual(
+            logic.stage_fraction("copy", copy_percent=250),
+            logic.STAGE_FRACTIONS["kernel"],
+        )
+
 
 class DiskTouchedTests(unittest.TestCase):
     def test_stages_after_partitioning_count_as_touched(self):
@@ -113,6 +131,17 @@ class ProgressTrackerTests(unittest.TestCase):
         self.assertEqual(stage, "copy")
         self.assertEqual(message, "vẫn đang chép")
         self.assertIsNotNone(fraction)
+
+    def test_percent_from_backend_drives_the_fraction(self):
+        tracker = logic.ProgressTracker()
+        _, fraction, _ = tracker.on_event(
+            {"stage": "copy", "message": "Đang sao chép 50%", "percent": 50}, now=10.0
+        )
+        self.assertAlmostEqual(
+            fraction,
+            logic.stage_fraction("copy", copy_percent=50),
+            places=6,
+        )
 
 
 class TimeoutPolicyTests(unittest.TestCase):

@@ -107,6 +107,12 @@ class InstallTargetFlowTests(unittest.TestCase):
                     passwd.write_text("\n".join(kept) + "\n", encoding="utf-8")
                 return ""
 
+            def fake_rsync(argv, send, **kwargs):
+                # The copy stage streams percentages so the UI can show real
+                # progress and keep its idle timeout satisfied.
+                commands.append(list(argv))
+                send({"event": "progress", "stage": "copy", "percent": 42, "message": "copy 42%"})
+
             disks = [{"path": "/dev/sdz", "name": "sdz", "size": 1_000_000, "model": "FakeDisk", "type": "disk"}]
             events: list[dict] = []
 
@@ -117,6 +123,7 @@ class InstallTargetFlowTests(unittest.TestCase):
                     mock.patch.object(helper, "TARGET_ROOT", target), \
                     mock.patch.object(helper, "run_checked", side_effect=record), \
                     mock.patch.object(helper, "run_command", side_effect=record), \
+                    mock.patch.object(helper, "run_rsync_with_progress", side_effect=fake_rsync), \
                     mock.patch.object(helper, "chroot_run", side_effect=fake_chroot), \
                     mock.patch.object(helper.time, "sleep"):
                 result = helper.install_target({
@@ -139,6 +146,11 @@ class InstallTargetFlowTests(unittest.TestCase):
             rsync = [c for c in commands if c and c[0] == "rsync"]
             self.assertEqual(len(rsync), 1)
             self.assertIn("--numeric-ids", rsync[0])
+            self.assertIn("--info=progress2", rsync[0])
+            self.assertTrue(
+                any(e.get("stage") == "copy" and e.get("percent") == 42 for e in events),
+                "progress events from the copy stage must reach the UI",
+            )
             self.assertTrue((target / "etc/hostname").read_text(encoding="utf-8").strip() == "trueos-lab")
             fstab = (target / "etc/fstab").read_text(encoding="utf-8")
             self.assertIn("LABEL=TRUEOS_ROOT", fstab)
@@ -212,6 +224,7 @@ class InstallTargetFlowTests(unittest.TestCase):
                     mock.patch.object(helper, "TARGET_ROOT", target), \
                     mock.patch.object(helper, "run_checked", side_effect=record), \
                     mock.patch.object(helper, "run_command", side_effect=record), \
+                    mock.patch.object(helper, "run_rsync_with_progress", side_effect=lambda argv, send, **kw: commands.append(list(argv))), \
                     mock.patch.object(helper, "chroot_run", side_effect=fake_chroot), \
                     mock.patch.object(helper.time, "sleep"):
                 with self.assertRaisesRegex(RuntimeError, release):
