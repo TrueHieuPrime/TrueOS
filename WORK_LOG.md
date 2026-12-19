@@ -392,3 +392,18 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Ghi nhận hành vi (đúng bảo mật, cần biết khi dùng IDE làm shell): service chỉ ghi được trong
   `/opt/trueos/edu-store-web/.runtime`; `/tmp` là private tmpfs.
 - Không đổi mã sản phẩm (test-only) → không cần build.
+
+## Phiên 2026-12-20 (sáng, tiếp 7) — B1: popup mở nhưng TRỐNG
+
+- Thử B1 trên bản cài `d93ee04` bằng cách mở preview (`/desktop#browser`) rồi click link
+  `target="_blank"` ("Wikipedia tiếng Việt"): **một cửa sổ mới xuất hiện nhưng trống** —
+  thanh địa chỉ rơi về placeholder, không nạp URL. Đây là lỗi thật của B1 (popup mở nhưng
+  không có nội dung), không chỉ là "không mở".
+- Sửa `on_create` trong `iso-builder/assets/trueos-browser.py`: lấy
+  `navigation_action.get_request().get_uri()` và truyền vào `build_window(...)` để nạp URL;
+  nếu không có request thì vẫn mở cửa sổ trống (không crash).
+- Test: thêm contract test pin hành vi (`get_request()`/`get_uri()`/`build_window(..., uri, ...)`);
+  `iso-builder/tests` = **16 test PASS**.
+- Ghi chú thêm (đã thử): `.runtime` là 0700 và `/dev/shm` bị cô lập → IDE **không thể** đưa file
+  sang phiên desktop; ghi ở `NOTES-vnc-harness-limits.md`.
+- Build CI từ commit `acc222a` (cần ISO mới để thấy popup có nội dung).
