@@ -127,6 +127,56 @@ class BootReadinessTests(unittest.TestCase):
             (root / "boot/grub/grub.cfg").unlink()
             self.assertTrue(any("grub.cfg" in issue for issue in helper.boot_readiness_errors(root, self.RELEASE)))
 
+
+class UsabilityWarningTests(unittest.TestCase):
+    """Warnings must never block an install, but they must be accurate."""
+
+    def _root(self, tmp: pathlib.Path) -> pathlib.Path:
+        (tmp / "etc/systemd/system/multi-user.target.wants").mkdir(parents=True, exist_ok=True)
+        (tmp / "etc/systemd/system/multi-user.target.wants/trueos-store.service").write_text("x", encoding="utf-8")
+        (tmp / "etc").mkdir(parents=True, exist_ok=True)
+        (tmp / "etc/passwd").write_text("root:x:0:0:root:/root:/bin/bash\nminhanh:x:1000:1000::/home/minhanh:/bin/bash\n", encoding="utf-8")
+        (tmp / "home/minhanh").mkdir(parents=True, exist_ok=True)
+        (tmp / "etc/lightdm/lightdm.conf.d").mkdir(parents=True, exist_ok=True)
+        (tmp / "etc/lightdm/lightdm.conf.d/99-trueos-installed.conf").write_text(
+            "[Seat:*]\nautologin-user=minhanh\n", encoding="utf-8"
+        )
+        return tmp
+
+    def test_complete_system_has_no_warnings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(pathlib.Path(tmp))
+            self.assertEqual(helper.usability_warnings(root, "minhanh", True), [])
+
+    def test_missing_store_unit_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(pathlib.Path(tmp))
+            (root / "etc/systemd/system/multi-user.target.wants/trueos-store.service").unlink()
+            warnings = helper.usability_warnings(root, "minhanh", True)
+            self.assertTrue(any("Store" in w for w in warnings))
+
+    def test_missing_user_and_home_are_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(pathlib.Path(tmp))
+            warnings = helper.usability_warnings(root, "someoneelse", True)
+            self.assertTrue(any("passwd" in w for w in warnings))
+            self.assertTrue(any("/home/someoneelse" in w for w in warnings))
+
+    def test_autologin_mismatch_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(pathlib.Path(tmp))
+            (root / "etc/lightdm/lightdm.conf.d/99-trueos-installed.conf").write_text(
+                "[Seat:*]\nautologin-user=other\n", encoding="utf-8"
+            )
+            warnings = helper.usability_warnings(root, "minhanh", True)
+            self.assertTrue(any("autologin" in w for w in warnings))
+
+    def test_autologin_check_is_skipped_when_disabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(pathlib.Path(tmp))
+            (root / "etc/lightdm/lightdm.conf.d/99-trueos-installed.conf").unlink()
+            self.assertEqual(helper.usability_warnings(root, "minhanh", False), [])
+
     def test_display_name_and_password(self):
         self.assertEqual(helper.validate_display_name("  Nguyễn   An  "), "Nguyễn An")
         with self.assertRaises(ValueError):
@@ -180,7 +230,17 @@ class InstallTargetFlowTests(unittest.TestCase):
                 script = target / "etc/grub.d" / obsolete
                 script.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
                 script.chmod(0o755)
-            (target / "etc/passwd").write_text("root:x:0:0:root:/root:/bin/bash\ntrueos-live:x:1000:1000::/home/trueos-live:/bin/bash\n", encoding="utf-8")
+            (target / "etc/passwd").write_text(
+                "root:x:0:0:root:/root:/bin/bash\n"
+                "trueos-live:x:1000:1000::/home/trueos-live:/bin/bash\n"
+                "minhanh:x:1000:1000::/home/minhanh:/bin/bash\n",
+                encoding="utf-8",
+            )
+            (target / "home/minhanh").mkdir(parents=True, exist_ok=True)
+            (target / "etc/systemd/system/multi-user.target.wants").mkdir(parents=True, exist_ok=True)
+            (target / "etc/systemd/system/multi-user.target.wants/trueos-store.service").write_text(
+                "[Unit]\nDescription=TrueOS Store\n", encoding="utf-8"
+            )
             # The final readiness gate requires these, exactly like a real
             # grub-install/update-initramfs run would leave them behind.
             (target / "etc/os-release").write_text("ID=trueos\nNAME=TrueOS\n", encoding="utf-8")
@@ -256,6 +316,7 @@ class InstallTargetFlowTests(unittest.TestCase):
                 result["verified"],
                 ["os-release", "initramfs", "grub.cfg", "fstab", "efi-loader"],
             )
+            self.assertEqual(result["warnings"], [])
 
             mounts = [c for c in commands if c and c[0] == "mount"]
             self.assertTrue(any("filesystem.squashfs" in " ".join(m) for m in mounts))

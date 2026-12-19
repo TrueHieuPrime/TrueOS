@@ -7,6 +7,7 @@ trueos_installer_helper.py over the installer-only UNIX socket.
 from __future__ import annotations
 
 import re
+import subprocess
 import threading
 import time
 from typing import Any
@@ -38,6 +39,7 @@ class InstallerWindow(Gtk.Window):
         self.set_position(Gtk.WindowPosition.CENTER)
         self.client = InstallerClient()
         self.disks: list[dict[str, Any]] = []
+        self._finished = False
         css = Gtk.CssProvider()
         css.load_from_path('/usr/lib/trueos-installer/trueos-installer.css')
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -186,6 +188,10 @@ class InstallerWindow(Gtk.Window):
         return False
 
     def install(self, *_args: Any) -> None:
+        if self._finished:
+            # After a successful install the same button becomes "restart".
+            self.restart()
+            return
         index = self.disk_combo.get_active()
         if index < 0 or index >= len(self.disks):
             self.set_status("Hãy chọn một ổ đĩa.")
@@ -228,9 +234,12 @@ class InstallerWindow(Gtk.Window):
         if result.get("ok"):
             verified = result.get("verified") or []
             detail = f" Đã kiểm tra: {', '.join(verified)}." if verified else ""
-            self.set_status("Cài đặt hoàn tất. Bạn có thể khởi động lại máy." + detail, 1.0)
-            self.install_button.set_sensitive(False)
-            self.install_button.set_label("Đã cài xong")
+            warnings = result.get("warnings") or []
+            warn = (" Lưu ý: " + "; ".join(warnings) + ".") if warnings else ""
+            self.set_status("Cài đặt hoàn tất. Bạn có thể khởi động lại máy." + detail + warn, 1.0)
+            self._finished = True
+            self.install_button.set_sensitive(True)
+            self.install_button.set_label("Khởi động lại máy")
             return False
 
         error = exc if exc is not None else RuntimeError(str(result.get("error") or "Lỗi không xác định"))
@@ -242,6 +251,28 @@ class InstallerWindow(Gtk.Window):
         self.install_button.set_label("Thử cài lại")
         self.set_status(message)
         return False
+
+    def restart(self) -> None:
+        self.install_button.set_sensitive(False)
+        self.set_status("Đang khởi động lại máy…", 1.0)
+        try:
+            proc = subprocess.run(
+                ["systemctl", "reboot"],
+                check=False,
+                timeout=20,
+                capture_output=True,
+                text=True,
+            )
+            if proc.returncode != 0:
+                detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+                raise RuntimeError(detail[0] if detail else f"systemctl trả mã {proc.returncode}")
+        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+            self.install_button.set_sensitive(True)
+            self.set_status(
+                f"Không tự khởi động lại được ({exc}). "
+                "Hãy khởi động lại máy bằng menu hệ thống hoặc nút nguồn.",
+                1.0,
+            )
 
 
 def main() -> None:

@@ -485,6 +485,31 @@ def boot_readiness_errors(root: Path, release: str) -> list[str]:
     return issues
 
 
+def usability_warnings(root: Path, username: str, autologin: bool) -> list[str]:
+    """Advisory checks for a system that boots but may not be pleasant to use.
+
+    These never block the install: a missing store unit or autologin entry is
+    worth telling the user about, but the machine still starts.
+    """
+    warnings: list[str] = []
+    wants = root / "etc/systemd/system/multi-user.target.wants/trueos-store.service"
+    if not (wants.is_file() or wants.is_symlink()):
+        warnings.append("TrueOS Store chưa được bật (thiếu wants/trueos-store.service)")
+    passwd = root / "etc/passwd"
+    passwd_text = passwd.read_text(encoding="utf-8", errors="replace") if passwd.is_file() else ""
+    if not re.search(rf"^{re.escape(username)}:", passwd_text, re.MULTILINE):
+        warnings.append(f"không thấy tài khoản “{username}” trong /etc/passwd")
+    home = root / "home" / username
+    if not home.is_dir():
+        warnings.append(f"thiếu thư mục /home/{username}")
+    if autologin:
+        cfg = root / "etc/lightdm/lightdm.conf.d/99-trueos-installed.conf"
+        cfg_text = cfg.read_text(encoding="utf-8", errors="replace") if cfg.is_file() else ""
+        if f"autologin-user={username}" not in cfg_text:
+            warnings.append(f"autologin chưa trỏ tới “{username}”")
+    return warnings
+
+
 def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
     if not installer_mode():
         raise PermissionError("Installer chỉ được phép chạy với trueos.installer=1.")
@@ -656,6 +681,9 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
                 + "; ".join(issues)
                 + ". Hãy chạy lại trình cài đặt."
             )
+        warnings = usability_warnings(root, username, autologin)
+        for warning in warnings:
+            emit(send, "progress", stage="complete", message=f"Cảnh báo: {warning}")
         emit(send, "progress", stage="complete", message="Cài đặt hoàn tất.")
         return {
             "ok": True,
@@ -665,6 +693,7 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
             "admin": admin,
             "autologin": autologin,
             "verified": ["os-release", "initramfs", "grub.cfg", "fstab", "efi-loader"],
+            "warnings": warnings,
         }
     finally:
         if source_mount:
