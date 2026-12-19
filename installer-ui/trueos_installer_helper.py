@@ -458,6 +458,33 @@ def target_size_error(size_bytes: int | float | None) -> str | None:
     return None
 
 
+def boot_readiness_errors(root: Path, release: str) -> list[str]:
+    """Return the reasons the freshly written system might not boot.
+
+    "Installation complete" must mean the machine can actually start, so the
+    final gate checks the pieces GRUB/the kernel read at boot: the initramfs,
+    the fstab root entry, os-release, grub.cfg and an EFI loader.
+    """
+    issues: list[str] = []
+    if not (root / "etc/os-release").is_file():
+        issues.append("thiếu /etc/os-release")
+    initrd = root / "boot" / f"initrd.img-{release}"
+    if not initrd.is_file() or initrd.stat().st_size == 0:
+        issues.append(f"thiếu hoặc rỗng /boot/initrd.img-{release}")
+    grub_cfg = root / "boot/grub/grub.cfg"
+    if not grub_cfg.is_file() or not grub_cfg.read_text(encoding="utf-8", errors="replace").strip():
+        issues.append("thiếu /boot/grub/grub.cfg")
+    fstab = root / "etc/fstab"
+    fstab_text = fstab.read_text(encoding="utf-8", errors="replace") if fstab.is_file() else ""
+    if "TRUEOS_ROOT" not in fstab_text:
+        issues.append("thiếu mục root (TRUEOS_ROOT) trong /etc/fstab")
+    efi_dir = root / "boot/efi/EFI"
+    has_efi = efi_dir.is_dir() and any(p.suffix.lower() == ".efi" for p in efi_dir.rglob("*"))
+    if not has_efi:
+        issues.append("không thấy EFI loader trong /boot/efi/EFI")
+    return issues
+
+
 def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
     if not installer_mode():
         raise PermissionError("Installer chỉ được phép chạy với trueos.installer=1.")
@@ -621,8 +648,24 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
         grub_text = grub_cfg.read_text(encoding="utf-8", errors="replace") if grub_cfg.is_file() else ""
         if f"/boot/vmlinuz-{release}" not in grub_text or "6.12.20-amd64-desktop-rolling" in grub_text:
             raise RuntimeError("grub.cfg không trỏ đúng nhân 6.6 LTS đã cài hoặc còn menu nhân stock 6.12.")
+        issues = boot_readiness_errors(root, release)
+        if issues:
+            # Never report success for a system that cannot start.
+            raise RuntimeError(
+                "Cài đặt đã ghi xong nhưng hệ thống có thể không khởi động được: "
+                + "; ".join(issues)
+                + ". Hãy chạy lại trình cài đặt."
+            )
         emit(send, "progress", stage="complete", message="Cài đặt hoàn tất.")
-        return {"ok": True, "device": device, "username": username, "display_name": display, "admin": admin, "autologin": autologin}
+        return {
+            "ok": True,
+            "device": device,
+            "username": username,
+            "display_name": display,
+            "admin": admin,
+            "autologin": autologin,
+            "verified": ["os-release", "initramfs", "grub.cfg", "fstab", "efi-loader"],
+        }
     finally:
         if source_mount:
             unmount_path(source_mount)

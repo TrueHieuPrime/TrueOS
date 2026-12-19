@@ -66,6 +66,67 @@ class TargetSizeGuardTests(unittest.TestCase):
                 }, lambda _e: None)
         self.assertEqual(commands, [], "no partitioning tool may run on a disk that is too small")
 
+
+class BootReadinessTests(unittest.TestCase):
+    """`ok: True` must mean the installed system can actually start."""
+
+    RELEASE = "6.6.84-amd64-desktop-hwe"
+
+    def _write_complete_root(self, root: pathlib.Path) -> None:
+        (root / "etc").mkdir(parents=True, exist_ok=True)
+        (root / "etc/os-release").write_text("ID=trueos\n", encoding="utf-8")
+        (root / "etc/fstab").write_text("LABEL=TRUEOS_ROOT / ext4 defaults 0 1\n", encoding="utf-8")
+        (root / "boot/grub").mkdir(parents=True, exist_ok=True)
+        (root / "boot/grub/grub.cfg").write_text("menuentry 'TrueOS' {}\n", encoding="utf-8")
+        (root / "boot").mkdir(parents=True, exist_ok=True)
+        (root / f"boot/initrd.img-{self.RELEASE}").write_bytes(b"initrd")
+        (root / "boot/efi/EFI/TrueOS").mkdir(parents=True, exist_ok=True)
+        (root / "boot/efi/EFI/TrueOS/grubx64.efi").write_bytes(b"efi")
+
+    def test_complete_tree_has_no_issues(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            self._write_complete_root(root)
+            self.assertEqual(helper.boot_readiness_errors(root, self.RELEASE), [])
+
+    def test_missing_os_release_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            self._write_complete_root(root)
+            (root / "etc/os-release").unlink()
+            self.assertIn("thiếu /etc/os-release", helper.boot_readiness_errors(root, self.RELEASE))
+
+    def test_empty_initramfs_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            self._write_complete_root(root)
+            (root / f"boot/initrd.img-{self.RELEASE}").write_bytes(b"")
+            issues = helper.boot_readiness_errors(root, self.RELEASE)
+            self.assertTrue(any("initrd.img" in issue and "rỗng" in issue for issue in issues))
+
+    def test_missing_fstab_root_entry_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            self._write_complete_root(root)
+            (root / "etc/fstab").write_text("# empty\n", encoding="utf-8")
+            self.assertTrue(any("fstab" in issue for issue in helper.boot_readiness_errors(root, self.RELEASE)))
+
+    def test_missing_efi_loader_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            self._write_complete_root(root)
+            for item in (root / "boot/efi/EFI").rglob("*"):
+                if item.is_file():
+                    item.unlink()
+            self.assertTrue(any("EFI loader" in issue for issue in helper.boot_readiness_errors(root, self.RELEASE)))
+
+    def test_missing_grub_cfg_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            self._write_complete_root(root)
+            (root / "boot/grub/grub.cfg").unlink()
+            self.assertTrue(any("grub.cfg" in issue for issue in helper.boot_readiness_errors(root, self.RELEASE)))
+
     def test_display_name_and_password(self):
         self.assertEqual(helper.validate_display_name("  Nguyễn   An  "), "Nguyễn An")
         with self.assertRaises(ValueError):
@@ -120,6 +181,11 @@ class InstallTargetFlowTests(unittest.TestCase):
                 script.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
                 script.chmod(0o755)
             (target / "etc/passwd").write_text("root:x:0:0:root:/root:/bin/bash\ntrueos-live:x:1000:1000::/home/trueos-live:/bin/bash\n", encoding="utf-8")
+            # The final readiness gate requires these, exactly like a real
+            # grub-install/update-initramfs run would leave them behind.
+            (target / "etc/os-release").write_text("ID=trueos\nNAME=TrueOS\n", encoding="utf-8")
+            (target / "boot/efi/EFI/TrueOS").mkdir(parents=True, exist_ok=True)
+            (target / "boot/efi/EFI/TrueOS/grubx64.efi").write_bytes(b"efi-loader")
             (target / "usr/share/xsessions").mkdir(parents=True)
             (target / "usr/share/xsessions/dde-x11.desktop").write_text("[Desktop Entry]\nName=deepin\n", encoding="utf-8")
 
@@ -186,6 +252,10 @@ class InstallTargetFlowTests(unittest.TestCase):
 
             self.assertTrue(result["ok"])
             self.assertEqual(result["username"], "minhanh")
+            self.assertEqual(
+                result["verified"],
+                ["os-release", "initramfs", "grub.cfg", "fstab", "efi-loader"],
+            )
 
             mounts = [c for c in commands if c and c[0] == "mount"]
             self.assertTrue(any("filesystem.squashfs" in " ".join(m) for m in mounts))

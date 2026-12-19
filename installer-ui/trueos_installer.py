@@ -226,7 +226,9 @@ class InstallerWindow(Gtk.Window):
 
     def finish(self, result: dict[str, Any], exc: BaseException | None = None, stage: str | None = None) -> bool:
         if result.get("ok"):
-            self.set_status("Cài đặt hoàn tất. Bạn có thể khởi động lại máy.", 1.0)
+            verified = result.get("verified") or []
+            detail = f" Đã kiểm tra: {', '.join(verified)}." if verified else ""
+            self.set_status("Cài đặt hoàn tất. Bạn có thể khởi động lại máy." + detail, 1.0)
             self.install_button.set_sensitive(False)
             self.install_button.set_label("Đã cài xong")
             return False
