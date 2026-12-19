@@ -294,3 +294,14 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Chi tiết: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\FIX-2026-12-19.md`.
 - CHƯA làm: rebuild ISO, retest VM (cài thật/APT/Wine/installer), chạy GTK thật cho `trueos-browser.py` (B1/B2 mới ở mức `py_compile`), và quyết định C1 (calculator native vs preview). VM `installer-test-000ee85.qcow2` KHÔNG bị đụng vào. KHÔNG sửa/đổi `.github/workflows`. Yêu cầu user nếu muốn tiếp: rebuild ISO + retest toàn bộ.
 - Preview desktop (bổ sung sau): thêm dòng "CHẾ ĐỘ MÔ PHỎNG" ngay trong cửa sổ Focus và tooltip + nhãn "Focus (mô phỏng)" cho badge tray. Chi tiết đầy đủ từng mục audit: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\FIX-2026-12-19.md`.
+
+## Phiên 2026-12-19 (tối) — Rebuild ISO + retest trên ISO mới
+
+- Commit `b9f30b4` (12 file sửa, KHÔNG gồm `.github/workflows`) và `386b6e7` (sửa mirror builder) đã **push** theo yêu cầu của chủ repo. File workflow vẫn để nguyên modified, không đưa vào commit.
+- Build CI lần 1 (`50489490360`) **fail**: mirror `edge.kernel.org` ~30 KB/s → tải 99 MB/5289 MiB trong 57 phút → timeout 60 phút.
+- Đã sửa `iso-builder/build_deepin_iso.sh`: default mirror → `mirrors.nju.edu.cn`; `EXPECTED_ISO_BYTES` 5559128064 → 5546303488 (upstream phát hành lại ISO 23.1). Build CI lần 2 (`50495559264`) **success**.
+- ISO tải về: 5,779,243,008 B, **SHA-256 MATCH** (`76d6aa72…b6a894`), lưu `D:\TrueEdu-ISO\run-50495559264\`.
+- Retest ISO mới (QEMU TCG, không KVM/WHPX): boot live **PASS**; trong ISO có `focus-guard` mới (680,072 B, `enforcement:"simulate"` + `ended`), `store.js` có `foldVi` (3), `server.py` 42,868 B khớp repo, preview 81,403 B đúng chỗ.
+- **Installer chạy được nhưng không hoàn tất dưới TCG**: `sock.settimeout(900)` bị vượt (rsync ~11 MB/s) → "Cài đặt thất bại: timed out", đĩa ghi dở 11.2 GiB, không boot. Đây là giới hạn môi trường giả lập, nhưng lộ điểm cần cải thiện: timeout không kèm cảnh báo đĩa đã ghi dở.
+- Chi tiết + bằng chứng: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\NOTES-rebuild-retest-2026-12-19.md` và mục 23 của `FIX-2026-12-19.md`.
+- CHƯA làm được: boot hệ thống **đã cài** từ ISO mới; kiểm B1/B2 bằng GTK thật; quyết định C1.
