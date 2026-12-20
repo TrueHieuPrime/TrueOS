@@ -126,3 +126,53 @@ body[data-theme="light"] {
 
   color-scheme: light;
 }
+
+/* ==========================================================================
+   Design pass 2026-12-20 — một thang chữ, một thang khoảng, một vòng focus
+   Mục tiêu: bỏ các cỡ chữ lẻ (11.5/12.5/13.5px), tăng tương phản chữ phụ,
+   và cho mọi điều khiển cùng một trạng thái focus nhìn thấy được.
+   ========================================================================== */
+
+:root,
+body[data-theme="dark"] {
+  /* Type scale (2 bước nhỏ, 4 bước lớn — dùng đúng thang này, không tự đặt) */
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 26px;
+  --fs-3xl: 32px;
+  --lh-tight: 1.2;
+  --lh-snug: 1.35;
+  --lh-body: 1.55;
+
+  /* Spacing scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 48px;
+
+  /* Motion + focus */
+  --dur: 140ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --ring: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent);
+
+  /* Chữ phụ phải đủ tương phản AA trên --sheet (#202226): #8a919e ≈ 4.8:1 */
+  --ink-faint: #8a919e;
+}
+
+body[data-theme="light"] {
+  --ink-faint: #667085;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0ms;
+  }
+}

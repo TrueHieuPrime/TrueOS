@@ -1264,3 +1264,514 @@ body[data-theme="light"] .hero {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   Design pass 2026-12-20 — TrueOS Store
+   Hướng: "directory — index beside a record". Danh mục bên trái là chỉ mục,
+   danh sách ở giữa, hồ sơ ứng dụng mở bên phải. Một thang chữ, một thang
+   khoảng, một kiểu focus; bỏ chữ in hoa giãn cách và hiệu ứng trang trí.
+   ========================================================================== */
+
+body {
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+
+/* ---------- Chỉ mục (sidebar) ---------- */
+.nav-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-faint);
+  margin: var(--sp-4) 0 var(--sp-1);
+}
+
+.nav-btn {
+  min-height: 34px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--ink-soft);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+
+.nav-btn:hover {
+  background: var(--sheet-hover);
+  color: var(--ink);
+}
+
+/* Mục đang xem: nền nhạt + gạch nhấn bên trái + chữ đậm (không chỉ dựa vào màu) */
+.nav-btn[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.nav-btn svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.9;
+}
+
+.count-pill {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-btn[aria-current="page"] .count-pill {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.brand-text strong {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+
+.brand-text span {
+  font-size: var(--fs-2xs);
+  color: var(--ink-faint);
+}
+
+.theme-toggle {
+  min-height: 32px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+}
+
+.sidebar-note {
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-snug);
+  color: var(--ink-faint);
+}
+
+/* ---------- Thanh tìm kiếm ---------- */
+.search-wrap {
+  height: 40px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+.search-wrap:hover {
+  border-color: var(--rule-strong);
+}
+
+.search-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.search-wrap input {
+  font-size: var(--fs-sm);
+}
+
+/* ---------- Bộ lọc ---------- */
+.chip {
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--rule);
+  background: transparent;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--ink-soft);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+
+.chip:hover {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ---------- Mở đầu ---------- */
+.hero {
+  padding: var(--sp-6) 0 var(--sp-4);
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.hero h1,
+#viewTitle {
+  margin: var(--sp-2) 0 var(--sp-1);
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-tight);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+#viewSubtitle,
+.hero p {
+  max-width: 58ch;
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  color: var(--ink-soft);
+}
+
+.hero-pill {
+  height: 34px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+.hero-pill.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.hero-pill.primary:hover {
+  background: var(--accent-hover);
+}
+
+.hero-pill.ghost {
+  border: 1px solid var(--rule);
+  color: var(--ink-soft);
+}
+
+.hero-pill.ghost:hover {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+/* ---------- Bộ chọn nhanh ---------- */
+.quick-pack {
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  background: var(--sheet);
+  padding: var(--sp-3);
+  gap: var(--sp-3);
+  text-align: left;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+
+.quick-pack:hover {
+  border-color: var(--rule-strong);
+  background: var(--sheet-hover);
+}
+
+.quick-pack-text strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.quick-pack-text span {
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+}
+
+/* ---------- Danh sách ứng dụng ---------- */
+.cards-grid {
+  gap: var(--sp-3);
+}
+
+.app-card {
+  padding: var(--sp-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  background: var(--sheet);
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+
+.app-card:hover {
+  border-color: var(--rule-strong);
+  background: var(--sheet-hover);
+  box-shadow: var(--shadow-1);
+}
+
+/* Đã chọn: viền + nhãn chữ, không chỉ đổi màu nền */
+.app-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.app-name {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  letter-spacing: -0.005em;
+}
+
+.app-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+  color: var(--ink-soft);
+}
+
+.app-meta {
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ---------- Nút ---------- */
+.btn {
+  height: 36px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+
+.btn:hover {
+  background: var(--sheet-hover);
+  border-color: var(--rule-strong);
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-ghost {
+  background: transparent;
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-sm);
+  color: var(--ink-soft);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.icon-btn:hover {
+  background: var(--sheet-hover);
+  color: var(--ink);
+}
+
+/* ---------- Hồ sơ ứng dụng (drawer) ---------- */
+.drawer {
+  width: min(460px, 100vw);
+  background: var(--paper);
+  border-left: 1px solid var(--rule);
+  box-shadow: var(--shadow-3);
+}
+
+.drawer-header {
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.drawer-header h3 {
+  font-size: var(--fs-xl);
+  line-height: var(--lh-tight);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+#dBody {
+  padding: var(--sp-5);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+  color: var(--ink-soft);
+}
+
+#dBody h4 {
+  margin: var(--sp-5) 0 var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink-faint);
+}
+
+#dFooter {
+  padding: var(--sp-4) var(--sp-5);
+  border-top: 1px solid var(--rule);
+}
+
+.panel-box {
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  background: var(--sheet);
+  padding: var(--sp-4);
+}
+
+.log-box {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-soft);
+  padding: var(--sp-3);
+}
+
+/* ---------- Thanh giỏ cài đặt ---------- */
+#cartbar {
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-md);
+  background: var(--tray);
+  color: var(--on-tray);
+  box-shadow: var(--shadow-2);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.cart-info strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.cart-info span {
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Trạng thái nhìn thấy được cho bàn phím ---------- */
+.nav-btn:focus-visible,
+.chip:focus-visible,
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.hero-pill:focus-visible,
+.quick-pack:focus-visible,
+.app-card:focus-visible,
+.theme-toggle:focus-visible,
+a.nav-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+  }
+}
+
+/* ---------- Specificity pass: buộc thang chữ áp lên các rule gốc ---------- */
+.app-card .app-name,
+.cards-grid .app-name {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+}
+
+.app-card .app-desc,
+.cards-grid .app-desc {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+  color: var(--ink-soft);
+}
+
+.app-card .app-meta,
+.cards-grid .app-meta {
+  font-size: var(--fs-xs);
+  color: var(--ink-soft);
+}
+
+.app-card .app-badges .badge,
+.app-badges .badge {
+  font-size: var(--fs-2xs);
+  padding: 2px var(--sp-2);
+}
+
+.drawer .drawer-header h3,
+.drawer #dTitle {
+  font-size: var(--fs-xl);
+  line-height: var(--lh-tight);
+}
+
+/* Chữ phụ trên thanh giỏ cần đủ tương phản trên nền tray (#2a2d34) */
+.cart-info span,
+#cartbar .cart-info span {
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+}
+
+#cartbar .cart-info strong {
+  font-size: var(--fs-sm);
+}
+
+.cartbar-actions .btn {
+  height: 32px;
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-xs);
+}
+
+.app-card .app-title,
+.cards-grid .app-title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  letter-spacing: -0.005em;
+}
+
+/* Media query gốc dùng .sidebar .nav-btn (0,2,0) — cần cùng mức để thắng */
+.sidebar .nav-btn,
+.sidebar .theme-toggle,
+.sidebar .sidebar-note {
+  font-size: var(--fs-sm);
+}
+
+.sidebar .nav-label,
+.sidebar .brand-text span {
+  font-size: var(--fs-xs);
+}
+
+.sidebar .count-pill {
+  font-size: var(--fs-2xs);
+}

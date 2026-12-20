@@ -1,7 +1,126 @@
-.trueos-installer-root { background: #111317; color: #f3f5f8; }
-.title { font-size: 30px; font-weight: 700; color: #f3f5f8; }
-.subtitle { font-size: 15px; color: #9ca3b0; }
-.section-title { font-size: 17px; font-weight: 700; color: #2ca7f8; }
-.warning { color: #fbbf24; background: #2b2412; padding: 14px; border-radius: 8px; }
-entry, combobox, button { min-height: 38px; }
-button.suggested-action { background: #2ca7f8; color: #07111c; font-weight: 700; }
+/* TrueOS Installer — GTK3 theme (design pass 2026-12-20)
+   Cùng hệ màu với TrueOS Store: nền #17181b, bề mặt #202226, viền #2d3038,
+   một màu nhấn #2ca7f8. Chỉ dùng thuộc tính GTK3 CSS hỗ trợ. */
+
+.trueos-installer-root {
+  background-color: #17181b;
+  color: #f3f5f8;
+  font-family: "Google Sans", "Be Vietnam Pro", "Noto Sans", sans-serif;
+  font-size: 14px;
+}
+
+/* ---------- Thang chữ ---------- */
+.title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #f3f5f8;
+  margin-bottom: 4px;
+}
+
+.subtitle {
+  font-size: 14px;
+  color: #9ca3b0;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #2ca7f8;
+  margin-top: 8px;
+}
+
+.warning {
+  color: #f4b740;
+  background-color: #2b2412;
+  border: 1px solid #4a3a14;
+  padding: 14px 16px;
+  border-radius: 10px;
+}
+
+/* ---------- Điều khiển ---------- */
+entry {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #2d3038;
+  background-color: #202226;
+  color: #f3f5f8;
+}
+
+entry:focus {
+  border-color: #2ca7f8;
+  box-shadow: 0 0 0 3px rgba(44, 167, 248, 0.18);
+}
+
+combobox button {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #2d3038;
+  background-color: #202226;
+  color: #f3f5f8;
+}
+
+button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid #2d3038;
+  background-color: #262a31;
+  color: #f3f5f8;
+  font-weight: 600;
+}
+
+button:hover {
+  background-color: #2f343d;
+  border-color: #3d424d;
+}
+
+button:disabled {
+  opacity: 0.55;
+}
+
+button.suggested-action {
+  background-color: #2ca7f8;
+  border-color: transparent;
+  color: #08131e;
+  font-weight: 700;
+}
+
+button.suggested-action:hover {
+  background-color: #4bb6fb;
+}
+
+button.destructive-action {
+  color: #f87171;
+}
+
+checkbutton {
+  font-size: 14px;
+  color: #f3f5f8;
+}
+
+label {
+  color: #f3f5f8;
+}
+
+/* ---------- Tiến trình ---------- */
+progressbar trough {
+  min-height: 8px;
+  border-radius: 999px;
+  background-color: #262a31;
+}
+
+progressbar progress {
+  min-height: 8px;
+  border-radius: 999px;
+  background-color: #2ca7f8;
+}
+
+scrolledwindow {
+  background-color: transparent;
+}
+
+viewport {
+  background-color: transparent;
+}

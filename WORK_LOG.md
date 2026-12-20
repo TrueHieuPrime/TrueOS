@@ -444,3 +444,44 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - Trạng thái audit: mọi mục đều có bằng chứng runtime/test/quyết định; **U2** (nhãn "36 nguyên tố")
   vẫn chỉ ở mức `node --check`.
 - Chi tiết: mục 32 của `FIX-2026-12-19.md`.
+
+## Phiên 2026-12-20 (sáng, tiếp 11) — U2 xác nhận + dấu hoàn tất
+
+- **U2 xác nhận runtime**: mở `/desktop#chem` trên bản cài `acc222a` → tab "Bảng tuần hoàn" hiện
+  đúng nhãn **"36 nguyên tố đầu (H → Kr)"** (`r13-06.png`). ⇒ **toàn bộ audit đã có bằng chứng.**
+- Rà `disk_rows()`: đã loại đúng live medium (rm/ro, loop/sr/zram/ram, root source, mountpoints
+  `/run/live`, `/cdrom`, `/media`, `/mnt`) — không có lỗ hổng chọn nhầm USB.
+- **Cải tiến**: helper ghi `/etc/trueos-install-complete` (device/release/user/UTC) **sau** cổng
+  khởi động; xoá dấu cũ ngay sau khi mount root ⇒ cài lại thất bại không thể trông như đã xong.
+- Test: thêm assert marker trong flow test; **67 test PASS**; `bash -n` OK.
+- Commit `4ea3378`; lần này không tải lại 6 GB (chỉ sửa 1 file đã đóng gói bằng dòng không đổi).
+- Chi tiết: mục 33 của `FIX-2026-12-19.md`.
+
+## Phiên 2026-12-20 (sáng, tiếp 12) — Redesign toàn bộ giao diện app
+
+Áp dụng skill `design-taste-frontend` (hướng "directory — index beside a record"):
+
+- `edu-store-web/public/styles/tokens.css`: thêm **thang chữ** (11/12/13/14/16/20/26/32), thang khoảng
+  (4…48), `--ring` focus, `--dur/--ease`, và sửa `--ink-faint` để đạt AA
+  (#8a919e trên #202226; #667085 trên trắng).
+- `edu-store-web/public/styles/store.css`: thêm lớp thiết kế — nav có trạng thái
+  `aria-current` rõ (nền nhạt + gạch nhấn + chữ đậm), ô tìm kiếm có focus ring, chip chọn
+  theo `aria-pressed`, hero gọn (26px, bỏ eyebrow in hoa), card 1px viền + hover nhẹ,
+  badge/nhãn về thang nhỏ, drawer rộng 460px, cart bar phẳng, `:focus-visible` cho mọi
+  điều khiển, tôn trọng `prefers-reduced-motion`. Thêm "specificity pass" để thang chữ
+  thắng các rule gốc (`.app-card .app-title`, `.sidebar .nav-btn`, …).
+- `desktop-winlike/.../eduos_desktop_preview.html`: thêm block style thứ hai tinh chỉnh
+  cửa sổ (38px titlebar, 14px radius), nút/ô nhập (38px, focus ring), status box, IDE,
+  calculator (phím 42px, kết quả 30px), dock/phím tắt, and `.el` 13px; luôn có
+  `prefers-reduced-motion`. Trang khởi động trong preview (BROWSER_START) bỏ gradient,
+  đồng bộ cỡ chữ 13px và màu phẳng.
+- `installer-ui/trueos-installer.css`: theme GTK3 cùng hệ màu (nền #17181b, bề mặt #202226,
+  viền #2d3038, nhấn #2ca7f8), entry/combobox/button 38px radius 9, focus ring, progressbar
+  bo tròn, warning amber có viền.
+
+Kiểm chứng (Chromium headless, 1400×900 và 390×844):
+- **Không tràn ngang** (overflowX = 0 ở cả 4 trạng thái Store và desktop), **không lỗi JS**.
+- Store chỉ còn 5 cỡ chữ trên thang: 11 (badge/count), 12, 13, 14, 16, 26 — hết 12.5/15.
+- Ảnh: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\redesign\` (store-dark, store-light,
+  store-narrow, store-record, desktop).
+- `node --check` JS preview OK; 67 unittest PASS; CSS cân bằng ngoặc.
