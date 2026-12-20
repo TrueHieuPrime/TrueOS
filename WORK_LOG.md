@@ -778,3 +778,14 @@ cần khởi động lại và chọn mục boot.
   **82 test**. Commit `256cd27`.
 - Bài học thêm: phiên GUI TCG dài (>30–40 phút) có thể chết browser; nên kiểm trang web
   **ngay sau khi boot**, trước các bước GUI khác.
+
+
+## Phiên 2026-12-20 (tối, tiếp 33) — `build_commit` thật trong ISO
+
+- Lần sửa thứ nhất (đọc `.git/HEAD`) **không đủ**: container chạy với **cwd=/** nên `$PWD` không
+  phải repo → vẫn `unknown`.
+- Lần sửa thứ hai (`256cd27` → dùng **`WORK_DIR`**, tức `/work` — nơi mount checkout):
+  build `50613441551` cho kết quả trong ISO: **`build_commit=73a43cf7c54f`**,
+  `build_date=2026-12-20T10:54:11Z`, `channel=stable` ✓ (ISO SHA `0f27a8c1`).
+- Test: 5 test mới (4 cho bộ đọc .git + 1 cho wiring `WORK_DIR`) → iso-builder = **83 test**.
+- Còn mở: xác nhận uptime/RAM hiển thị số trên `/health` trong guest (cần một lần cài).
