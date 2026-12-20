@@ -156,6 +156,81 @@ def health_page(health: dict[str, Any]) -> str:
         if health["ok"]
         else f"Có {health['problems']} mục cần chú ý."
     )
+
+
+# ---------------------------------------------------------------------------
+# Printable catalogue (idea #25): the lab wall needs a paper list, and a dark
+# page would waste toner, so this one is deliberately light and print-first.
+# ---------------------------------------------------------------------------
+
+def _html_escape(value: Any) -> str:
+    text = "" if value is None else str(value)
+    return (
+        text.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
+def print_page(catalog: dict[str, Any]) -> str:
+    """A printable inventory of the catalogue, grouped by subject."""
+    apps = [a for a in (catalog.get("apps") or []) if isinstance(a, dict)]
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for app in apps:
+        subject = str(app.get("subject") or "Khác")
+        grouped.setdefault(subject, []).append(app)
+    total_mb = sum(int(app.get("size_mb") or 0) for app in apps)
+    hardware = str(catalog.get("target_hardware") or "")
+
+    sections = []
+    for subject in sorted(grouped):
+        rows = []
+        for app in sorted(grouped[subject], key=lambda a: str(a.get("name") or "")):
+            install_type = "Windows .exe" if app.get("install_type") == "wine_exe" else "Linux APT"
+            rows.append(
+                "<tr>"
+                f'<td>{_html_escape(app.get("name"))}</td>'
+                f'<td class="num">{_html_escape(app.get("grades"))}</td>'
+                f'<td class="num">{int(app.get("size_mb") or 0)} MB</td>'
+                f'<td class="num">{install_type}</td>'
+                "</tr>"
+            )
+        sections.append(
+            f"<h2>{_html_escape(subject)}</h2>"
+            '<table><thead><tr><th>Phần mềm</th><th>Khối</th><th>Dung lượng</th>'
+            "<th>Định dạng</th></tr></thead><tbody>"
+            + "".join(rows)
+            + "</tbody></table>"
+        )
+
+    return (
+        "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>Danh sách phần mềm — TrueOS</title><style>"
+        "body{margin:0;background:#ffffff;color:#111318;"
+        "font-family:'Google Sans','Be Vietnam Pro',system-ui,sans-serif;font-size:13px;line-height:1.5}"
+        ".wrap{max-width:760px;margin:0 auto;padding:32px 24px}"
+        "h1{font-size:24px;margin:0 0 4px;letter-spacing:-0.01em}"
+        ".sub{color:#4b5260;margin:0 0 8px}"
+        "h2{font-size:15px;margin:24px 0 6px;padding-bottom:4px;border-bottom:1px solid #c9ced6}"
+        "table{width:100%;border-collapse:collapse}"
+        "th,td{padding:5px 6px;border-bottom:1px solid #e3e6eb;text-align:left}"
+        "th{font-size:11px;text-transform:uppercase;letter-spacing:0.04em;color:#4b5260}"
+        "td.num{white-space:nowrap;font-variant-numeric:tabular-nums}"
+        ".foot{margin-top:24px;color:#4b5260;font-size:12px}"
+        "@media print{@page{margin:12mm}.no-print{display:none}"
+        "h2{break-after:avoid}tr{break-inside:avoid}}"
+        "</style></head><body><div class=\"wrap\">"
+        "<h1>Danh sách phần mềm học tập TrueOS</h1>"
+        f"<p class=\"sub\">{len(apps)} phần mềm · tổng dung lượng khoảng {total_mb} MB"
+        + (f" · { _html_escape(hardware)}" if hardware else "")
+        + "</p>"
+        + "".join(sections)
+        + "<p class=\"foot\">Danh sách lấy từ kho ứng dụng cục bộ trên máy này, "
+        "không gửi dữ liệu đi đâu.</p>"
+        "</div></body></html>"
+    )
     return (
         "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
@@ -726,6 +801,14 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                 return
             if p == "/api/health":
                 self._send_json(HTTPStatus.OK, system_health())
+                return
+            if p in ("/print", "/print/"):
+                body = print_page(load_catalog(paths)).encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
                 return
 
             if p == "/api/catalog":
