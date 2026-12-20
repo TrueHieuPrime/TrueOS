@@ -365,6 +365,9 @@ def run_rsync_with_progress(
     buffer = b""
     last_emit = 0.0
     last_percent = -1
+    # rsync merges stderr into stdout; keep the last non-progress lines so a
+    # failure reports *why* it failed instead of only the argv.
+    tail: list[str] = []
     try:
         while True:
             chunk = proc.stdout.read1(512)
@@ -374,8 +377,12 @@ def run_rsync_with_progress(
             pieces = re.split(rb"[\r\n]", buffer)
             buffer = pieces.pop()
             for raw in pieces:
-                percent = parse_progress_percent(raw.decode("utf-8", "replace"))
+                text = raw.decode("utf-8", "replace").strip()
+                percent = parse_progress_percent(text)
                 if percent is None:
+                    if text:
+                        tail.append(text)
+                        del tail[:-6]
                     continue
                 now = time.monotonic()
                 if percent == last_percent and now - last_emit < interval:
@@ -403,7 +410,8 @@ def run_rsync_with_progress(
     if timed_out.is_set():
         raise subprocess.TimeoutExpired(argv, timeout)
     if code != 0:
-        raise subprocess.CalledProcessError(code, argv)
+        detail = " / ".join(tail[-3:]) if tail else "rsync không in ra thông báo nào"
+        raise RuntimeError(f"Không sao chép được hệ thống lên ổ đích (rsync mã {code}): {detail}")
 
 
 def unmount_path(path: Path, attempts: int = 3) -> bool:

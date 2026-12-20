@@ -53,13 +53,16 @@ class StreamingRsyncTests(unittest.TestCase):
         self.assertIn("100%", events[-1]["message"])
 
     def test_nonzero_exit_raises(self):
-        with self.assertRaises(subprocess.CalledProcessError):
+        # The failure must explain itself (rsync's merged stderr), not just
+        # echo the argv, so this raises a RuntimeError carrying the detail.
+        with self.assertRaises(RuntimeError) as ctx:
             helper.run_rsync_with_progress(
                 [sys.executable, "-c", "import sys; sys.exit(3)"],
                 lambda _e: None,
                 timeout=30,
                 interval=0.0,
             )
+        self.assertIn("3", str(ctx.exception))
 
     def test_timeout_kills_the_child(self):
         code = "import time; time.sleep(30)"

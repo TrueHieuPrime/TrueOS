@@ -198,7 +198,7 @@ def disk_is_touched(stage: str | None) -> bool:
     return (stage or "") in DISK_TOUCHED_STAGES
 
 
-def failure_message(exc: BaseException, *, stage: str | None = None) -> str:
+def failure_message(exc: BaseException, *, stage: str | None = None, keep_data: bool = False) -> str:
     """Build the message shown when installation does not finish.
 
     The text must never imply the machine is safe to reboot into: once the
@@ -223,7 +223,15 @@ def failure_message(exc: BaseException, *, stage: str | None = None) -> str:
         detail = str(exc).strip() or exc.__class__.__name__
         head = f"Cài đặt thất bại{where}: {detail}"
 
-    if touched:
+    if keep_data:
+        # A keep-data run never partitions or formats the disk, so it must not
+        # tell the user their disk was erased: /home is still there.
+        tail = (
+            " Ổ đĩa đã KHÔNG bị định dạng lại và /home vẫn còn nguyên, nhưng hệ thống "
+            "có thể chưa hoàn tất. Hãy chạy lại trình cài đặt ở chế độ “Giữ dữ liệu”. "
+            "Nếu lỗi lặp lại, xem /tmp/trueos-installer.log và báo lại bước bị lỗi."
+        )
+    elif touched:
         tail = (
             " Ổ đĩa đích đã bị xóa/ghi một phần và KHÔNG khởi động được. "
             "Hãy chạy lại trình cài đặt trên cùng ổ đĩa để hoàn tất (dữ liệu cũ trên ổ đã mất). "

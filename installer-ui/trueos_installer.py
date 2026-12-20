@@ -278,7 +278,7 @@ class InstallerWindow(Gtk.Window):
             return False
 
         error = exc if exc is not None else RuntimeError(str(result.get("error") or "Lỗi không xác định"))
-        message = failure_message(error, stage=stage)
+        message = failure_message(error, stage=stage, keep_data=self.keep_radio.get_active())
         self.log_line(f"[{stage or '-'}] FAILED {message}")
         # Keep the button usable: after a partial write the only recovery is a
         # fresh run of the installer on the same disk.

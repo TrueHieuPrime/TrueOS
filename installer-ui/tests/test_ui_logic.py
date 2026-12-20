@@ -272,5 +272,17 @@ class InstallerClientTests(unittest.TestCase):
             client.request({"command": "install"})
 
 
-if __name__ == "__main__":
-    unittest.main()
+
+
+class KeepDataFailureMessageTests(unittest.TestCase):
+    """A keep-data failure must not claim the disk was erased."""
+
+    def test_keep_data_message_says_home_survives(self):
+        message = logic.failure_message(RuntimeError("rsync lỗi"), stage="copy", keep_data=True)
+        self.assertIn("/home vẫn còn", message)
+        self.assertNotIn("KHÔNG khởi động được", message)
+        self.assertNotIn("dữ liệu cũ trên ổ đã mất", message)
+
+    def test_erase_mode_still_warns_about_the_disk(self):
+        message = logic.failure_message(RuntimeError("rsync lỗi"), stage="copy", keep_data=False)
+        self.assertIn("KHÔNG khởi động được", message)

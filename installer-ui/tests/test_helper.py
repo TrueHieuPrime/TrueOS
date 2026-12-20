@@ -626,3 +626,57 @@ class KeepDataFlowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RsyncFailureReportingTests(unittest.TestCase):
+    """A failed copy must say why, not just echo the argv."""
+
+    def _run_with_output(self, payload: bytes, code: int):
+        class FakeStdout:
+            def __init__(self, data):
+                self.data = data
+                self.closed = False
+
+            def read1(self, _n):
+                chunk, self.data = self.data, b""
+                return chunk
+
+            def close(self):
+                self.closed = True
+
+        class FakeProc:
+            def __init__(self, data, rc):
+                self.stdout = FakeStdout(data)
+                self.rc = rc
+
+            def wait(self):
+                return self.rc
+
+            def poll(self):
+                return self.rc
+
+            def kill(self):
+                pass
+
+        with mock.patch.object(helper.subprocess, "Popen", return_value=FakeProc(payload, code)):
+            helper.run_rsync_with_progress(["rsync", "a", "b"], lambda event: None)
+
+    def test_failure_reports_the_rsync_message(self):
+        payload = (
+            b"      1,234  45%  1.2MB/s\r"
+            b"rsync: [receiver] mkstemp \"/mnt/x/.y.Z\" failed: Permission denied (13)\r"
+            b"rsync error: some files/attrs were not transferred (see previous errors) (code 23)\r"
+        )
+        with self.assertRaises(RuntimeError) as ctx:
+            self._run_with_output(payload, 23)
+        message = str(ctx.exception)
+        self.assertIn("Permission denied", message)
+        self.assertIn("23", message)
+        self.assertNotIn("['rsync'", message, "the argv alone is not an explanation")
+
+    def test_success_still_returns_quietly(self):
+        self._run_with_output(b"  1,234  100%  1.2MB/s\r\n", 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
