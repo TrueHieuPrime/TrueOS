@@ -847,3 +847,13 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
   in OK (đúng lỗi đã lọt ở vòng 28).
 - Test: `test_store_selfcheck.py` **3 test** → iso-builder = **102 test**; installer 95.
   Commit `fe2a141`.
+
+
+## Phiên 2026-12-20 (tối, tiếp 38) — CI xác nhận các trang mới
+
+- Build `50621514451` (chứa #29 `/help`, #30 xuất danh sách, #31 bộ kiểm) **thành công**.
+- Log CI: **`[trueos-store-web Check] OK (HTTP 200 tren tat ca endpoint, port=36853)`** —
+  nghĩa là ngay trong pipeline, `/health`, `/help`, `/print`, `/api/health`,
+  `/health/report.txt`, `/selected/report.txt` đều trả 200 và có nội dung đúng marker.
+- Nhờ vậy không cần thêm một lần cài chỉ để nhìn ba trang tĩnh; bằng chứng ở mức pipeline
+  (mạnh hơn "chạy tay trên máy tôi"), và bộ kiểm này sẽ chặn hồi quy về sau.
