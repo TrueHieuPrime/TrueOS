@@ -645,3 +645,15 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
   **10/10 probe tương phản đạt AA** (thấp nhất 5.08:1, phần lớn >10:1), **không tràn ngang ở 390px**,
   không lỗi JS.
 - Test hợp đồng: 5 test mới → iso-builder/tests = **49 test**. Commit 7979a2d.
+## Phiên 2026-12-20 (chiều, tiếp 23) — Ý tưởng #22: lọc theo khối lớp
+
+- Catalog thực tế chỉ có khối **10, 11, 12** (và "Tất cả") — sửa lại đề xuất cho đúng dữ liệu.
+- store.js: gradeList(), vailableGrades() (chip sinh từ catalog nên không bao giờ
+  rỗng), ppMatchesGrade() (app "Tất cả" khớp mọi khối), enderGradeFilter(),
+  setGradeFilter(); lọc áp trong getFiltered() nên **kết hợp được** với môn học,
+  định dạng và ô tìm kiếm.
+- index.html: thêm chip group #gradeFilter cạnh bộ lọc định dạng.
+- Kiểm bằng Chromium trên catalog thật: 16 app tổng; **khối 12 → 15**, **khối 11 → 15**,
+  **khối 10 → 14** (app chỉ dành cho 12 như "Luyện Thi THPT 2026" bị loại đúng);
+  khối 10 + Linux APT → 7; bỏ lọc → 16. ria-pressed đổi đúng, 0 lỗi JS.
+- Test hợp đồng: 5 test mới → iso-builder/tests = **54 test**; installer 80. Commit 53a82c6.
