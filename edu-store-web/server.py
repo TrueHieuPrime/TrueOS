@@ -216,9 +216,35 @@ def health_page(health: dict[str, Any]) -> str:
         + "".join(rows)
         + "</tbody></table>"
         "<p class=\"foot\">Trang này chỉ đọc thông tin cục bộ, không gửi dữ liệu đi đâu. "
+        "<a href=\"/health/report.txt\" download>Tải báo cáo (.txt)</a> · "
         "<a href=\"/\">Quay lại kho ứng dụng</a></p>"
         "</div></body></html>"
     )
+
+
+# ---------------------------------------------------------------------------
+# Plain-text health report (idea #26): the teacher copies this one file to a USB
+# stick or a chat message instead of describing the machine over the phone.
+# ---------------------------------------------------------------------------
+
+def health_report_text(health: dict[str, Any]) -> str:
+    """A self-contained report: verdict, every reading, and what it means."""
+    lines = [
+        "TrueOS — Báo cáo tình trạng máy",
+        f"Thời điểm: {health.get('checked_at', '')}",
+        "Kết luận: " + ("máy hoạt động bình thường" if health.get("ok") else f"{health.get('problems', 0)} mục cần chú ý"),
+        "",
+        "Chi tiết:",
+    ]
+    for check in health.get("checks") or []:
+        mark = "Đạt      " if check.get("ok") else "Cần chú ý"
+        lines.append(f"  [{mark}] {check.get('label')}: {check.get('value')}")
+    lines += [
+        "",
+        "Ghi chú: báo cáo này chỉ đọc thông tin cục bộ trên máy, không gửi dữ liệu đi đâu.",
+        "Nếu cần hỗ trợ, hãy gửi tệp này kèm mô tả hiện tượng.",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------------------
@@ -864,6 +890,21 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                 return
             if p == "/api/health":
                 self._send_json(HTTPStatus.OK, system_health())
+                return
+            if p in ("/health/report.txt", "/health/report"):
+                health = system_health()
+                body = health_report_text(health).encode("utf-8")
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header(
+                    "Content-Disposition",
+                    f'attachment; filename="trueos-health-{stamp}.txt"',
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
                 return
             if p in ("/print", "/print/"):
                 body = print_page(load_catalog(paths)).encode("utf-8")
