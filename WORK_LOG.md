@@ -649,7 +649,8 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
 
 - Catalog thực tế chỉ có khối **10, 11, 12** (và "Tất cả") — sửa lại đề xuất cho đúng dữ liệu.
 - store.js: gradeList(), vailableGrades() (chip sinh từ catalog nên không bao giờ
-  rỗng), ppMatchesGrade() (app "Tất cả" khớp mọi khối), enderGradeFilter(),
+  rỗng), ppMatchesGrade() (app "Tất cả" khớp mọi khối), 
+enderGradeFilter(),
   setGradeFilter(); lọc áp trong getFiltered() nên **kết hợp được** với môn học,
   định dạng và ô tìm kiếm.
 - index.html: thêm chip group #gradeFilter cạnh bộ lọc định dạng.
@@ -667,3 +668,15 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
 - `trueos_installer.py`: nút **"Lưu nhật ký"** ở footer, quét lại mỗi lần bấm (cắm USB sau khi
   lỗi vẫn được), hiện đường dẫn đã lưu; không ảnh hưởng nhãn/trạng thái nút cài.
 - Test: **7 test mới** → installer = **87 test PASS**. Commit `84753bc`.
+
+## Phiên 2026-12-20 (chiều, tiếp 25) — Ý tưởng #23: "Chọn cả khối"
+
+- `index.html`: nút `#selectGradeBtn` "Chọn cả khối" cạnh bộ lọc khối lớp, mặc định **disabled**.
+- `store.js`: `selectAllForGrade()` — thêm mọi app thuộc khối đang chọn, **bỏ qua app đã chọn**
+  (không nhân đôi), báo toast số lượng; `setGradeFilter()` bật/tắt nút theo khối.
+- `store.css`: kiểu `.chip-action` (viền đứt) + trạng thái disabled.
+- Kiểm trên trình duyệt thật: xoá danh sách → chọn khối 12 → bấm: **15 app** (giỏ "15 ứng dụng đã chọn",
+  badge 15, toast đúng); chuyển khối 10 → bấm: **chỉ thêm 1** (tổng 16); bấm lúc đã đủ → báo
+  "Mọi phần mềm của khối 12 đã có trong danh sách cài". Nút thực sự bấm được (element tại tâm là chính nó).
+  0 lỗi JS.
+- Test hợp đồng: 2 test mới → iso-builder = **56 test**. Commit `51c06f4`.
