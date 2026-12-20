@@ -976,3 +976,17 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
   đặt sẵn** (script trên media) thay vì gõ lệnh dài trong terminal.
 - Trạng thái #35: logic + test đầy đủ (16 test khoá thật), công cụ đã đóng gói vào image; phần chạy
   end-to-end trong VM còn nợ.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 47) — #35 trong guest: công cụ chạy được
+
+Kiểm trên bản cài thật (đĩa `update-test.qcow2`), chỉ dùng lệnh **ngắn** để né lỗi gõ phím:
+
+- `which trueos-update` → `/usr/local/bin/trueos-update` ✓
+- `trueos-update --help` → in usage + mô tả tiếng Việt ✓ (python3 chạy được)
+- `openssl version` → **OpenSSL 3.2.4** ✓ (đủ để kiểm chữ ký RSA/SHA-256)
+- `trueos-update nope --pubkey nope` → **"KHÔNG HỢP LỆ: Thiếu update.json trong nope."** ✓
+
+⇒ Rủi ro "công cụ không chạy trong image" đã được loại bỏ. Phần **áp dụng gói end-to-end**
+vẫn chỉ có bằng chứng từ 16 test đơn vị (khoá RSA thật, cây thư mục thật), vì gõ lệnh dài
+(`wget`/`sudo`) trong terminal guest bị harness làm rối ký tự.
