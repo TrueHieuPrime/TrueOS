@@ -185,3 +185,13 @@ class BuildCommitWiringTests(unittest.TestCase):
         self.assertIn('_read_git_commit "$WORK_DIR"', source)
         self.assertNotIn('_read_git_commit "${GITHUB_WORKSPACE:-$PWD}"', source)
         self.assertIn('git -C "$WORK_DIR" rev-parse HEAD', source)
+
+class UpdateToolPackagingTests(unittest.TestCase):
+    """The offline update tool ships; the signing key deliberately does not."""
+
+    def test_builder_installs_the_update_tool(self):
+        source = (REPO / "iso-builder" / "build_deepin_iso.sh").read_text(encoding="utf-8")
+        self.assertIn("updates/trueos_update_verify.py", source)
+        self.assertIn("/usr/local/bin/trueos-update", source)
+        self.assertIn("/etc/trueos", source)
+        self.assertNotIn("update-private", source, "no private key may be shipped")

@@ -8,6 +8,7 @@ individual readings are unavailable (for example on the Windows dev machine).
 import importlib.util
 import pathlib
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -101,3 +102,32 @@ class BuildProvenanceTests(unittest.TestCase):
                   "checks": [{"name": "build", "label": "Bản dựng (ISO)", "value": "abc123", "ok": True}]}
         text = server.health_report_text(health)
         self.assertIn("Bản dựng (ISO): abc123", text)
+
+class LastUpdateTests(unittest.TestCase):
+    """The store shows which offline update was applied last (idea #35)."""
+
+    def test_health_has_an_update_check(self):
+        health = server.system_health()
+        names = {c["name"] for c in health["checks"]}
+        self.assertIn("update", names)
+
+    def test_state_file_is_rendered(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = pathlib.Path(tmpdir) / "last-update.json"
+            state.write_text(
+                '{"version": "1.2.0", "applied_at": "2026-12-20T11:00:00+00:00", "files": 3}',
+                encoding="utf-8",
+            )
+            original = server.LAST_UPDATE
+            try:
+                server.LAST_UPDATE = state
+                health = server.system_health()
+            finally:
+                server.LAST_UPDATE = original
+        entry = [c for c in health["checks"] if c["name"] == "update"][0]
+        self.assertIn("1.2.0", entry["value"])
+        self.assertTrue(entry["ok"])
+
+    def test_no_updates_yet_is_not_a_problem(self):
+        entry = [c for c in server.system_health()["checks"] if c["name"] == "update"][0]
+        self.assertTrue(entry["ok"], "a machine that never updated is healthy")

@@ -37,6 +37,7 @@ import webbrowser
 
 HEALTH_MARKER = Path("/etc/trueos-install-complete")
 BUILD_INFO = Path("/etc/trueos-build-info")
+LAST_UPDATE = Path("/var/lib/trueos/last-update.json")
 
 
 def _read_text(path: str) -> str:
@@ -189,6 +190,18 @@ def system_health() -> dict[str, Any]:
         add("build", "Bản dựng (ISO)", f"{commit[:12]}" + (f", {when}" if when else ""), ok=True)
     else:
         add("build", "Bản dựng (ISO)", "không rõ (ảnh không có /etc/trueos-build-info)", ok=False)
+
+    try:
+        update = json.loads(_read_text(str(LAST_UPDATE)) or "{}")
+        if not isinstance(update, dict):
+            update = {}
+    except json.JSONDecodeError:
+        update = {}
+    if update.get("version"):
+        when = str(update.get("applied_at", ""))[:16].replace("T", " ")
+        add("update", "Cập nhật gần nhất", f"phiên bản {update['version']}" + (f", {when}" if when else ""), ok=True)
+    else:
+        add("update", "Cập nhật gần nhất", "chưa có bản cập nhật nào", ok=True)
 
     problems = [c for c in checks if not c["ok"]]
     return {

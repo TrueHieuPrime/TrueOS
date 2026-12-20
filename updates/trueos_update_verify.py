@@ -27,6 +27,7 @@ import json
 import os
 import shutil
 import subprocess
+from datetime import datetime, timezone
 import sys
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,9 @@ from typing import Any
 MANIFEST_NAME = "update.json"
 SIGNATURE_NAME = "update.json.sig"
 PAYLOAD_DIR = "payload"
+# Shipped paths: the public key is placed by the maintainer, never generated here.
+DEFAULT_PUBKEY = Path("/etc/trueos/update-pubkey.pem")
+LAST_UPDATE_STATE = Path("/var/lib/trueos/last-update.json")
 
 REQUIRED_KEYS = ("version", "created", "files")
 
@@ -199,6 +203,7 @@ def apply_package(
     backup_dir: Path,
     *,
     openssl: str | None = None,
+    state_path: Path | None = None,
 ) -> dict[str, Any]:
     """Verify then apply; raises VerificationError and changes nothing if it fails."""
     # 1. Trust nothing: verification happens here, not at the caller's word.
@@ -241,6 +246,27 @@ def apply_package(
         json.dumps({"version": info["version"], "files": state}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    # Record what was applied so the health page can show it. Inside a test root
+    # this lands in the temporary tree, never in the real /var.
+    record = state_path if state_path is not None else root / LAST_UPDATE_STATE.relative_to("/")
+    try:
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(
+            json.dumps(
+                {
+                    "version": info["version"],
+                    "applied_at": datetime.now(timezone.utc).isoformat(),
+                    "files": len(applied),
+                    "backup": str(backup_dir),
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+    except OSError:
+        # The update itself succeeded; a missing breadcrumb must not undo it.
+        pass
     return {"ok": True, "applied": applied, "backup": str(backup_dir), "version": info["version"]}
 
 
@@ -271,6 +297,19 @@ def rollback(backup_dir: Path, root: Path) -> dict[str, Any]:
     return {"ok": True, "restored": restored, "removed": removed}
 
 
+def echo(text: str, *, err: bool = False) -> None:
+    """Print without dying on a terminal whose encoding lacks Vietnamese."""
+    stream = sys.stderr if err else sys.stdout
+    try:
+        print(text, file=stream)
+    except UnicodeEncodeError:
+        buffer = getattr(stream, "buffer", None)
+        if buffer is None:
+            raise
+        buffer.write((text + "\n").encode("utf-8", "replace"))
+        buffer.flush()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Kiểm tra / áp dụng gói cập nhật offline của TrueOS.")
     parser.add_argument("package", help="thư mục gói cập nhật")
@@ -291,21 +330,21 @@ def main(argv: list[str] | None = None) -> int:
             result = verify_package(Path(args.package), Path(args.pubkey))
     except VerificationError as exc:
         if args.json:
-            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            echo(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         else:
-            print(f"KHÔNG HỢP LỆ: {exc}", file=sys.stderr)
+            echo(f"KHÔNG HỢP LỆ: {exc}", err=True)
         return 1
     if args.json:
-        print(json.dumps(result, ensure_ascii=False))
+        echo(json.dumps(result, ensure_ascii=False))
     elif args.rollback:
-        print(
+        echo(
             f"Đã hoàn tác: khôi phục {len(result['restored'])} tệp, "
             f"xoá {len(result['removed'])} tệp mới."
         )
     elif args.apply:
-        print(f"Đã áp dụng {len(result['applied'])} tệp (phiên bản {result['version']}).")
+        echo(f"Đã áp dụng {len(result['applied'])} tệp (phiên bản {result['version']}).")
     else:
-        print(
+        echo(
             f"Gói hợp lệ: phiên bản {result['version']}, "
             f"{result['files']} tệp, tạo lúc {result['created']}."
         )

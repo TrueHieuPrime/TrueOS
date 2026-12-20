@@ -148,6 +148,17 @@ else
     echo "  WARNING: iso-builder/assets/trueos-browser.py is missing"
 fi
 
+# Offline update tooling (idea #35). The verifier ships; the signing key does not.
+# Support drops /etc/trueos/update-pubkey.pem on the machine (or reimages with it),
+# and until then every package is refused with a clear message.
+if [ -f "$WORK_DIR/updates/trueos_update_verify.py" ]; then
+    install -D -m 0755 "$WORK_DIR/updates/trueos_update_verify.py" "$ROOTFS/usr/local/bin/trueos-update"
+    install -d -m 0755 "$ROOTFS/etc/trueos"
+    echo "  bundled offline update tool -> /usr/local/bin/trueos-update"
+else
+    echo "  WARNING: updates/trueos_update_verify.py is missing"
+fi
+
 # 5.1 System-wide Google Sans + Google Sans Code fonts
 cp "$WORK_DIR/edu-store-web/public/fonts/"GoogleSans*.ttf "$ROOTFS/usr/local/share/fonts/google-sans/"
 cat > "$ROOTFS/etc/fonts/conf.d/60-trueos-google-sans.conf" <<'EOF'

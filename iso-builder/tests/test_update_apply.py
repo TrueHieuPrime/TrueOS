@@ -62,19 +62,22 @@ def sign(package: pathlib.Path, private: pathlib.Path) -> None:
 
 
 @unittest.skipUnless(OPENSSL, "openssl không có trên máy này")
+def setup_case(tmp: pathlib.Path, files: dict[str, bytes]):
+    private, public = make_keys(tmp)
+    package = build_package(tmp, files)
+    sign(package, private)
+    root = tmp / "root"
+    root.mkdir()
+    return private, public, package, root, tmp / "backup"
+
+
 class ApplyPackageTests(unittest.TestCase):
-    def _setup(self, tmp: pathlib.Path, files: dict[str, bytes]):
-        private, public = make_keys(tmp)
-        package = build_package(tmp, files)
-        sign(package, private)
-        root = tmp / "root"
-        root.mkdir()
-        return private, public, package, root, tmp / "backup"
+
 
     def test_applies_new_and_changed_files(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = pathlib.Path(tmpdir)
-            _pr, public, package, root, backup = self._setup(
+            _pr, public, package, root, backup = setup_case(
                 tmp, {"new.txt": b"moi", "etc/app.conf": b"ban moi"}
             )
             (root / "etc").mkdir()
@@ -89,7 +92,7 @@ class ApplyPackageTests(unittest.TestCase):
     def test_rollback_restores_and_removes(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = pathlib.Path(tmpdir)
-            _pr, public, package, root, backup = self._setup(
+            _pr, public, package, root, backup = setup_case(
                 tmp, {"new.txt": b"moi", "etc/app.conf": b"ban moi"}
             )
             (root / "etc").mkdir()
@@ -104,7 +107,7 @@ class ApplyPackageTests(unittest.TestCase):
     def test_unverified_package_is_never_applied(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = pathlib.Path(tmpdir)
-            _pr, public, package, root, backup = self._setup(tmp, {"a.txt": b"x"})
+            _pr, public, package, root, backup = setup_case(tmp, {"a.txt": b"x"})
             (package / verify.SIGNATURE_NAME).unlink()
             with self.assertRaisesRegex(verify.VerificationError, "Thiếu chữ ký"):
                 verify.apply_package(package, root, public, backup)
@@ -113,7 +116,7 @@ class ApplyPackageTests(unittest.TestCase):
     def test_tampered_payload_is_not_applied(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = pathlib.Path(tmpdir)
-            _pr, public, package, root, backup = self._setup(tmp, {"a.txt": b"x"})
+            _pr, public, package, root, backup = setup_case(tmp, {"a.txt": b"x"})
             (package / "payload" / "a.txt").write_bytes(b"y")
             with self.assertRaisesRegex(verify.VerificationError, "sha256"):
                 verify.apply_package(package, root, public, backup)
@@ -122,7 +125,7 @@ class ApplyPackageTests(unittest.TestCase):
     def test_symlinked_directory_escape_is_refused(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = pathlib.Path(tmpdir)
-            _pr, public, package, root, backup = self._setup(tmp, {"link/evil.txt": b"x"})
+            _pr, public, package, root, backup = setup_case(tmp, {"link/evil.txt": b"x"})
             outside = tmp / "outside"
             outside.mkdir()
             try:
@@ -146,7 +149,7 @@ class ApplyPackageTests(unittest.TestCase):
     def test_cli_apply_and_rollback(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = pathlib.Path(tmpdir)
-            _pr, public, package, root, backup = self._setup(tmp, {"a.txt": b"x"})
+            _pr, public, package, root, backup = setup_case(tmp, {"a.txt": b"x"})
             self.assertEqual(
                 verify.main([str(package), "--pubkey", str(public), "--apply", str(root),
                              "--backup", str(backup)]),
@@ -161,5 +164,27 @@ class ApplyPackageTests(unittest.TestCase):
             self.assertFalse((root / "a.txt").exists())
 
 
-if __name__ == "__main__":
-    unittest.main()
+
+
+class UpdateStateTests(unittest.TestCase):
+    """The applied version is recorded so the health page can show it."""
+
+    def test_apply_writes_the_state_inside_the_root(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            _pr, public, package, root, backup = setup_case(tmp, {"a.txt": b"x"})
+            verify.apply_package(package, root, public, backup)
+            state = root / "var/lib/trueos/last-update.json"
+            self.assertTrue(state.is_file, "state file must be written")
+            data = json.loads(state.read_text(encoding="utf-8"))
+            self.assertEqual(data["version"], "1.2.0")
+            self.assertEqual(data["files"], 1)
+            self.assertTrue(data["applied_at"].endswith("+00:00"))
+
+    def test_state_is_never_written_outside_the_root(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            _pr, public, package, root, backup = setup_case(tmp, {"a.txt": b"x"})
+            verify.apply_package(package, root, public, backup)
+            self.assertFalse(pathlib.Path("/var/lib/trueos/last-update.json").exists(),
+                             "tests must not touch the real system path")
