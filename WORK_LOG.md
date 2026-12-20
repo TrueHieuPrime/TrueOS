@@ -657,3 +657,13 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
   **khối 10 → 14** (app chỉ dành cho 12 như "Luyện Thi THPT 2026" bị loại đúng);
   khối 10 + Linux APT → 7; bỏ lọc → 16. ria-pressed đổi đúng, 0 lỗi JS.
 - Test hợp đồng: 5 test mới → iso-builder/tests = **54 test**; installer 80. Commit 53a82c6.
+
+## Phiên 2026-12-20 (chiều, tiếp 24) — Ý tưởng #21: lưu nhật ký cài đặt ra USB
+
+- `installer_ui_logic.py`: `export_candidates()` (home trước, rồi `/media`, `/media/<user>`,
+  `/run/media/...` — chỉ thư mục tồn tại và ghi được), `export_log()` (copy, tên
+  `trueos-install-YYYYmmdd-HHMMSS.log`), `save_log_anywhere()` (thử lần lượt, thông báo rõ khi
+  không có chỗ nào hoặc nhật ký rỗng).
+- `trueos_installer.py`: nút **"Lưu nhật ký"** ở footer, quét lại mỗi lần bấm (cắm USB sau khi
+  lỗi vẫn được), hiện đường dẫn đã lưu; không ảnh hưởng nhãn/trạng thái nút cài.
+- Test: **7 test mới** → installer = **87 test PASS**. Commit `84753bc`.
