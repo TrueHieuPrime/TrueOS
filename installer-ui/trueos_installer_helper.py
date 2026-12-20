@@ -477,12 +477,16 @@ def keep_data_flags(keep_data: bool) -> list[str]:
     """Extra rsync flags for a reinstall over an existing system.
 
     Observed on real hardware: rsync exited 23 with
-    "cannot delete non-empty directory: var/lib/deepin/developer-mode" — the
-    directory holds entries rsync will not remove with --delete alone, so the
-    whole copy stopped. --force lets rsync remove such a directory as long as
-    it is being replaced by the image.
+    "cannot delete non-empty directory: var/lib/deepin/developer-mode" — twice,
+    and --force alone did not help, so the directory itself cannot be removed
+    (mounted subdirectory or immutable entries).
+
+    -x (--one-file-system) keeps rsync out of anything mounted below the target
+    root, so it never tries to delete a mount point; the immutable flags are
+    cleared separately in the mount stage. --force still helps for plain
+    non-empty directories that are replaced by the image.
     """
-    return ["--force"] if keep_data else []
+    return ["-x", "--force"] if keep_data else []
 
 
 def mount_is_read_only(path: Path) -> bool:
@@ -656,6 +660,14 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
             problem = keep_data_problem(root)
             if problem:
                 raise ValueError(problem)
+            # Immutable files (Deepin marks some state as immutable) make
+            # --delete fail with "cannot delete non-empty directory". Clear the
+            # flag on the system directories; user data under /home is left
+            # untouched on purpose.
+            for system_dir in ("var", "etc", "usr", "opt", "boot"):
+                candidate = root / system_dir
+                if candidate.is_dir():
+                    run_command(["chattr", "-R", "-i", str(candidate)], timeout=300, check=False)
             # The ESP holds no user data, so rebuilding it is safe and avoids
             # carrying a broken loader from the previous install.
             run_checked(["mkfs.vfat", "-F32", "-n", "TRUEOS_EFI", parts["2"]], timeout=90)

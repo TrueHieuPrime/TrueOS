@@ -716,7 +716,7 @@ class KeepDataFlagsTests(unittest.TestCase):
     """Fix for the real failure: rsync could not delete a non-empty directory."""
 
     def test_force_is_added_only_for_keep_data(self):
-        self.assertEqual(helper.keep_data_flags(True), ["--force"])
+        self.assertEqual(helper.keep_data_flags(True), ["-x", "--force"])
         self.assertEqual(helper.keep_data_flags(False), [])
 
     def test_flow_passes_force_and_home_exclude_together(self):
