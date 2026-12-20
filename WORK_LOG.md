@@ -691,3 +691,17 @@ enderGradeFilter(),
 - `trueos_installer.py`: nhãn dưới ô chọn ổ, cập nhật khi đổi ổ (`on_disk_changed` → thread →
   `show_disk_health`), **không bao giờ chặn cài**.
 - Test: **8 test mới** → installer = **95 test PASS**. Commit `503bf18`.
+
+
+## Phiên 2026-12-20 (chiều, tiếp 27) — Ý tưởng #25: trang in danh sách phần mềm
+
+- `server.py`: `print_page(catalog)` — nhóm theo môn (thứ tự tiếng Việt), mỗi dòng có tên/khối/
+  dung lượng/định dạng; dòng tổng (số app, tổng MB, cấu hình đích); **nền sáng** để tiết kiệm mực
+  in; `@media print` (lề trang, không cắt dòng); không script, không gọi mạng. Route `/print`.
+- `index.html`: link "In danh sách phần mềm" ở sidebar.
+- Test: `test_store_print.py` **8 test** → iso-builder = **65 test**; kiểm thật qua server:
+  `/print` 200, 5 môn, 16 dòng, "16 phần mềm · ~1539 MB · Intel Core i3-7100…", không tràn khi
+  giả lập chế độ in.
+- **Sự cố tự gây ra**: patch thêm `print_page` đã cắt mất câu `return` của `health_page`
+  (3 test đỏ) và tôi **đã commit trước khi chạy test**. Đã phát hiện, khôi phục nguyên văn,
+  kiểm lại 65/65 và commit bản vá `2a0fd53`. Bài học: chạy test TRƯỚC khi commit.
