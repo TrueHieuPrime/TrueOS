@@ -1423,6 +1423,46 @@ def run_self_check() -> int:
                 detail = json.loads(r.read().decode("utf-8"))
                 assert detail["id"] == "geogebra-vn-exe"
 
+            # Idea #31: every page the UI links to must exist and render real
+            # content. A function that silently returns None (as health_page did
+            # once) is caught here instead of in the packaged ISO.
+            page_expectations = (
+                ("/health", "Kiểm tra hệ thống"),
+                ("/help", "Trợ giúp"),
+                ("/print", "Danh sách phần mềm"),
+            )
+
+            def fetch(path: str, timeout: int = 10) -> tuple[str, Any]:
+                """GET a page and turn network failures into a named assertion."""
+                try:
+                    with urllib.request.urlopen(f"{base}{path}", timeout=timeout) as r:
+                        return r.read().decode("utf-8"), r
+                except urllib.error.HTTPError as exc:
+                    raise AssertionError(f"GET {path} -> HTTP {exc.code}") from None
+                except Exception as exc:  # noqa: BLE001 - report, never mask
+                    raise AssertionError(f"GET {path} -> {type(exc).__name__}: {exc}") from None
+
+            for path, marker in page_expectations:
+                body, response = fetch(path)
+                assert response.status == 200, (path, response.status)
+                assert marker in body, f"{path} thiếu “{marker}”"
+                assert "None" not in body, f"{path} chứa 'None' (hàm trả về rỗng?)"
+                assert "<script" not in body, f"{path} không được có script"
+
+            with urllib.request.urlopen(f"{base}/api/health", timeout=10) as r:
+                health = json.loads(r.read().decode("utf-8"))
+            assert isinstance(health.get("checks"), list) and health["checks"]
+            assert {"kernel", "disk", "install"} <= {c["name"] for c in health["checks"]}
+
+            for path, marker in (
+                ("/health/report.txt", "Báo cáo tình trạng máy"),
+                ("/selected/report.txt", "Danh sách phần mềm đã chọn"),
+            ):
+                attachment, response = fetch(path)
+                assert response.status == 200, (path, response.status)
+                assert marker in attachment, f"{path} thiếu “{marker}”"
+                assert response.headers.get("Content-Disposition", "").startswith("attachment")
+
             def post(path: str, data: dict[str, Any]) -> dict[str, Any]:
                 req = urllib.request.Request(
                     f"{base}{path}",
