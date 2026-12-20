@@ -857,3 +857,18 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
   `/health/report.txt`, `/selected/report.txt` đều trả 200 và có nội dung đúng marker.
 - Nhờ vậy không cần thêm một lần cài chỉ để nhìn ba trang tĩnh; bằng chứng ở mức pipeline
   (mạnh hơn "chạy tay trên máy tôi"), và bộ kiểm này sẽ chặn hồi quy về sau.
+
+
+## Phiên 2026-12-20 (tối, tiếp 39) — Ý tưởng #32: chế độ "chỉ xoá dữ liệu người dùng"
+
+- UI: radio thứ ba **"Chỉ xoá dữ liệu người dùng (giữ hệ thống và phần mềm đã cài)"**; nhãn mục 4
+  và câu xác nhận đổi theo chế độ (`RESET <device>`); `payload.reset_data`; thông báo lỗi dùng
+  nhánh "không định dạng lại ổ" cho cả keep-data và reset.
+- Helper: `reset_home_contents(root)` xoá **nội dung** từng thư mục người dùng trong /home (giữ
+  thư mục + owner), trả `{users, entries}`; nhánh `reset_data` mount (e2fsck + chặn read-only),
+  kiểm TrueOS + /home, xoá, phát stage **`cleanup`**, trả `mode="reset-data"`.
+  **Không** sgdisk, **không** mkfs, **không** rsync.
+- Logic: thêm stage `cleanup` (fraction 0.60) vào `STAGE_ORDER`/`STAGE_FRACTIONS`.
+- Trang Trợ giúp nhắc thêm chế độ này.
+- Test: **5 test mới** → installer = **100**; iso-builder 102; `server.py --check` OK.
+  Commit `25feb6b`.
