@@ -680,3 +680,34 @@ class RsyncFailureReportingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class MountReadOnlyTests(unittest.TestCase):
+    """Diagnose the keep-data copy failure: a dirty ext4 mounts read-only."""
+
+    def _check(self, mounts_text: str, target: str) -> bool:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            fake = pathlib.Path(tmpdir) / "mounts"
+            fake.write_text(mounts_text, encoding="utf-8")
+
+            def fake_path(value):
+                return fake if str(value) == "/proc/self/mounts" else pathlib.Path(value)
+
+            with mock.patch.object(helper, "Path", fake_path):
+                # POSIX paths keep their forward slashes on Windows too, which is
+                # what /proc/self/mounts contains on the target system.
+                return helper.mount_is_read_only(pathlib.PurePosixPath(target))
+
+    def test_read_only_mount_is_detected(self):
+        text = (
+            "/dev/vda3 /mnt/trueos-target ext4 ro,relatime 0 0\n"
+            "/dev/vda2 /boot/efi vfat rw,relatime 0 0\n"
+        )
+        self.assertTrue(self._check(text, "/mnt/trueos-target"))
+
+    def test_writable_mount_is_not_flagged(self):
+        text = "/dev/vda3 /mnt/trueos-target ext4 rw,relatime,errors=remount-ro 0 0\n"
+        self.assertFalse(self._check(text, "/mnt/trueos-target"))
+
+    def test_other_mount_points_do_not_confuse_it(self):
+        text = "/dev/vda3 /mnt/other ext4 ro,relatime 0 0\n"
+        self.assertFalse(self._check(text, "/mnt/trueos-target"))

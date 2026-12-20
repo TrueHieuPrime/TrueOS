@@ -473,6 +473,28 @@ def copy_excludes(keep_data: bool) -> list[str]:
     return excludes
 
 
+def mount_is_read_only(path: Path) -> bool:
+    """True when the filesystem mounted exactly at ``path`` is read-only.
+
+    A previous power loss leaves ext4 dirty; the kernel then mounts it read-only
+    and the reinstall copy fails at the first write *after* rsync has spent
+    minutes building its file list — which is exactly how the first keep-data
+    attempt failed in testing.
+    """
+    try:
+        lines = Path("/proc/self/mounts").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return False
+    for line in lines:
+        fields = line.split()
+        if len(fields) < 4:
+            continue
+        mountpoint = fields[1].replace("\\040", " ")
+        if mountpoint == str(path):
+            return "ro" in fields[3].split(",")
+    return False
+
+
 def keep_data_problem(root: Path) -> str | None:
     """Why this partition cannot be reused for a keep-data reinstall, if it cannot."""
     osrel = root / "etc/os-release"
@@ -608,8 +630,17 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
                 )
             emit(send, "progress", stage="mount", message="Đang mount phân vùng hệ thống cũ…")
             root.mkdir(parents=True, exist_ok=True)
+            # If the machine was powered off mid-install the ext4 may be dirty;
+            # -p repairs only obvious problems and is a no-op on a clean volume.
+            run_command(["e2fsck", "-p", parts["3"]], timeout=900, check=False)
             run_checked(["mount", parts["3"], str(root)], timeout=30)
             target_mounts.append(root)
+            if mount_is_read_only(root):
+                raise RuntimeError(
+                    "Phân vùng hệ thống cũ đang ở chế độ chỉ đọc (hệ thống tệp có lỗi, "
+                    "thường do lần tắt máy trước). Hãy chọn “Xoá toàn bộ ổ đĩa” hoặc khởi "
+                    "động lại máy cài đặt rồi thử lại."
+                )
             problem = keep_data_problem(root)
             if problem:
                 raise ValueError(problem)
