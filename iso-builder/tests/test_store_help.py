@@ -57,6 +57,13 @@ class HelpPageTests(unittest.TestCase):
         self.assertIn("Lưu nhật ký", text)
         self.assertIn("USB", text)
 
+    def test_page_is_print_friendly(self):
+        """Teachers tape the help page to the lab wall (idea #44)."""
+        self.assertIn("@media print", PAGE)
+        self.assertIn("background:#fff", PAGE)
+        self.assertIn("In trang trợ giúp", PAGE)
+        self.assertIn("window.print()", PAGE)
+
     def test_page_is_offline_and_script_free(self):
         self.assertNotIn("<script", PAGE)
         self.assertNotIn("http://", PAGE.replace("http://www.w3.org", ""))
