@@ -1280,6 +1280,17 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                     sel = list(st.get("selected_ids", []))
                     if action == "clear":
                         sel = []
+                    elif action == "set":
+                        # Replace the whole selection in one write: importing a
+                        # profile must not race with itself (idea #37).
+                        wanted = payload.get("ids")
+                        if not isinstance(wanted, list):
+                            raise ValueError("Thiếu danh sách “ids” cho thao tác set.")
+                        sel = []
+                        for item in wanted:
+                            item = str(item)
+                            if item in cat_ids and item not in sel:
+                                sel.append(item)
                     elif app_id in cat_ids:
                         if action == "add" and app_id not in sel:
                             sel.append(app_id)
@@ -1635,6 +1646,14 @@ def run_self_check() -> int:
 
             sel = post("/api/selected", {"action": "add", "id": "geogebra-vn-exe"})
             assert "geogebra-vn-exe" in sel["selected_ids"]
+
+            # Idea #37: importing a profile replaces the selection in one write,
+            # and ids that are not in the catalogue are dropped.
+            replaced = post(
+                "/api/selected",
+                {"action": "set", "ids": ["thonny-apt", "khong-ton-tai", "thonny-apt"]},
+            )
+            assert replaced["selected_ids"] == ["thonny-apt"], replaced["selected_ids"]
 
             inst = post("/api/install", {"id": "geogebra-vn-exe"})
             assert inst["ok"] is True and inst["detail"]["low_ram_mode"] is True

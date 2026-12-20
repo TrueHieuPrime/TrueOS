@@ -270,6 +270,95 @@ function toggleHideInstalled() {
   renderView();
 }
 
+/* ------------------------------------------------------------------
+   Machine profile (idea #37): export one machine's setup and import it on
+   the other twenty, so a lab does not get configured by hand.
+   ------------------------------------------------------------------ */
+var PROFILE_FORMAT = 'trueos-profile';
+var PROFILE_TEXT_KEY = 'trueos-text-size';
+var PROFILE_CONTRAST_KEY = 'trueos-contrast';
+
+function collectProfile() {
+  return {
+    format: PROFILE_FORMAT,
+    version: 1,
+    created: new Date().toISOString(),
+    settings: {
+      textSize: localStorage.getItem(PROFILE_TEXT_KEY) === 'large' ? 'large' : 'normal',
+      contrast: localStorage.getItem(PROFILE_CONTRAST_KEY) === 'high' ? 'high' : 'normal',
+    },
+    selected_ids: STORE.selectedIds.slice().sort(),
+  };
+}
+
+function validateProfile(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return 'Tệp không phải một hồ sơ hợp lệ.';
+  if (data.format !== PROFILE_FORMAT) return 'Tệp không phải hồ sơ TrueOS (thiếu "format").';
+  var s = data.settings || {};
+  if (s.textSize && ['normal', 'large'].indexOf(s.textSize) === -1) return 'Giá trị cỡ chữ không hợp lệ.';
+  if (s.contrast && ['normal', 'high'].indexOf(s.contrast) === -1) return 'Giá trị tương phản không hợp lệ.';
+  if (data.selected_ids !== undefined && !Array.isArray(data.selected_ids)) return 'Danh sách phần mềm phải là mảng.';
+  return '';
+}
+
+function exportProfile() {
+  var text = JSON.stringify(collectProfile(), null, 2);
+  var blob = new Blob([text], { type: 'application/json' });
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement('a');
+  link.href = url;
+  link.download = 'trueos-profile.json';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function applyProfileSettings(settings) {
+  var size = settings.textSize === 'large' ? 'large' : 'normal';
+  var contrast = settings.contrast === 'high' ? 'high' : 'normal';
+  document.body.setAttribute('data-text', size);
+  document.body.setAttribute('data-contrast', contrast);
+  localStorage.setItem(PROFILE_TEXT_KEY, size);
+  localStorage.setItem(PROFILE_CONTRAST_KEY, contrast);
+  var sizeLabel = document.getElementById('textSizeLabel');
+  var contrastLabel = document.getElementById('contrastLabel');
+  if (sizeLabel) sizeLabel.textContent = 'Cỡ chữ: ' + (size === 'large' ? 'Lớn' : 'Thường');
+  if (contrastLabel) contrastLabel.textContent = 'Tương phản: ' + (contrast === 'high' ? 'Cao' : 'Thường');
+}
+
+function importProfileFile(input) {
+  var file = input && input.files && input.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    var data;
+    try {
+      data = JSON.parse(String(reader.result));
+    } catch (err) {
+      window.alert('Tệp không phải JSON hợp lệ.');
+      input.value = '';
+      return;
+    }
+    var problem = validateProfile(data);
+    if (problem) {
+      window.alert(problem);
+      input.value = '';
+      return;
+    }
+    applyProfileSettings(data.settings || {});
+    var known = {};
+    STORE.apps.forEach(function (a) { known[a.id] = true; });
+    var ids = (data.selected_ids || []).filter(function (id) { return known[String(id)]; });
+    // One atomic request: clear+add in sequence raced and dropped apps.
+    updateSelected('set', ids.map(String));
+    window.alert('Đã nhập hồ sơ: ' + ids.length + ' phần mềm, cỡ chữ ' +
+      (data.settings && data.settings.textSize === 'large' ? 'lớn' : 'thường') + '.');
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
 /* ================================================================
    Filtered apps
    ================================================================ */
@@ -501,7 +590,11 @@ function installFromDetail(id) {
 
 function updateSelected(action, id) {
   if (STORE.isStatic) {
-    if (action === 'clear') {
+    if (action === 'set') {
+      var wanted = Array.isArray(id) ? id.map(String) : [];
+      STORE.selectedIds = wanted.filter(function (x, i) { return wanted.indexOf(x) === i; });
+      STORE.selectedSet = new Set(STORE.selectedIds);
+    } else if (action === 'clear') {
       STORE.selectedIds = [];
       STORE.selectedSet = new Set();
     } else if (action === 'toggle') {
@@ -523,7 +616,7 @@ function updateSelected(action, id) {
     return Promise.resolve(STORE.selectedIds.slice());
   }
 
-  var body = JSON.stringify({ action: action, id: id });
+  var body = JSON.stringify(action === 'set' ? { action: action, ids: id } : { action: action, id: id });
   return fetch('/api/selected', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-TrueOS-Client': 'store' },

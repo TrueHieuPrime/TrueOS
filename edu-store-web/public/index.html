@@ -65,6 +65,15 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M6 17h12v4H6z"/></svg>
           <span>In danh sách phần mềm</span>
         </a>
+        <a class="nav-btn" href="#" onclick="exportProfile(); return false;" title="Tải hồ sơ cấu hình (.json) để nhân bản sang máy khác">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+          <span>Xuất cấu hình máy</span>
+        </a>
+        <a class="nav-btn" href="#" onclick="document.getElementById('profileInput').click(); return false;" title="Nhập hồ sơ cấu hình từ máy khác">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 21h14"/></svg>
+          <span>Nhập cấu hình máy</span>
+        </a>
+        <input type="file" id="profileInput" accept="application/json,.json" style="display:none" onchange="importProfileFile(this)" />
         <a class="nav-btn" href="/handover" target="_top">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 9h7M9 13h7M9 17h4"/></svg>
           <span>Phiếu bàn giao</span>
