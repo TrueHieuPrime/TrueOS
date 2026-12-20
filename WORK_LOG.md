@@ -1082,3 +1082,15 @@ build commit=ebc2bacb6167
   cài đặt** trở lại, nhãn cập nhật; 5 input sai cho 5 thông báo đúng; 0 lỗi JS.
 - Test: `test_store_profile.py` **8 test** → iso-builder = **149** (1 skip); installer 105; `--check` OK.
   Commit `b26ad1d`.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 52) — Ý tưởng #38: nhật ký cài đặt `/log`
+
+- `log_page(state)`: bảng in được (nền trắng) các lần cài gần nhất, **mới nhất trước**, cột
+  Thời điểm / Phần mềm / Phiên bản / Cách cài / Kết quả (**Đã cài** hoặc **Mô phỏng** — trung thực:
+  bản mô phỏng không bao giờ được ghi là đã cài).
+- Bỏ qua entry hỏng trong state; nhật ký rỗng ghi rõ "Chưa có lần cài nào trên máy này."
+- Route `/log`; link ở sidebar + hero; thêm vào bộ `--check` của CI.
+- Kiểm: cài 2 app qua API → trang 200, 3 dòng lịch sử, không tràn ngang ở 900px.
+- Test: `test_store_log.py` **9 test** → iso-builder = **158** (1 skip); installer 105; `--check` OK.
+  Commit `b1e57c5` (kèm docs kế tiếp).
