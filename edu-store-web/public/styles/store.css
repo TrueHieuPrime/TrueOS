@@ -1973,3 +1973,54 @@ a.nav-btn:focus-visible {
 .nav-group:not([open]) > input {
   display: none;
 }
+
+/* Gợi ý 3 bước cho máy chưa cài gì (idea #41) */
+.first-run {
+  margin: var(--sp-4) 0 0;
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.first-run[hidden] {
+  display: none;
+}
+
+.first-run-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  justify-content: space-between;
+}
+
+.first-run-head strong {
+  font-size: var(--fs-md);
+}
+
+.first-run-close {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted, #8a919e);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.first-run-close:hover {
+  background: var(--surface-3, rgba(255, 255, 255, 0.06));
+  color: var(--text);
+}
+
+.first-run-steps {
+  margin: var(--sp-2) 0 0;
+  padding-left: 20px;
+  color: var(--text-dim, #9ca3b0);
+  font-size: var(--fs-sm);
+}
+
+.first-run-steps li {
+  margin: 4px 0;
+}

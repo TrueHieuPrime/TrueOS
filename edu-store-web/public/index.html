@@ -143,6 +143,17 @@
         </div>
       </section>
 
+      <section class="first-run" id="firstRun" hidden>
+        <div class="first-run-head">
+          <strong>Máy này còn trống — bắt đầu trong 3 bước</strong>
+          <button class="first-run-close" type="button" onclick="dismissFirstRun()" aria-label="Ẩn gợi ý">×</button>
+        </div>
+        <ol class="first-run-steps">
+          <li><b>Chọn bộ môn</b> — bấm một “Bộ” bên dưới, hoặc tự chọn từng phần mềm.</li>
+          <li><b>Cài đặt</b> — mở thanh giỏ ở đáy trang rồi bấm “Cài đặt tất cả”.</li>
+          <li><b>Bàn giao</b> — in “Phiếu bàn giao” hoặc “In danh sách” để dán lên máy.</li>
+        </ol>
+      </section>
       <div class="quick-packs">
         <button class="quick-pack" type="button" onclick="selectStarterPack(['geogebra-vn-exe','casio-fx580vnx-exe','phet-offline-vn-exe'], 'Bộ Toán – Lý – Hóa')">
           <span class="quick-pack-icon" style="background:var(--sub-math)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 22 22 22 12 2"/></svg></span>

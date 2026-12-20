@@ -90,6 +90,30 @@ function afterLoad() {
   renderGradeFilter();
   renderView();
   loadFreeSpace();
+  renderFirstRun();
+}
+
+/* Idea #41: a brand-new machine has nothing installed and no history, which is
+   exactly when a teacher needs the three first steps. Dismissible, and it comes
+   back only if the store state is empty again (a reset machine). */
+var FIRST_RUN_KEY = 'trueos-first-run-dismissed';
+
+function isFirstRun() {
+  var installed = STORE.installedMap ? Object.keys(STORE.installedMap).length : 0;
+  var history = STORE.history || [];
+  return installed === 0 && history.length === 0;
+}
+
+function renderFirstRun() {
+  var panel = document.getElementById('firstRun');
+  if (!panel) return;
+  var dismissed = localStorage.getItem(FIRST_RUN_KEY) === '1';
+  panel.hidden = dismissed || !isFirstRun();
+}
+
+function dismissFirstRun() {
+  localStorage.setItem(FIRST_RUN_KEY, '1');
+  renderFirstRun();
 }
 
 /* Free disk space, so the cart can warn before an install would run out

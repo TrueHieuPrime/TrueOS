@@ -138,6 +138,24 @@ class AccessibilityContractTests(unittest.TestCase):
         stylesheet hides the children explicitly (caught by the browser audit)."""
         self.assertIn(".nav-group:not([open]) > a.nav-btn", STORE_SRC)
 
+    def test_first_run_panel_exists_with_three_steps(self):
+        """Idea #41: a machine with nothing installed needs the first three steps."""
+        self.assertIn('id="firstRun"', STORE_HTML_SRC)
+        panel = STORE_HTML_SRC.split('id="firstRun"', 1)[1].split("</section>", 1)[0]
+        self.assertEqual(panel.count("<li>"), 3)
+        self.assertIn("Chọn bộ môn", panel)
+        self.assertIn("Cài đặt", panel)
+        self.assertIn("Bàn giao", panel)
+
+    def test_first_run_only_on_an_empty_machine(self):
+        block = STORE_JS_SRC.split("function isFirstRun", 1)[1][:260]
+        self.assertIn("Object.keys(STORE.installedMap).length", block)
+        self.assertIn("history.length === 0", block)
+
+    def test_first_run_can_be_dismissed_for_good(self):
+        self.assertIn("trueos-first-run-dismissed", STORE_JS_SRC)
+        self.assertIn("function dismissFirstRun", STORE_JS_SRC)
+
 
 class TokenScaleTests(unittest.TestCase):
     def test_type_scale_is_defined(self):
