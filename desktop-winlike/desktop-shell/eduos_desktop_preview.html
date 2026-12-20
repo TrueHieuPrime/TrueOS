@@ -825,6 +825,46 @@ pre.code-block {
 .window small {
   font-size: var(--fs-2xs);
 }
+
+/* Nút điều khiển cửa sổ: giữ chấm 13px nhưng vùng bấm 26px.
+   Trước đây chính cái nút là 13x13 nên rất khó bấm chính xác. */
+.win-btns {
+  gap: 4px;
+}
+
+.win-btn {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.win-btns .win-btn {
+  background: transparent;
+}
+
+.win-btn::before {
+  content: "";
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--dot, currentColor);
+}
+
+.win-btns .win-btn.min {
+  --dot: #fbbf24;
+}
+
+.win-btns .win-btn.max {
+  --dot: #34d399;
+}
+
+.win-btns .win-btn.close {
+  --dot: #f87171;
+}
 /* ---------- Bảng tuần hoàn / sổ tay ---------- */
 .chem-tabs button {
   min-height: 32px;

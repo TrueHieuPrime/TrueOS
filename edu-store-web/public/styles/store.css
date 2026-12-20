@@ -1782,3 +1782,35 @@ a.nav-btn:focus-visible {
 #cartbar .cart-info {
   color: var(--tray-soft);
 }
+
+/* ---------- Mobile: mục tiêu chạm >= 40px ---------- */
+@media (max-width: 720px) {
+  .sidebar .nav-btn,
+  .sidebar .nav-item,
+  .sidebar .theme-toggle,
+  a.nav-btn {
+    min-height: 40px;
+  }
+
+  .chip {
+    height: 40px;
+    padding: 0 var(--sp-4);
+  }
+
+  .btn,
+  .hero-pill {
+    height: 40px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Khoảng cách giữa các mục đủ để không bấm nhầm */
+  #subjectNav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+  }
+}
