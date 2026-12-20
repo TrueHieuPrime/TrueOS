@@ -104,5 +104,13 @@ class InstallCheckTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
-if __name__ == "__main__":
-    unittest.main()
+
+
+class SmartToolPackagingTests(unittest.TestCase):
+    """The SMART warning needs smartmontools inside the live image."""
+
+    def test_smartmontools_is_requested(self):
+        source = (REPO / "iso-builder" / "build_deepin_iso.sh").read_text(encoding="utf-8")
+        self.assertIn("desktop-file-utils smartmontools", source)
+        # It must be installed conditionally, like the other study tools.
+        self.assertIn("apt-cache show \"$pkg\"", source)

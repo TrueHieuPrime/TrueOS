@@ -1013,7 +1013,9 @@ if [ -x "$ROOTFS/usr/bin/apt-get" ]; then
       # Study tools: scientific calculator, periodic table, editor/compiler stack,
       # plus the xdg/desktop helpers the launchers and icon indexing rely on.
       TOOL_PKGS=""
-      for pkg in qalculate-gtk galculator gperiodic geany g++ python3-tk gtk2-engines-pixbuf xdg-utils desktop-file-utils; do
+      # smartmontools gives the installer its SMART disk-health warning (#24);
+      # without it that line honestly reports "không kiểm tra được".
+      for pkg in qalculate-gtk galculator gperiodic geany g++ python3-tk gtk2-engines-pixbuf xdg-utils desktop-file-utils smartmontools; do
         if apt-cache show "$pkg" >/dev/null 2>&1; then
           TOOL_PKGS="$TOOL_PKGS $pkg"
         fi
