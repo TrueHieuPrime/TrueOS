@@ -1173,3 +1173,16 @@ Không cần cài: boot ISO ở **live mode** (`trueos.installer` bỏ), mở br
   (trang tin "Thể mới") thay vì `127.0.0.1:8090`, và gõ URL trong guest dễ bị harness làm rối ký tự.
 - Kết luận: **không có hồi quy ở đường cài đặt** sau ~20 commit; phần store đã được kiểm ở vòng 55/59
   trên live session cùng mã nguồn.
+
+
+## Phiên 2026-12-21 (01:15) — Đóng câu hỏi vòng 60: Store VẪN tự mở
+
+- Boot lại chính đĩa `regression-test.qcow2` và **không đụng gì**:
+  - 120s: màn hình trắng (đang boot) · 210s: desktop đang dựng · **270s: TrueOS Store mở đúng
+    `http://127.0.0.1:8090/`**.
+  - ⇒ Vòng 60 không phải lỗi: tôi can thiệp quá sớm rồi bấm "Bộ duyệt Web" trong launcher, nên
+    trình duyệt mở trang bắt đầu của nó.
+- Trên bản cài mới nhất, store còn hiện **bảng "Máy này còn trống — bắt đầu trong 3 bước"** (#41),
+  chip "Chọn cả khối / Chỉ hiện chưa cài / Mọi khối–10–11–12" và 4 nút hero (#39) — tất cả đúng.
+- **Bài học**: trên TCG, desktop cần ~4–5 phút sau khi kernel lên; đừng kết luận "không tự mở"
+  trước mốc đó.
