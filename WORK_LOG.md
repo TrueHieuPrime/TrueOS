@@ -1186,3 +1186,17 @@ Không cần cài: boot ISO ở **live mode** (`trueos.installer` bỏ), mở br
   chip "Chọn cả khối / Chỉ hiện chưa cài / Mọi khối–10–11–12" và 4 nút hero (#39) — tất cả đúng.
 - **Bài học**: trên TCG, desktop cần ~4–5 phút sau khi kernel lên; đừng kết luận "không tự mở"
   trước mốc đó.
+
+
+## Phiên 2026-12-21 (01:20) — Ý tưởng #42: nhắc sao lưu bài học sinh
+
+- `tools/trueos_backup_reminder.py` → `/usr/local/bin/trueos-backup-reminder`: đọc
+  `~/.trueos-last-backup` (YYYY-MM-DD), quá **14 ngày** hoặc chưa có → hiện **một** thông báo
+  desktop (notify-send, dự phòng zenity). `--mark` ghi hôm nay, `--dry-run` chỉ in,
+  `--interval-days` đổi khoảng cách. **Không tự chép gì** — chỉ nhớ ngày.
+- systemd **user** timer: `OnCalendar=Mon 08:00`, `Persistent=true`, enable qua
+  `timers.target.wants` cho mọi người dùng.
+- Trang Trợ giúp thêm mục 7 hướng dẫn cách tạm hoãn.
+- Chạy thử: lần đầu in "chưa ghi lần sao lưu nào" → `--mark` ghi 2026-12-21 → lần sau im lặng;
+  `--interval-days 0` hiện "Đã 0 ngày…".
+- Test: **12 test mới** → iso-builder = **184** (1 skip); installer 105; `--check` OK.
