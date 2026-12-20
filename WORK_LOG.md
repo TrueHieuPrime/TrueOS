@@ -888,3 +888,15 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
      vào từng home và chown theo chủ home (best effort).
 - Test: **5 test mới** → installer = **105**; iso-builder 102. Commit `4790c14`.
 - Ghi chú: phần **khôi phục skel** là mới, chưa chạy lại trên máy thật.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 41) — Ý tưởng #33: cảnh báo vượt dung lượng
+
+- `/api/health` thêm **số liệu đọc được bằng máy**: `disk.free_mb`, `disk.total_mb`
+  (song song với dòng chữ "17.2 GB / 30 GB").
+- `store.js`: `loadFreeSpace()` gọi endpoint nội bộ một lần khi tải, giữ `STORE.freeMb`;
+  thanh giỏ so tổng dung lượng đã chọn với dung lượng trống → hiện
+  **"Vượt dung lượng trống (chỉ còn X MB)"**; **im lặng** khi đủ chỗ (không tạo nhiễu).
+- Kiểm trong Chromium: free 184564 MB → chọn 1 app: không cảnh báo; giả lập ổ còn 10 MB →
+  cảnh báo đúng. 0 lỗi JS.
+- Test: `test_store_disk_warning.py` **6 test** → iso-builder = **108 test**. Commit `464132f`.
