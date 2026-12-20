@@ -30,6 +30,162 @@ import urllib.request
 import webbrowser
 
 
+# ---------------------------------------------------------------------------
+# System health (idea #19): what a teacher or a technician needs to know when
+# the machine feels wrong, readable from the browser without a terminal.
+# ---------------------------------------------------------------------------
+
+HEALTH_MARKER = Path("/etc/trueos-install-complete")
+
+
+def _read_text(path: str) -> str:
+    try:
+        return Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def _format_uptime(seconds: float) -> str:
+    minutes = int(seconds // 60)
+    days, minutes = divmod(minutes, 60 * 24)
+    hours, minutes = divmod(minutes, 60)
+    if days:
+        return f"{days} ngày {hours} giờ"
+    if hours:
+        return f"{hours} giờ {minutes} phút"
+    return f"{minutes} phút"
+
+
+def _service_state(name: str) -> str:
+    """Best effort: the store runs sandboxed, so systemctl may be unavailable."""
+    try:
+        result = subprocess.run(
+            ["systemctl", "is-active", name],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "không đọc được"
+    return (result.stdout or result.stderr or "").strip() or "không đọc được"
+
+
+def system_health() -> dict[str, Any]:
+    """Snapshot of the machine: kernel, uptime, RAM, disk, services, install state."""
+    checks: list[dict[str, Any]] = []
+
+    def add(name: str, label: str, value: str, ok: bool = True) -> None:
+        checks.append({"name": name, "label": label, "value": value, "ok": ok})
+
+    kernel = os.uname().release if hasattr(os, "uname") else ""
+    add("kernel", "Nhân (kernel)", kernel or "không đọc được", ok=bool(kernel))
+
+    uptime_line = _read_text("/proc/uptime").split()
+    if uptime_line:
+        try:
+            add("uptime", "Thời gian đã chạy", _format_uptime(float(uptime_line[0])))
+        except ValueError:
+            add("uptime", "Thời gian đã chạy", "không đọc được", ok=False)
+    else:
+        add("uptime", "Thời gian đã chạy", "không đọc được", ok=False)
+
+    meminfo = {}
+    for line in _read_text("/proc/meminfo").splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1].isdigit():
+            meminfo[parts[0].rstrip(":")] = int(parts[1])  # kB
+    total_kb = meminfo.get("MemTotal", 0)
+    available_kb = meminfo.get("MemAvailable", meminfo.get("MemFree", 0))
+    if total_kb:
+        used_pct = round(100 * (total_kb - available_kb) / total_kb)
+        add(
+            "memory",
+            "Bộ nhớ RAM",
+            f"{round(total_kb / 1048576, 1)} GB, đang dùng {used_pct}%",
+            ok=used_pct < 92,
+        )
+    else:
+        add("memory", "Bộ nhớ RAM", "không đọc được", ok=False)
+
+    try:
+        usage = shutil.disk_usage("/")
+        free_gb = round(usage.free / 1024**3, 1)
+        total_gb = round(usage.total / 1024**3, 1)
+        add(
+            "disk",
+            "Dung lượng trống",
+            f"{free_gb} GB / {total_gb} GB",
+            ok=usage.free > 2 * 1024**3,
+        )
+    except OSError:
+        add("disk", "Dung lượng trống", "không đọc được", ok=False)
+
+    for unit, label in (("trueos-store", "TrueOS Store"), ("lightdm", "Màn hình đăng nhập")):
+        state = _service_state(unit)
+        add(unit, label, state, ok=state == "active")
+
+    if HEALTH_MARKER.is_file():
+        add("install", "Bản cài đặt", "đã cài hoàn tất", ok=True)
+    else:
+        add("install", "Bản cài đặt", "chưa hoàn tất (thiếu dấu hoàn tất)", ok=False)
+
+    problems = [c for c in checks if not c["ok"]]
+    return {
+        "ok": not problems,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "problems": len(problems),
+        "checks": checks,
+    }
+
+
+def health_page(health: dict[str, Any]) -> str:
+    """Small self-contained page in the same palette as the Store."""
+    rows = []
+    for check in health["checks"]:
+        state = "Đạt" if check["ok"] else "Cần chú ý"
+        rows.append(
+            "<tr>"
+            f'<td class="label">{check["label"]}</td>'
+            f'<td class="value">{check["value"]}</td>'
+            f'<td class="state {"ok" if check["ok"] else "warn"}">{state}</td>'
+            "</tr>"
+        )
+    status = (
+        "Máy đang hoạt động bình thường."
+        if health["ok"]
+        else f"Có {health['problems']} mục cần chú ý."
+    )
+    return (
+        "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>Kiểm tra hệ thống — TrueOS</title><style>"
+        "body{margin:0;background:#17181b;color:#f3f5f8;"
+        "font-family:'Google Sans','Be Vietnam Pro',system-ui,sans-serif;font-size:14px;line-height:1.55}"
+        ".wrap{max-width:720px;margin:0 auto;padding:40px 24px}"
+        "h1{font-size:26px;line-height:1.2;margin:0 0 8px;letter-spacing:-0.01em}"
+        ".sub{color:#9ca3b0;margin:0 0 24px}"
+        ".badge{display:inline-block;padding:2px 10px;border-radius:8px;font-size:12px;font-weight:600}"
+        ".badge.ok{background:#173324;color:#34d399}.badge.warn{background:#382c16;color:#f4b740}"
+        "table{width:100%;border-collapse:collapse;margin:24px 0}"
+        "td,th{padding:12px 8px;border-bottom:1px solid #2d3038;text-align:left}"
+        "th{font-size:12px;color:#8a919e;font-weight:600}"
+        ".label{width:38%;color:#9ca3b0}"
+        ".state{width:120px;font-weight:600;font-size:12px}"
+        ".state.ok{color:#34d399}.state.warn{color:#f4b740}"
+        "a{color:#2ca7f8;text-decoration:none}"
+        ".foot{margin-top:24px;color:#8a919e;font-size:12px}"
+        "</style></head><body><div class=\"wrap\">"
+        "<h1>Kiểm tra hệ thống</h1>"
+        f"<p class=\"sub\">{status} Số liệu lúc {health['checked_at'][:19].replace('T', ' ')} UTC.</p>"
+        "<table><thead><tr><th>Mục</th><th>Giá trị</th><th>Trạng thái</th></tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table>"
+        "<p class=\"foot\">Trang này chỉ đọc thông tin cục bộ, không gửi dữ liệu đi đâu. "
+        "<a href=\"/\">Quay lại kho ứng dụng</a></p>"
+        "</div></body></html>"
+    )
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 
@@ -557,6 +713,19 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                 return
             if p in ("/desktop", "/desktop/"):
                 self._send_file(paths.desktop_preview_path, "text/html; charset=utf-8")
+                return
+
+            if p in ("/health", "/health/"):
+                body = health_page(system_health()).encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if p == "/api/health":
+                self._send_json(HTTPStatus.OK, system_health())
                 return
 
             if p == "/api/catalog":
