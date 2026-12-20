@@ -1053,3 +1053,16 @@ build commit=ebc2bacb6167
 (Documents rỗng), **hệ thống + store vẫn nguyên**, build info còn.
 
 **Bài học lặp lại**: đĩa phụ + script đặt sẵn là cách kiểm đáng tin nhất trong môi trường này.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 50) — Ý tưởng #36: phiếu bàn giao máy
+
+- `handover_page(health, state, catalog)`: trang in A4 (nền trắng, `@media print`) gồm
+  **Thời điểm in**, **Bản dựng** (từ `/etc/trueos-build-info`), **Cập nhật gần nhất**
+  (`last-update.json`), bảng **Tình trạng máy** (Đạt/Cần chú ý), **Phần mềm đã cài (N)** theo tên
+  catalog, và **ô ký** người bàn giao/người nhận.
+- Route `/handover`; link ở sidebar + hàng tiện ích màn hình hẹp; đưa vào bộ `--check` của CI.
+- Kiểm: 200, 9 dòng tình trạng, 1 app đã cài, ô ký, không tràn ngang ở 900px; OCR hiện đúng
+  BẢN DỰNG / CẬP NHẬT GẦN NHẤT / TRẠNG THÁI.
+- Test: `test_store_handover.py` **9 test** → iso-builder = **141** (1 skip); installer 105; `--check` OK.
+  Commit `51d6cd8`.
