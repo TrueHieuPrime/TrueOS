@@ -872,3 +872,19 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
 - Trang Trợ giúp nhắc thêm chế độ này.
 - Test: **5 test mới** → installer = **100**; iso-builder 102; `server.py --check` OK.
   Commit `25feb6b`.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 40) — Chế độ reset: KIỂM TRÊN MÁY THẬT
+
+- Cài nền ISO `50624479343` (SHA `290753e7`) → boot → chạy lại installer, chọn
+  **"Chỉ xoá dữ liệu người dùng"**, gõ `RESET /dev/vda` → báo hoàn tất.
+- Boot lại máy: đăng nhập được; `ls -l ~/.bashrc ~/.profile` → **"Không có tệp tin hoặc
+  thư mục như vậy"** (skel do cài đặt tạo đã bị xoá); `systemctl is-active trueos-store` →
+  **active**. ⇒ Dữ liệu mất, hệ thống còn — đúng thiết kế.
+- Hai chỗ máy thật lộ ra và đã sửa:
+  1. Banner thành công vẫn ghi "Cài đặt hoàn tất" cho chế độ reset → thêm
+     `completion_message()` (reset: "Đã xoá dữ liệu của N tài khoản (M mục)…").
+  2. Xoá `.bashrc`/`.profile` để lại shell trần → sau khi xoá, chép lại nội dung `/etc/skel`
+     vào từng home và chown theo chủ home (best effort).
+- Test: **5 test mới** → installer = **105**; iso-builder 102. Commit `4790c14`.
+- Ghi chú: phần **khôi phục skel** là mới, chưa chạy lại trên máy thật.
