@@ -586,6 +586,43 @@ WantedBy=multi-user.target
 EOF
 ln -sf /etc/systemd/system/trueos-store.service "$ROOTFS/etc/systemd/system/multi-user.target.wants/trueos-store.service"
 
+# 5.9b Install-completeness check.
+# The installer writes /etc/trueos-install-complete only after the offline copy,
+# the boot-readiness gate and the usability checks have all passed. If the file
+# is missing on a normal boot, the disk was left half-installed: say so on the
+# console and in the journal instead of letting the user believe the machine is
+# healthy. Live media never has the marker, so the script skips /run/live.
+cat > "$ROOTFS/usr/local/bin/trueos-install-check" <<'EOF'
+#!/bin/sh
+[ -d /run/live ] && exit 0
+[ -e /etc/trueos-install-complete ] && exit 0
+echo "TrueOS: ban cai dat tren o nay CHUA hoan tat (thieu /etc/trueos-install-complete)." > /dev/console 2>/dev/null || true
+echo "TrueOS: hay chay lai trinh cai dat truoc khi dung may." > /dev/console 2>/dev/null || true
+logger -t trueos-install "missing /etc/trueos-install-complete; installation did not finish"
+install -d -m 0755 /var/lib/trueos
+date -u +%Y-%m-%dT%H:%M:%SZ > /var/lib/trueos/install-incomplete
+exit 0
+EOF
+chmod 0755 "$ROOTFS/usr/local/bin/trueos-install-check"
+
+cat > "$ROOTFS/etc/systemd/system/trueos-install-check.service" <<'EOF'
+[Unit]
+Description=TrueOS install completeness check
+DefaultDependencies=no
+After=local-fs.target
+Before=display-manager.service
+ConditionPathExists=!/etc/trueos-install-complete
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/trueos-install-check
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+ln -sf /etc/systemd/system/trueos-install-check.service "$ROOTFS/etc/systemd/system/multi-user.target.wants/trueos-install-check.service"
+
 # Native TrueOS installer backend. Socket/service are token-gated and are not
 # enabled in normal live mode; the installer session dispatch starts them only
 # after the user selected an Install TrueOS boot entry.
