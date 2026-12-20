@@ -344,6 +344,44 @@ def help_page() -> str:
         "</div></body></html>"
     )
 
+
+# ---------------------------------------------------------------------------
+# Selected apps as a plain list (idea #30): the teacher ticks what the class
+# needs, then hands the technician one file instead of a chat screenshot.
+# ---------------------------------------------------------------------------
+
+def selection_report_text(catalog: dict[str, Any], selected_ids: list[str]) -> str:
+    """Checklist of the selected apps, grouped by subject."""
+    apps = {str(a.get("id")): a for a in (catalog.get("apps") or []) if isinstance(a, dict)}
+    chosen = [apps[app_id] for app_id in selected_ids if app_id in apps]
+    total_mb = sum(int(a.get("size_mb") or 0) for a in chosen)
+    lines = [
+        "TrueOS — Danh sách phần mềm đã chọn",
+        f"Thời điểm: {now_iso()}",
+        f"Tổng cộng: {len(chosen)} phần mềm, khoảng {total_mb} MB",
+        "",
+    ]
+    if not chosen:
+        lines.append("(Chưa chọn phần mềm nào.)")
+    else:
+        grouped: dict[str, list[dict[str, Any]]] = {}
+        for app in chosen:
+            grouped.setdefault(str(app.get("subject") or "Khác"), []).append(app)
+        for subject in sorted(grouped):
+            lines.append(f"{subject}:")
+            for app in sorted(grouped[subject], key=lambda a: str(a.get("name") or "")):
+                install_type = "Windows .exe" if app.get("install_type") == "wine_exe" else "Linux APT"
+                lines.append(
+                    f"  [ ] {app.get('name')} — khối {app.get('grades')} — "
+                    f"{int(app.get('size_mb') or 0)} MB — {install_type}"
+                )
+            lines.append("")
+    lines += [
+        "Ghi chú: danh sách này lấy từ kho ứng dụng trên máy, không gửi dữ liệu đi đâu.",
+        "Mở kho ứng dụng để cài đặt, hoặc chuyển tệp này cho kỹ thuật viên phòng máy.",
+    ]
+    return "\n".join(lines) + "\n"
+
 def _html_escape(value: Any) -> str:
     text = "" if value is None else str(value)
     return (
@@ -1011,6 +1049,22 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if p in ("/selected/report.txt", "/selected/report"):
+                state = load_state(paths)
+                catalog = load_catalog(paths)
+                body = selection_report_text(catalog, list(state.get("selected_ids", []))).encode("utf-8")
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header(
+                    "Content-Disposition",
+                    f'attachment; filename="trueos-selected-{stamp}.txt"',
+                )
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(body)
