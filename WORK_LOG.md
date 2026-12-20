@@ -738,3 +738,13 @@ cần khởi động lại và chọn mục boot.
 - Test: `test_store_report.py` **6 test** → iso-builder = **71 test**. Commit `49e2c43`.
 - Ghi nhận (chưa sửa): ở ≤900px sidebar thành thanh cuộn ngang nên các link mới khuất về bên
   phải — vẫn tới được bằng cuộn, máy trường thật ≥1366px không bị.
+
+
+## Phiên 2026-12-20 (chiều, tiếp 30) — Ý tưởng #27: hàng "Tiện ích" cho màn hình hẹp
+
+- `index.html`: thêm `.hero-utils` trong hero với 2 link **Kiểm tra hệ thống** và
+  **In danh sách phần mềm**.
+- `store.css`: `.hero-utils { display:none }` và `@media (max-width:900px)` bật thành flex,
+  tự xuống dòng — bố cục rộng không đổi.
+- Kiểm bằng Chromium ở 4 khổ: **1400 ẩn**, **900/800/390 hiện**, không tràn ngang, 0 lỗi JS.
+- Test hợp đồng: 2 test → iso-builder = **73 test**; installer 95. Commit `3bafe4f`.
