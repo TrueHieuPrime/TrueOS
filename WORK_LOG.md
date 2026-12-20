@@ -550,3 +550,23 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
   không `mkfs.ext4`, có `mkfs.vfat`, rsync có `--exclude=/home/`, marker vẫn được ghi và
   file trong `/home` còn nguyên.
 - **Chưa kiểm trên máy thật** — cần một lần cài + cài lại thật (dự kiến ~70 phút).
+
+## Phiên 2026-12-20 (sáng, tiếp 17) — Chỉ đạo thiết kế từ model ngoài + #10 thử thật THẤT BẠI
+
+### Thiết kế (theo chỉ đạo của model `gpt-6.1-sol` qua endpoint người dùng cung cấp)
+- Nhận xét chính: nhiều vùng cùng tranh sự chú ý, badge/pill mang "gu AI chung chung".
+- Đã áp dụng P0: **ba mức bán kính** (8 điều khiển / 12 panel), **badge thành dòng chữ 12px**
+  (bỏ pill), **chip/nút bỏ 999px**, **bộ chọn nhanh thành thanh công cụ phẳng**, **drawer 460→360px**,
+  **nút điều khiển cửa sổ trung tính (– □ ×) đặt bên phải** thay chấm màu macOS, cửa sổ đang dùng
+  có viền accent qua `:focus-within`.
+- Audit lại: **44/44 AA**, 0 điểm chạm nhỏ, 0 focus thiếu. Commit `869240b`.
+
+### #10 — thử trên máy thật: THẤT BẠI
+- Cài #1 (ISO 50564840309) thành công, gate PASS. Tạo `~/Documents/baitap.odt` bằng LibreOffice.
+- Cài lại chế độ **Giữ dữ liệu** (ISO 50567661603): UI đổi đúng (`REINSTALL /dev/vda`,
+  nút "Cài lại, giữ dữ liệu"), bắt đầu chạy, **đĩa không tăng dung lượng** (đúng: không định dạng lại).
+- **Sau ~9 phút: thất bại ở bước rsync.** Thông báo chỉ in argv, không có stderr ⇒ không biết nguyên nhân.
+- Hệ quả: root bị ghi dở, máy **không boot được** (SeaBIOS) — đúng bản chất "reinstall chưa xong".
+- Đã sửa hai lỗi thông báo (commit `82fa9ee`, 75 test): (1) lỗi rsync giờ kèm 3 dòng stderr cuối;
+  (2) `failure_message(keep_data=...)` không còn nói "ổ đĩa đã bị xóa" khi thực ra chỉ cài lại.
+- Việc còn lại: build `50575890808` → cài lại để **đọc stderr thật** rồi sửa nguyên nhân.
