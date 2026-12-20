@@ -823,3 +823,15 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
 - Kiểm server thật: 200, **6 `<section>`**, có chữ `REINSTALL` và `Lưu nhật ký`, chân trang link
   `/health`, `/print`, `/`; chụp ảnh 900px không tràn.
 - Test: `test_store_help.py` **8 test** → iso-builder = **91 test**; installer 95. Commit `63fa91a`.
+
+
+## Phiên 2026-12-20 (tối, tiếp 36) — Ý tưởng #30: xuất danh sách đã chọn ra .txt
+
+- `server.py`: `selection_report_text(catalog, selected_ids)` — checklist nhóm theo môn, mỗi dòng
+  `[ ] Tên — khối … — X MB — định dạng`, tổng số + tổng dung lượng, bỏ id không còn trong catalog,
+  rỗng thì ghi rõ "(Chưa chọn phần mềm nào.)". Route `/selected/report.txt` trả
+  `text/plain` + `Content-Disposition: attachment; filename="trueos-selected-YYYYmmdd-HHMM.txt"`.
+- `index.html`: nút **"Xuất danh sách (.txt)"** trong thanh giỏ.
+- Kiểm end-to-end: thêm 2 app qua `/api/selected` → tải tệp: 200, đúng tên tệp, nội dung nhóm đúng.
+- Test: `test_store_selection_report.py` **8 test** → iso-builder = **99 test**; installer 95.
+  Commit `eb82b71`.
