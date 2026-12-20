@@ -570,3 +570,18 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
 - Đã sửa hai lỗi thông báo (commit `82fa9ee`, 75 test): (1) lỗi rsync giờ kèm 3 dòng stderr cuối;
   (2) `failure_message(keep_data=...)` không còn nói "ổ đĩa đã bị xóa" khi thực ra chỉ cài lại.
 - Việc còn lại: build `50575890808` → cài lại để **đọc stderr thật** rồi sửa nguyên nhân.
+
+## Phiên 2026-12-20 (trưa, tiếp 18) — Tìm ra nguyên nhân #10 bằng thực nghiệm
+
+- Thêm phòng thủ: `e2fsck -p` trước khi mount ổ cũ + `mount_is_read_only()` (một lần tắt máy
+  giữa chừng làm ext4 dirty → mount read-only → ghi thất bại). 3 test.
+- Sửa lỗi test trên Windows: `str(Path("/mnt/x"))` là `\mnt\x` → dùng `PurePosixPath`.
+- **Thử lại trên máy thật** với ISO có báo lỗi stderr (cài #1 mới + tạo `baitap.txt` trong
+  `/home/minhanh` bằng terminal), chọn *Giữ dữ liệu* + `REINSTALL /dev/vda`:
+  - Lần này giao diện **nói rõ nguyên nhân**: ``rsync mã 23: cannot delete non-empty
+    directory: var/lib/deepin/developer-mode``.
+  - Và thông báo mới đúng: "Ổ đĩa đã KHÔNG bị định dạng lại và /home vẫn còn nguyên…".
+  - Đồng thời xác nhận **fix cửa sổ** hoạt động: ở 800×600 nút "Cài lại, giữ dữ liệu" đã hiện.
+- **Sửa**: thêm `--force` cho rsync ở chế độ giữ dữ liệu (`keep_data_flags()`), vì `--delete`
+  không xoá được thư mục còn phần tử nó không xử lý. **80 test PASS**. Commit `b9285d5`.
+- Chưa kiểm lại end-to-end (cần build + cài lại ~1 giờ).
