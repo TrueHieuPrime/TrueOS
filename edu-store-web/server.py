@@ -271,6 +271,79 @@ def health_report_text(health: dict[str, Any]) -> str:
 # page would waste toner, so this one is deliberately light and print-first.
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Help page (idea #29): the features added in this cycle (health, printable
+# list, keep-data reinstall, log export) are useless if nobody knows they exist.
+# One offline page in plain Vietnamese, linked from the sidebar and the hero.
+# ---------------------------------------------------------------------------
+
+HELP_SECTIONS = (
+    (
+        "Cài phần mềm",
+        "Chọn phần mềm trong kho → “+ Chọn” → mở thanh giỏ ở đáy → “Cài đặt tất cả”. "
+        "Phần mềm chưa có gói cài sẽ hiện là mô phỏng, không giả vờ đã cài.",
+    ),
+    (
+        "Kiểm tra máy",
+        "Mở “Kiểm tra hệ thống” để xem nhân, RAM, dung lượng, dịch vụ và bản dựng của máy. "
+        "Nếu cần gửi hỗ trợ, bấm “Tải báo cáo (.txt)” ở cuối trang đó.",
+    ),
+    (
+        "In danh sách phần mềm",
+        "Mở “In danh sách phần mềm” để có bản in gọn (nền sáng, tiết kiệm mực) dán ở phòng máy. "
+        "Danh sách lấy từ chính kho ứng dụng trên máy nên luôn khớp.",
+    ),
+    (
+        "Cài lại mà giữ dữ liệu",
+        "Khi khởi động từ USB cài đặt, chọn “Giữ dữ liệu: chỉ cài lại hệ thống, giữ nguyên /home” "
+        "rồi gõ xác nhận REINSTALL. Ổ đĩa không bị định dạng lại; tệp của học sinh vẫn còn.",
+    ),
+    (
+        "Khi cài đặt gặp lỗi",
+        "Màn hình cài đặt có nút “Lưu nhật ký”: cắm USB rồi bấm, tệp nhật ký sẽ được chép sang để gửi hỗ trợ. "
+        "Thông báo lỗi luôn nói rõ đĩa đã bị ghi hay chưa.",
+    ),
+    (
+        "Cỡ chữ và tương phản",
+        "Trong thanh bên của kho ứng dụng có “Cỡ chữ” và “Tương phản” cho lớp học dùng máy chiếu. "
+        "Lựa chọn được nhớ cho lần mở sau.",
+    ),
+)
+
+
+def help_page() -> str:
+    """Offline help: the six things a teacher actually needs to know."""
+    sections = []
+    for index, (title, body) in enumerate(HELP_SECTIONS, start=1):
+        sections.append(
+            f'<section><h2><span class="num">{index}</span>{_html_escape(title)}</h2>'
+            f"<p>{_html_escape(body)}</p></section>"
+        )
+    return (
+        "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>Trợ giúp — TrueOS</title><style>"
+        "body{margin:0;background:#17181b;color:#f3f5f8;"
+        "font-family:'Google Sans','Be Vietnam Pro',system-ui,sans-serif;font-size:14px;line-height:1.6}"
+        ".wrap{max-width:720px;margin:0 auto;padding:40px 24px}"
+        "h1{font-size:26px;line-height:1.2;margin:0 0 6px;letter-spacing:-0.01em}"
+        ".sub{color:#9ca3b0;margin:0 0 28px}"
+        "section{margin:0 0 22px;padding:16px 18px;border:1px solid #2d3038;border-radius:12px;background:#202226}"
+        "h2{display:flex;gap:10px;align-items:baseline;font-size:16px;margin:0 0 6px}"
+        ".num{color:#8a919e;font-size:12px;font-variant-numeric:tabular-nums}"
+        "p{margin:0;color:#9ca3b0}"
+        "a{color:#2ca7f8;text-decoration:none}"
+        ".foot{margin-top:28px;color:#8a919e;font-size:12px;display:flex;gap:12px;flex-wrap:wrap}"
+        "</style></head><body><div class=\"wrap\">"
+        "<h1>Trợ giúp nhanh</h1>"
+        "<p class=\"sub\">Sáu việc thường gặp trên máy TrueOS. Trang này không cần mạng.</p>"
+        + "".join(sections)
+        + "<p class=\"foot\"><a href=\"/health\">Kiểm tra hệ thống</a>"
+        "<a href=\"/print\">In danh sách phần mềm</a>"
+        "<a href=\"/\">Quay lại kho ứng dụng</a></p>"
+        "</div></body></html>"
+    )
+
 def _html_escape(value: Any) -> str:
     text = "" if value is None else str(value)
     return (
@@ -930,6 +1003,15 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if p in ("/help", "/help/"):
+                body = help_page().encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(body)
                 return
