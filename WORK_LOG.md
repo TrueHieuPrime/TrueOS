@@ -1066,3 +1066,19 @@ build commit=ebc2bacb6167
   BẢN DỰNG / CẬP NHẬT GẦN NHẤT / TRẠNG THÁI.
 - Test: `test_store_handover.py` **9 test** → iso-builder = **141** (1 skip); installer 105; `--check` OK.
   Commit `51d6cd8`.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 51) — Ý tưởng #37: hồ sơ máy (.json)
+
+- Sidebar: **Xuất cấu hình máy** / **Nhập cấu hình máy** (kèm `<input type=file>` ẩn).
+- Hồ sơ: `{format:"trueos-profile", version:1, created, settings:{textSize, contrast},
+  selected_ids:[...]}`. Cài đặt ở localStorage nên xuất/nhập làm **ở client**; danh sách đi qua server.
+- Kiểm tra trước khi áp dụng: đúng format, `textSize` ∈ normal/large, `contrast` ∈ normal/high,
+  `selected_ids` là mảng → sai thì báo lý do tiếng Việt, không áp dụng nửa vời.
+- **Lỗi bắt được khi kiểm**: nhập bằng `clear` rồi `add` từng app → **đua**, mất 1 app. Sửa: thêm
+  action **`set`** nguyên tử ở `/api/selected` (thay cả danh sách, bỏ id lạ, khử trùng); import dùng
+  `set`; `--check` cũng kiểm `set`.
+- Kiểm trong Chromium: xuất hồ sơ (large/high/2 app) → xoá trạng thái → nhập → **cả 2 app + cả 2
+  cài đặt** trở lại, nhãn cập nhật; 5 input sai cho 5 thông báo đúng; 0 lỗi JS.
+- Test: `test_store_profile.py` **8 test** → iso-builder = **149** (1 skip); installer 105; `--check` OK.
+  Commit `b26ad1d`.
