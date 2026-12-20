@@ -1200,3 +1200,19 @@ Không cần cài: boot ISO ở **live mode** (`trueos.installer` bỏ), mở br
 - Chạy thử: lần đầu in "chưa ghi lần sao lưu nào" → `--mark` ghi 2026-12-21 → lần sau im lặng;
   `--interval-days 0` hiện "Đã 0 ngày…".
 - Test: **12 test mới** → iso-builder = **184** (1 skip); installer 105; `--check` OK.
+
+
+## Phiên 2026-12-21 (01:45) — #42 đã đóng gói trong ISO (kiểm bằng cách trích ra)
+
+ISO `50662227663` (SHA `655e6d41`) → trích squashfs:
+
+| Tệp trong image | Kết quả |
+|---|---|
+| `/usr/local/bin/trueos-backup-reminder` (3616 B) | có ✓ — **chạy được**, in đúng câu nhắc tiếng Việt |
+| `/etc/systemd/user/trueos-backup-reminder.service` | `Type=oneshot`, `ExecStart=/usr/local/bin/trueos-backup-reminder` ✓ |
+| `/etc/systemd/user/trueos-backup-reminder.timer` | `OnCalendar=Mon 08:00`, `Persistent=true`, `WantedBy=timers.target` ✓ |
+| `/etc/systemd/user/timers.target.wants/trueos-backup-reminder.timer` | symlink bật timer có trong ảnh ✓ |
+| `/usr/local/bin/trueos-update` (14280 B) | vẫn còn (không hồi quy) ✓ |
+
+Cách kiểm này (trích từ ISO + chạy thẳng script) rẻ hơn một lần cài mà vẫn chứng minh được
+"đóng gói đúng và mã chạy được".
