@@ -748,3 +748,13 @@ cần khởi động lại và chọn mục boot.
   tự xuống dòng — bố cục rộng không đổi.
 - Kiểm bằng Chromium ở 4 khổ: **1400 ẩn**, **900/800/390 hiện**, không tràn ngang, 0 lỗi JS.
 - Test hợp đồng: 2 test → iso-builder = **73 test**; installer 95. Commit `3bafe4f`.
+
+
+## Phiên 2026-12-20 (chiều, tiếp 31) — Ý tưởng #28: ghi bản dựng vào image
+
+- `build_deepin_iso.sh`: ghi `/etc/trueos-build-info` với `build_commit` (từ `GITHUB_SHA`,
+  dự phòng `git rev-parse --short HEAD`), `build_date` (UTC), `build_channel`.
+- `server.py`: `parse_build_info()` + mục **"Bản dựng (ISO)"** trong `/api/health`, trang
+  `/health` và báo cáo `.txt`; thiếu file → "không rõ (ảnh không có /etc/trueos-build-info)".
+- Kiểm bằng cách trỏ reader vào file giả: hiện `3bafe4f12345, 2026-12-20`, ok=true, trang có dòng.
+- Test: 5 test mới → iso-builder = **78 test**; `bash -n` sạch. Commit `8e592bd`.
