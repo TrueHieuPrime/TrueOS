@@ -100,6 +100,16 @@ class InstallerWindow(Gtk.Window):
         refresh.connect("clicked", lambda *_: self.refresh_disks())
         content.pack_start(refresh, False, False, 0)
 
+        # Advisory disk health (idea #24): shown under the disk chooser, never
+        # blocks the install.
+        self.disk_health_label = Gtk.Label(label="")
+        self.disk_health_label.set_halign(Gtk.Align.START)
+        self.disk_health_label.set_line_wrap(True)
+        self.disk_health_label.set_visible(False)
+        self.disk_health_label.get_style_context().add_class("subtitle")
+        content.pack_start(self.disk_health_label, False, False, 0)
+        self.disk_combo.connect("changed", self.on_disk_changed)
+
         self.display_entry = Gtk.Entry()
         self.display_entry.set_placeholder_text("Ví dụ: Nguyễn Minh Anh")
         self.username_entry = Gtk.Entry()
@@ -214,6 +224,45 @@ class InstallerWindow(Gtk.Window):
                 GLib.idle_add(self.set_status, f"Không đọc được danh sách ổ đĩa: {exc}")
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def check_disk_health(self, device: str) -> None:
+        """Advisory SMART check for the selected disk (idea #24). Never blocks."""
+
+        def worker() -> None:
+            try:
+                result = self.client.request({"command": "smart", "device": device})
+                GLib.idle_add(self.show_disk_health, result)
+            except Exception as exc:
+                GLib.idle_add(self.show_disk_health, {"level": "unknown", "message": str(exc)})
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_disk_changed(self, *_args: Any) -> None:
+        index = self.disk_combo.get_active()
+        if index < 0 or index >= len(self.disks):
+            if getattr(self, "disk_health_label", None) is not None:
+                self.disk_health_label.set_visible(False)
+            return
+        device = self.disks[index]["path"]
+        if getattr(self, "disk_health_label", None) is not None:
+            self.disk_health_label.set_text("Đang kiểm tra tình trạng ổ đĩa…")
+            self.disk_health_label.set_visible(True)
+        self.check_disk_health(device)
+
+    def show_disk_health(self, result: dict[str, Any]) -> bool:
+        label = getattr(self, "disk_health_label", None)
+        if label is None:
+            return False
+        level = str(result.get("level") or "unknown")
+        message = str(result.get("message") or "")
+        label.set_text(message)
+        context = label.get_style_context()
+        for name in ("warning", "subtitle"):
+            context.remove_class(name)
+        context.add_class("warning" if level == "warn" else "subtitle")
+        label.set_visible(bool(message))
+        self.log_line(f"[smart] {level}: {message}")
+        return False
 
     def log_line(self, text: str) -> None:
         try:

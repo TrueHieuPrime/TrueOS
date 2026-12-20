@@ -525,6 +525,94 @@ def keep_data_problem(root: Path) -> str | None:
     return None
 
 
+# ---------------------------------------------------------------------------
+# Disk health (idea #24): school laptops often run a tired HDD. Installing onto
+# a disk that is already reallocating sectors wastes an afternoon and the data.
+# This is advisory only — the installer never refuses on a health warning.
+# ---------------------------------------------------------------------------
+
+SMART_ATTRIBUTES = {
+    "5": ("reallocated", "Sector đã được cấp lại"),
+    "197": ("pending", "Sector chờ cấp lại"),
+    "198": ("uncorrectable", "Sector không sửa được"),
+}
+
+
+def parse_smart_output(text: str) -> dict[str, Any]:
+    """Turn ``smartctl -H -A`` text into a small verdict.
+
+    Only what the installer needs: the overall health word and the three
+    attributes that predict failure. Unknown output never raises.
+    """
+    verdict: dict[str, Any] = {
+        "available": True,
+        "health": "unknown",
+        "reallocated": None,
+        "pending": None,
+        "uncorrectable": None,
+    }
+    for line in text.splitlines():
+        stripped = line.strip()
+        lowered = stripped.lower()
+        if lowered.startswith("smart overall-health self-assessment test result:"):
+            value = stripped.split(":", 1)[1].strip().upper()
+            verdict["health"] = "passed" if value.startswith("PASSED") else "failed"
+            continue
+        # Attribute rows look like: "  5 Reallocated_Sector_Ct   0x0033   100   100   010    Pre-fail  Always  -   0"
+        parts = stripped.split()
+        if len(parts) >= 10 and parts[0].isdigit():
+            key = SMART_ATTRIBUTES.get(parts[0])
+            if key and parts[-1].isdigit():
+                verdict[key[0]] = int(parts[-1])
+    return verdict
+
+
+def smart_health_message(verdict: dict[str, Any]) -> tuple[str, str]:
+    """(level, message) where level is ok | warn | unknown."""
+    if not verdict.get("available"):
+        return "unknown", str(verdict.get("reason") or "Không đọc được tình trạng ổ đĩa.")
+    reallocated = verdict.get("reallocated") or 0
+    pending = verdict.get("pending") or 0
+    uncorrectable = verdict.get("uncorrectable") or 0
+    if verdict.get("health") == "failed":
+        return "warn", "Ổ đĩa báo hỏng (SMART FAILED). Nên thay ổ trước khi cài đặt."
+    if pending or uncorrectable:
+        return (
+            "warn",
+            f"Ổ đĩa có {pending} sector chờ cấp lại và {uncorrectable} sector không sửa được — "
+            "nguy cơ mất dữ liệu. Hãy sao lưu và cân nhắc thay ổ.",
+        )
+    if reallocated:
+        return (
+            "warn",
+            f"Ổ đĩa đã cấp lại {reallocated} sector — ổ đang già đi, nên sao lưu dữ liệu quan trọng.",
+        )
+    if verdict.get("health") == "passed":
+        return "ok", "Ổ đĩa báo tình trạng tốt (SMART PASSED)."
+    return "unknown", "Ổ đĩa không cung cấp chỉ số SMART."
+
+
+def smart_check(device: str) -> dict[str, Any]:
+    """Ask smartctl about one disk; never fail the wizard when it cannot."""
+    tool = command_path("smartctl")
+    if not tool:
+        return {
+            "available": False,
+            "reason": "Máy cài đặt không có smartctl nên không kiểm tra được tình trạng ổ đĩa.",
+        }
+    try:
+        result = run_command([tool, "-H", "-A", device], timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"available": False, "reason": f"Không chạy được smartctl: {exc}"}
+    # smartctl uses bit-coded exit statuses; 0 and 4 still carry usable output.
+    if result.returncode not in (0, 4):
+        return {
+            "available": False,
+            "reason": "Ổ đĩa hoặc trình điều khiển không hỗ trợ SMART.",
+        }
+    return parse_smart_output(result.stdout or "")
+
+
 def target_size_error(size_bytes: int | float | None) -> str | None:
     """Return a user-facing message when the target disk is too small.
 
@@ -836,6 +924,14 @@ def handle(req: dict[str, Any], send: Callable[[dict[str, Any]], None]) -> dict[
         return {"ok": True, "installer_mode": installer_mode(), "preflight": preflight()}
     if command == "list_disks":
         return {"ok": True, "disks": disk_rows()}
+    if command == "smart":
+        device = str(req.get("device") or "")
+        available = {row["path"]: row for row in disk_rows()}
+        if device not in available:
+            raise ValueError("Ổ đĩa không hợp lệ hoặc là live media.")
+        verdict = smart_check(device)
+        level, message = smart_health_message(verdict)
+        return {"ok": True, "device": device, "level": level, "message": message, "smart": verdict}
     if command == "install":
         return install_target(req, send)
     raise ValueError("Lệnh installer không được hỗ trợ.")

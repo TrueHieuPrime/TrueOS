@@ -722,3 +722,78 @@ class KeepDataFlagsTests(unittest.TestCase):
     def test_flow_passes_force_and_home_exclude_together(self):
         source = (ROOT / "trueos_installer_helper.py").read_text(encoding="utf-8")
         self.assertIn("copy_excludes(keep_data) + keep_data_flags(keep_data)", source)
+
+class SmartHealthTests(unittest.TestCase):
+    """Idea #24: warn (never block) when the target disk is dying."""
+
+    PASSED = (
+        "smartctl 7.4 2023-08-01 r5530 [x86_64-linux] (local build)\n"
+        "SMART overall-health self-assessment test result: PASSED\n"
+        "ID# ATTRIBUTE_NAME          FLAG     VALUE WORST THRESH TYPE      UPDATED  WHEN_FAILED RAW_VALUE\n"
+        "  5 Reallocated_Sector_Ct   0x0033   100   100   010    Pre-fail  Always       -       0\n"
+        "197 Current_Pending_Sector  0x0012   100   100   000    Old_age   Always       -       0\n"
+        "198 Offline_Uncorrectable   0x0010   100   100   000    Old_age   Offline      -       0\n"
+    )
+
+    def test_passed_disk_reads_as_ok(self):
+        verdict = helper.parse_smart_output(self.PASSED)
+        self.assertEqual(verdict["health"], "passed")
+        self.assertEqual(verdict["reallocated"], 0)
+        level, message = helper.smart_health_message(verdict)
+        self.assertEqual(level, "ok")
+        self.assertIn("tốt", message)
+
+    def test_failed_disk_warns_about_replacement(self):
+        verdict = helper.parse_smart_output("SMART overall-health self-assessment test result: FAILED!\n")
+        level, message = helper.smart_health_message(verdict)
+        self.assertEqual(level, "warn")
+        self.assertIn("thay", message)
+
+    def test_reallocated_sectors_are_reported(self):
+        text = self.PASSED.replace("Always       -       0", "Always       -       12", 1)
+        verdict = helper.parse_smart_output(text)
+        self.assertEqual(verdict["reallocated"], 12)
+        level, message = helper.smart_health_message(verdict)
+        self.assertEqual(level, "warn")
+        self.assertIn("12", message)
+
+    def test_pending_sectors_outrank_reallocated(self):
+        text = (
+            "  5 Reallocated_Sector_Ct   0x0033   100   100   010    Pre-fail  Always       -       3\n"
+            "197 Current_Pending_Sector  0x0012   100   100   000    Old_age   Always       -       8\n"
+        )
+        verdict = helper.parse_smart_output(text)
+        level, message = helper.smart_health_message(verdict)
+        self.assertEqual(level, "warn")
+        self.assertIn("8", message)
+        self.assertIn("không sửa được", message)
+
+    def test_unknown_output_never_raises(self):
+        verdict = helper.parse_smart_output("smartctl: command not understood\n")
+        self.assertEqual(verdict["health"], "unknown")
+        level, _ = helper.smart_health_message(verdict)
+        self.assertEqual(level, "unknown")
+
+    def test_missing_tool_is_reported_not_fatal(self):
+        with mock.patch.object(helper, "command_path", return_value=None):
+            verdict = helper.smart_check("/dev/sdz")
+        self.assertFalse(verdict["available"])
+        self.assertIn("smartctl", verdict["reason"])
+        level, message = helper.smart_health_message(verdict)
+        self.assertEqual(level, "unknown")
+        self.assertIn("không kiểm tra được", message)
+
+    def test_smart_command_rejects_unknown_disks(self):
+        with mock.patch.object(helper, "disk_rows", return_value=[]):
+            with self.assertRaisesRegex(ValueError, "không hợp lệ"):
+                helper.handle({"command": "smart", "device": "/dev/nope"}, lambda _e: None)
+
+    def test_smart_command_returns_level_and_message(self):
+        disks = [{"path": "/dev/sdz", "name": "sdz", "size": 32 * 1024**3, "model": "FakeDisk", "type": "disk"}]
+        with mock.patch.object(helper, "disk_rows", return_value=disks), \
+                mock.patch.object(helper, "smart_check", return_value={"available": True, "health": "passed",
+                                                                       "reallocated": 0, "pending": 0, "uncorrectable": 0}):
+            result = helper.handle({"command": "smart", "device": "/dev/sdz"}, lambda _e: None)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["level"], "ok")
+        self.assertIn("tốt", result["message"])
