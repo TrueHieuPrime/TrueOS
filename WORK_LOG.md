@@ -1150,3 +1150,15 @@ Không cần cài: boot ISO ở **live mode** (`trueos.installer` bỏ), mở br
   Vận hành & hỗ trợ, kèm **bảng bằng chứng trên máy thật** và **giới hạn đã biết**.
 - README trỏ tới `FEATURES.md` ngay trước phần "Cấu trúc thư mục".
 - Toàn bộ test vẫn xanh: 172 (iso-builder, 1 skip) + 105 (installer); `--check` OK. Commit `ececbe2`.
+
+
+## Phiên 2026-12-21 (00:00) — Kiểm 3 tính năng mới trên live ISO (WebKit)
+
+- **#41**: bảng "Máy này còn trống — bắt đầu trong 3 bước" **tự hiện** trên máy live (0 đã cài,
+  0 lịch sử) ✓
+- **#40**: bấm "Khối 12" trên `/print` → tiêu đề **"— khối 12"**, **15 phần mềm**, bảng đúng ✓
+- **#39**: ở 800px sidebar là thanh cuộn, các nút hero (health/print/help/handover/log) **đều bấm
+  được** — fallback hoạt động ✓
+- **Lỗi bắt được**: thanh lọc in ra "Tất cảKhối 10" (thiếu dấu phân cách) → đã sửa + thêm test
+  khoá lại.
+- iso-builder = **172** (1 skip); `--check` OK. Commit `9c1e5ea`.
