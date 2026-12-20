@@ -1238,3 +1238,12 @@ Cách kiểm này (trích từ ISO + chạy thẳng script) rẻ hơn một lầ
   bỏ khỏi FEATURES.md** — tài liệu mà mục đích là "đầy đủ". Đã sửa (range tới hết) và cập nhật số
   test (193/105) trong tài liệu. FEATURES.md giờ **43 dòng**.
 - iso-builder = **193** (1 skip); installer 105; `--check` OK. Commit `29c494a`.
+
+
+## Phiên 2026-12-21 (02:10) — Ý tưởng #44: in trang Trợ giúp
+
+- `/help` có **`@media print`**: nền trắng, chữ đen, bỏ nền thẻ tối; nút **"In trang trợ giúp"**
+  (`window.print()`) ẩn khi in.
+- Kiểm trong Chromium: màn hình `rgb(23,24,27)` + có nút; khi `emulateMediaType('print')` →
+  `rgb(255,255,255)`, chữ `rgb(17,17,17)`, nút không render; **xuất PDF A4 53 KB** làm bằng chứng.
+- Test: 1 test mới → iso-builder = **194** (1 skip); `--check` OK. Commit `ba8d62f`.
