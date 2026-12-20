@@ -797,3 +797,110 @@ class SmartHealthTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["level"], "ok")
         self.assertIn("tốt", result["message"])
+
+class ResetUserDataTests(unittest.TestCase):
+    """Idea #32: wipe the students' files but keep the system and its apps."""
+
+    def _tree(self, tmp: pathlib.Path) -> pathlib.Path:
+        home = tmp / "home"
+        (home / "minhanh" / "Documents").mkdir(parents=True)
+        (home / "minhanh" / "Documents" / "baitap.txt").write_text("bai tap", encoding="utf-8")
+        (home / "minhanh" / ".config").mkdir()
+        (home / "minhanh" / ".config" / "app.conf").write_text("x", encoding="utf-8")
+        (home / "hocsinh2").mkdir()
+        (home / "hocsinh2" / "note.txt").write_text("ghi chu", encoding="utf-8")
+        return home
+
+    def test_wipes_files_but_keeps_home_directories(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            home = self._tree(tmp)
+            summary = helper.reset_home_contents(tmp)
+            self.assertEqual(summary["users"], 2)
+            self.assertGreaterEqual(summary["entries"], 3)
+            self.assertTrue((home / "minhanh").is_dir(), "home directory must survive")
+            self.assertTrue((home / "hocsinh2").is_dir())
+            self.assertEqual(list((home / "minhanh").iterdir()), [])
+            self.assertEqual(list((home / "hocsinh2").iterdir()), [])
+
+    def test_missing_home_is_explained(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with self.assertRaisesRegex(ValueError, "không có /home"):
+                helper.reset_home_contents(pathlib.Path(tmpdir))
+
+    def test_reset_needs_its_own_confirmation(self):
+        disks = [{"path": "/dev/sdz", "name": "sdz", "size": 32 * 1024**3, "model": "FakeDisk", "type": "disk"}]
+        with mock.patch.object(helper, "installer_mode", return_value=True), \
+                mock.patch.object(helper, "disk_rows", side_effect=lambda: list(disks)):
+            with self.assertRaisesRegex(ValueError, "RESET /dev/sdz"):
+                helper.install_target({
+                    "device": "/dev/sdz",
+                    "display_name": "Nguyễn An",
+                    "username": "minhanh",
+                    "password": "TrueOS-HocSinh!2026",
+                    "password_confirmation": "TrueOS-HocSinh!2026",
+                    "reset_data": True,
+                    "confirmation": "ERASE /dev/sdz",
+                }, lambda _e: None)
+
+    def test_keep_data_and_reset_are_mutually_exclusive(self):
+        disks = [{"path": "/dev/sdz", "name": "sdz", "size": 32 * 1024**3, "model": "FakeDisk", "type": "disk"}]
+        with mock.patch.object(helper, "installer_mode", return_value=True), \
+                mock.patch.object(helper, "disk_rows", side_effect=lambda: list(disks)):
+            with self.assertRaisesRegex(ValueError, "một trong hai"):
+                helper.install_target({
+                    "device": "/dev/sdz",
+                    "display_name": "Nguyễn An",
+                    "username": "minhanh",
+                    "password": "TrueOS-HocSinh!2026",
+                    "password_confirmation": "TrueOS-HocSinh!2026",
+                    "keep_data": True,
+                    "reset_data": True,
+                    "confirmation": "REINSTALL /dev/sdz",
+                }, lambda _e: None)
+
+    def test_reset_flow_touches_no_partitions_and_keeps_the_system(self):
+        release = "6.6.84-amd64-desktop-hwe"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            target = tmp / "target"
+            (target / "etc").mkdir(parents=True)
+            (target / "etc/os-release").write_text("ID=trueos\nNAME=TrueOS\n", encoding="utf-8")
+            home = self._tree(target)
+            commands: list[list[str]] = []
+
+            def record(argv, **kwargs):
+                commands.append(list(argv))
+                return ""
+
+            disks = [{"path": "/dev/sdz", "name": "sdz", "size": 32 * 1024**3, "model": "FakeDisk", "type": "disk"}]
+            events: list[dict] = []
+            with mock.patch.object(helper, "installer_mode", return_value=True), \
+                    mock.patch.object(helper, "disk_rows", side_effect=lambda: list(disks)), \
+                    mock.patch.object(helper, "disk_partitions", return_value={"1": "/dev/sdz1", "2": "/dev/sdz2", "3": "/dev/sdz3"}), \
+                    mock.patch.object(helper, "preflight", return_value={"media": str(tmp), "kernel": "", "initrd": "", "tools": True, "release": release}), \
+                    mock.patch.object(helper, "TARGET_ROOT", target), \
+                    mock.patch.object(helper, "run_checked", side_effect=record), \
+                    mock.patch.object(helper, "run_command", side_effect=record), \
+                    mock.patch.object(helper, "mount_is_read_only", return_value=False), \
+                    mock.patch.object(helper.time, "sleep"):
+                result = helper.install_target({
+                    "device": "/dev/sdz",
+                    "display_name": "Nguyễn An",
+                    "username": "minhanh",
+                    "password": "TrueOS-HocSinh!2026",
+                    "password_confirmation": "TrueOS-HocSinh!2026",
+                    "reset_data": True,
+                    "confirmation": "RESET /dev/sdz",
+                }, events.append)
+
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["mode"], "reset-data")
+            self.assertEqual(result["users"], 2)
+            joined = [" ".join(c) for c in commands]
+            self.assertFalse([c for c in joined if c.startswith("sgdisk")], "reset must not repartition")
+            self.assertFalse([c for c in joined if c.startswith("mkfs")], "reset must not format")
+            self.assertFalse([c for c in joined if c.startswith("rsync")], "reset must not reinstall")
+            self.assertEqual(list((home / "minhanh").iterdir()), [])
+            self.assertTrue((target / "etc/os-release").is_file(), "the system stays")
+            self.assertTrue(any(e.get("stage") == "cleanup" for e in events))

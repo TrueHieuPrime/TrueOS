@@ -296,7 +296,9 @@ HELP_SECTIONS = (
     (
         "Cài lại mà giữ dữ liệu",
         "Khi khởi động từ USB cài đặt, chọn “Giữ dữ liệu: chỉ cài lại hệ thống, giữ nguyên /home” "
-        "rồi gõ xác nhận REINSTALL. Ổ đĩa không bị định dạng lại; tệp của học sinh vẫn còn.",
+        "rồi gõ xác nhận REINSTALL. Ổ đĩa không bị định dạng lại; tệp của học sinh vẫn còn. "
+        "Nếu chỉ muốn dọn máy cho lớp khác, chọn “Chỉ xoá dữ liệu người dùng” và gõ RESET: "
+        "hệ thống và phần mềm đã cài giữ nguyên, chỉ dữ liệu trong /home bị xoá.",
     ),
     (
         "Khi cài đặt gặp lỗi",

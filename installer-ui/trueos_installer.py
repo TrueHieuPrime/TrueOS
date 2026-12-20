@@ -137,6 +137,9 @@ class InstallerWindow(Gtk.Window):
         self.keep_radio = Gtk.RadioButton.new_with_label_from_widget(
             self.erase_radio, "Giữ dữ liệu: chỉ cài lại hệ thống, giữ nguyên /home"
         )
+        self.reset_radio = Gtk.RadioButton.new_with_label_from_widget(
+            self.erase_radio, "Chỉ xoá dữ liệu người dùng (giữ hệ thống và phần mềm đã cài)"
+        )
         self.erase_radio.set_active(True)
         self.erase_radio.connect("toggled", self.on_mode_changed)
         options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -144,6 +147,7 @@ class InstallerWindow(Gtk.Window):
         options.pack_start(self.autologin_check, False, False, 0)
         options.pack_start(self.erase_radio, False, False, 0)
         options.pack_start(self.keep_radio, False, False, 0)
+        options.pack_start(self.reset_radio, False, False, 0)
         content.pack_start(self.section("3. Tùy chọn", options), False, False, 0)
 
         self.confirm_entry_disk = Gtk.Entry()
@@ -189,8 +193,11 @@ class InstallerWindow(Gtk.Window):
 
     def on_mode_changed(self, *_args: Any) -> None:
         """Keep the wording honest: a reinstall is not an erase."""
-        keep = self.keep_radio.get_active()
-        if keep:
+        if self.reset_radio.get_active():
+            self.confirm_section_label.set_text("4. Xác nhận xoá dữ liệu người dùng")
+            self.confirm_entry_disk.set_placeholder_text("Gõ chính xác: RESET /dev/...")
+            self.install_button.set_label("Xoá dữ liệu người dùng")
+        elif self.keep_radio.get_active():
             self.confirm_section_label.set_text("4. Xác nhận cài lại (giữ /home)")
             self.confirm_entry_disk.set_placeholder_text("Gõ chính xác: REINSTALL /dev/...")
             self.install_button.set_label("Cài lại, giữ dữ liệu")
@@ -313,6 +320,7 @@ class InstallerWindow(Gtk.Window):
             "admin": self.admin_check.get_active(),
             "autologin": self.autologin_check.get_active(),
             "keep_data": self.keep_radio.get_active(),
+            "reset_data": self.reset_radio.get_active(),
             "confirmation": self.confirm_entry_disk.get_text(),
             "hostname": "trueos",
         }
@@ -351,7 +359,11 @@ class InstallerWindow(Gtk.Window):
             return False
 
         error = exc if exc is not None else RuntimeError(str(result.get("error") or "Lỗi không xác định"))
-        message = failure_message(error, stage=stage, keep_data=self.keep_radio.get_active())
+        message = failure_message(
+            error,
+            stage=stage,
+            keep_data=self.keep_radio.get_active() or self.reset_radio.get_active(),
+        )
         self.log_line(f"[{stage or '-'}] FAILED {message}")
         # Keep the button usable: after a partial write the only recovery is a
         # fresh run of the installer on the same disk.

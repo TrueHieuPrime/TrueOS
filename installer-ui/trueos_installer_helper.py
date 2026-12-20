@@ -525,6 +525,40 @@ def keep_data_problem(root: Path) -> str | None:
     return None
 
 
+def reset_home_contents(root: Path) -> dict[str, int]:
+    """Delete the files inside every user's home, keeping the home directories.
+
+    This is the lab "reset" mode (idea #32): the system and the installed
+    software stay exactly as they are, the students' work does not. The home
+    directories themselves (and their owner/permissions) are preserved so the
+    desktop still logs in normally.
+    """
+    home = root / "home"
+    if not home.is_dir():
+        raise ValueError(
+            "Bản cài này không có /home nên không có dữ liệu người dùng để xoá."
+        )
+    users = 0
+    entries = 0
+    for user_dir in sorted(home.iterdir()):
+        if user_dir.is_symlink() or not user_dir.is_dir():
+            continue
+        users += 1
+        for child in sorted(user_dir.iterdir()):
+            try:
+                if child.is_dir() and not child.is_symlink():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
+                entries += 1
+            except OSError as exc:
+                raise RuntimeError(
+                    f"Không xoá được {child} ({exc.strerror or exc}). "
+                    "Hãy kiểm tra ổ đĩa rồi thử lại."
+                ) from exc
+    return {"users": users, "entries": entries}
+
+
 # ---------------------------------------------------------------------------
 # Disk health (idea #24): school laptops often run a tired HDD. Installing onto
 # a disk that is already reallocating sectors wastes an afternoon and the data.
@@ -694,12 +728,20 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
     admin = bool(request.get("admin", True))
     autologin = bool(request.get("autologin", True))
     keep_data = bool(request.get("keep_data", False))
+    reset_data = bool(request.get("reset_data", False))
     confirmation = str(request.get("confirmation") or "")
     available = {row["path"]: row for row in disk_rows()}
     if device not in available:
         raise ValueError("Ổ đĩa không hợp lệ hoặc là live media.")
     # A reinstall keeps the disk: asking for "ERASE" there would be a lie.
-    expected_confirmation = f"REINSTALL {device}" if keep_data else f"ERASE {device}"
+    if keep_data and reset_data:
+        raise ValueError("Chỉ được chọn một trong hai: giữ dữ liệu hoặc xoá dữ liệu người dùng.")
+    if reset_data:
+        expected_confirmation = f"RESET {device}"
+    elif keep_data:
+        expected_confirmation = f"REINSTALL {device}"
+    else:
+        expected_confirmation = f"ERASE {device}"
     if confirmation != expected_confirmation:
         raise ValueError(f"Xác nhận phải chính xác là: {expected_confirmation}")
     info = available[device]
@@ -720,6 +762,48 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
     target_mounts: list[Path] = []
     source_mount: Path | None = None
     try:
+        if reset_data:
+            # "Xoá dữ liệu người dùng": the system, the installed software and
+            # the boot setup are left untouched; only the files inside each
+            # home directory are removed.
+            emit(send, "progress", stage="disk", message="Đang kiểm tra bản cài để xoá dữ liệu người dùng…")
+            parts = disk_partitions(device)
+            if not all(key in parts for key in ("2", "3")):
+                raise ValueError(
+                    "Ổ này chưa có bản cài TrueOS nên không có dữ liệu người dùng để xoá. "
+                    "Hãy chọn “Xoá toàn bộ ổ đĩa”."
+                )
+            emit(send, "progress", stage="mount", message="Đang mount phân vùng hệ thống…")
+            root.mkdir(parents=True, exist_ok=True)
+            run_command(["e2fsck", "-p", parts["3"]], timeout=900, check=False)
+            run_checked(["mount", parts["3"], str(root)], timeout=30)
+            target_mounts.append(root)
+            if mount_is_read_only(root):
+                raise RuntimeError(
+                    "Phân vùng hệ thống đang ở chế độ chỉ đọc (hệ thống tệp có lỗi). "
+                    "Hãy khởi động lại máy cài đặt rồi thử lại."
+                )
+            problem = keep_data_problem(root)
+            if problem:
+                raise ValueError(problem)
+            emit(send, "progress", stage="cleanup", message="Đang xoá dữ liệu trong /home…")
+            summary = reset_home_contents(root)
+            emit(
+                send,
+                "progress",
+                stage="complete",
+                percent=100,
+                message=f"Đã xoá dữ liệu của {summary['users']} tài khoản.",
+            )
+            return {
+                "ok": True,
+                "device": device,
+                "mode": "reset-data",
+                "users": summary["users"],
+                "entries": summary["entries"],
+                "verified": [],
+                "warnings": [],
+            }
         if keep_data:
             # "Cài lại hệ thống, giữ dữ liệu": the partition table and the root
             # filesystem are kept. rsync then refreshes every system directory
