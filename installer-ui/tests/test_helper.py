@@ -467,5 +467,162 @@ class HelperCallSignatureTests(unittest.TestCase):
         self.assertIs(parameter.default, True)
 
 
+
+class KeepDataHelperTests(unittest.TestCase):
+    """Pure decisions behind the keep-data reinstall (#10)."""
+
+    def test_copy_excludes_add_home_only_when_keeping(self):
+        plain = helper.copy_excludes(False)
+        self.assertEqual(plain, list(helper.COPY_EXCLUDES))
+        self.assertNotIn("--exclude=/home/", plain)
+
+        keeping = helper.copy_excludes(True)
+        self.assertEqual(keeping.count("--exclude=/home/"), 1)
+        self.assertEqual(keeping[: len(helper.COPY_EXCLUDES)], list(helper.COPY_EXCLUDES))
+
+    def test_keep_data_problem_explains_why_it_cannot(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = pathlib.Path(tmpdir)
+            message = helper.keep_data_problem(root)
+            self.assertIsNotNone(message)
+            self.assertIn("TrueOS", message)
+
+            (root / "etc").mkdir()
+            (root / "etc/os-release").write_text("ID=trueos\nNAME=TrueOS\n", encoding="utf-8")
+            message = helper.keep_data_problem(root)
+            self.assertIsNotNone(message)
+            self.assertIn("/home", message)
+
+            (root / "home/minhanh").mkdir(parents=True)
+            self.assertIsNone(helper.keep_data_problem(root))
+
+    def test_keep_data_requires_the_reinstall_confirmation(self):
+        disks = [{"path": "/dev/sdz", "name": "sdz", "size": 32 * 1024**3, "model": "FakeDisk", "type": "disk"}]
+        with mock.patch.object(helper, "installer_mode", return_value=True), \
+                mock.patch.object(helper, "disk_rows", side_effect=lambda: list(disks)):
+            with self.assertRaisesRegex(ValueError, "REINSTALL /dev/sdz"):
+                helper.install_target({
+                    "device": "/dev/sdz",
+                    "display_name": "Nguyễn An",
+                    "username": "minhanh",
+                    "password": "TrueOS-HocSinh!2026",
+                    "password_confirmation": "TrueOS-HocSinh!2026",
+                    "keep_data": True,
+                    "confirmation": "ERASE /dev/sdz",
+                }, lambda event: None)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class KeepDataFlowTests(unittest.TestCase):
+    """A keep-data reinstall must not repartition or reformat the root."""
+
+    def test_keep_data_skips_zap_and_root_format(self):
+        release = "6.6.84-amd64-desktop-hwe"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            media = tmp / "media"
+            (media / "live").mkdir(parents=True)
+            kernel = media / "live/vmlinuz-6.6"
+            kernel.write_bytes(b"kernel")
+            (media / "live/initrd-6.6").write_bytes(b"initrd")
+            (media / "live/filesystem.squashfs").write_bytes(b"squash")
+
+            target = tmp / "target"
+            target.mkdir()
+            (target / "lib/modules" / release).mkdir(parents=True)
+            (target / "boot").mkdir(parents=True)
+            (target / "boot" / f"config-{release}").write_bytes(b"cfg")
+            (target / "etc").mkdir(exist_ok=True)
+            (target / "etc/os-release").write_text("ID=trueos\nNAME=TrueOS\n", encoding="utf-8")
+            (target / "etc/grub.d").mkdir(parents=True)
+            (target / "etc/passwd").write_text(
+                "root:x:0:0:root:/root:/bin/bash\n"
+                "trueos-live:x:1000:1000::/home/trueos-live:/bin/bash\n",
+                encoding="utf-8",
+            )
+            (target / "home/minhanh").mkdir(parents=True)
+            (target / "home/minhanh/baitap.txt").write_text("bai tap cua hoc sinh", encoding="utf-8")
+            (target / "etc/systemd/system/multi-user.target.wants").mkdir(parents=True)
+            (target / "usr/share/xsessions").mkdir(parents=True)
+            (target / "usr/share/xsessions/dde-x11.desktop").write_text("[Desktop Entry]\n", encoding="utf-8")
+            (target / "boot/efi/EFI/TrueOS").mkdir(parents=True)
+            (target / "boot/efi/EFI/TrueOS/grubx64.efi").write_bytes(b"efi")
+
+            commands: list[list[str]] = []
+
+            def record(argv, **kwargs):
+                commands.append(list(argv))
+                return ""
+
+            def fake_chroot(root, argv, *, timeout=120, input_text=None, check=True):
+                commands.append(["chroot", *argv])
+                if argv and argv[0] == "update-initramfs":
+                    (root / "boot" / f"initrd.img-{argv[-1]}").write_bytes(b"initrd")
+                elif argv and argv[0] == "grub-mkconfig":
+                    cfg = root / "boot/grub/grub.cfg"
+                    cfg.parent.mkdir(parents=True, exist_ok=True)
+                    cfg.write_text(
+                        "menuentry 'TrueOS GNU/Linux' {\n"
+                        f"\tlinux /boot/vmlinuz-{release} root=UUID=test ro quiet splash\n"
+                        f"\tinitrd /boot/initrd.img-{release}\n"
+                        "}\n",
+                        encoding="utf-8",
+                    )
+                elif argv and argv[0] == "userdel" and argv[-1] == "trueos-live":
+                    passwd = root / "etc/passwd"
+                    kept = [
+                        line
+                        for line in passwd.read_text(encoding="utf-8").splitlines()
+                        if not line.startswith("trueos-live:")
+                    ]
+                    passwd.write_text("\n".join(kept) + "\n", encoding="utf-8")
+                return ""
+
+            def fake_rsync(argv, send, **kwargs):
+                commands.append(list(argv))
+
+            disks = [{"path": "/dev/sdz", "name": "sdz", "size": 32 * 1024**3, "model": "FakeDisk", "type": "disk"}]
+            events: list[dict] = []
+
+            with mock.patch.object(helper, "installer_mode", return_value=True), \
+                    mock.patch.object(helper, "disk_rows", side_effect=lambda: list(disks)), \
+                    mock.patch.object(helper, "disk_partitions", return_value={"1": "/dev/sdz1", "2": "/dev/sdz2", "3": "/dev/sdz3"}), \
+                    mock.patch.object(helper, "preflight", return_value={"media": str(media), "kernel": str(kernel), "initrd": str(media / "live/initrd-6.6"), "tools": True, "release": release}), \
+                    mock.patch.object(helper, "TARGET_ROOT", target), \
+                    mock.patch.object(helper, "run_checked", side_effect=record), \
+                    mock.patch.object(helper, "run_command", side_effect=record), \
+                    mock.patch.object(helper, "run_rsync_with_progress", side_effect=fake_rsync), \
+                    mock.patch.object(helper, "chroot_run", side_effect=fake_chroot), \
+                    mock.patch.object(helper.time, "sleep"):
+                result = helper.install_target({
+                    "device": "/dev/sdz",
+                    "display_name": "Nguyễn An",
+                    "username": "minhanh",
+                    "password": "TrueOS-HocSinh!2026",
+                    "password_confirmation": "TrueOS-HocSinh!2026",
+                    "admin": True,
+                    "autologin": True,
+                    "keep_data": True,
+                    "confirmation": "REINSTALL /dev/sdz",
+                    "hostname": "trueos-lab",
+                }, events.append)
+
+            self.assertTrue(result["ok"], result)
+
+            joined = [" ".join(c) for c in commands]
+            self.assertFalse([c for c in joined if c.startswith("sgdisk")], "keep-data must not repartition")
+            self.assertFalse([c for c in joined if c.startswith("mkfs.ext4")], "keep-data must not reformat the root")
+            self.assertTrue([c for c in joined if c.startswith("mkfs.vfat")], "the ESP is rebuilt")
+
+            rsync = [c for c in commands if c and c[0] == "rsync"]
+            self.assertEqual(len(rsync), 1)
+            self.assertIn("--exclude=/home/", rsync[0], "/home must be protected from --delete")
+            self.assertTrue(result["ok"] and (target / "etc/trueos-install-complete").is_file())
+            self.assertEqual((target / "home/minhanh/baitap.txt").read_text(encoding="utf-8"), "bai tap cua hoc sinh")
+
+
 if __name__ == "__main__":
     unittest.main()

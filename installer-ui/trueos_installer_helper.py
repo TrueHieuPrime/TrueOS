@@ -29,6 +29,19 @@ RESERVED_NAMES = {"root", "bin", "daemon", "sys", "sync", "games", "man", "lp", 
 REQUIRED_TOOLS = ("lsblk", "findmnt", "sgdisk", "partprobe", "mkfs.vfat", "mkfs.ext4", "mount", "umount", "rsync", "chroot", "grub-install", "grub-mkconfig", "useradd", "chpasswd", "update-initramfs")
 KERNEL_RELEASE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 
+# Paths the image copy must never touch: kernel filesystems, runtime state and
+# the ESP (mounted separately).
+COPY_EXCLUDES = (
+    "--exclude=/dev/*",
+    "--exclude=/proc/*",
+    "--exclude=/sys/*",
+    "--exclude=/run/*",
+    "--exclude=/tmp/*",
+    "--exclude=/mnt/*",
+    "--exclude=/media/*",
+    "--exclude=/boot/efi/*",
+)
+
 
 def installer_mode() -> bool:
     try:
@@ -440,6 +453,32 @@ def chroot_run(root: Path, argv: list[str], *, timeout: int = 120, input_text: s
 MIN_TARGET_BYTES = 20 * 1024**3
 
 
+def copy_excludes(keep_data: bool) -> list[str]:
+    """rsync excludes for the image copy.
+
+    With keep_data the user's home is added: rsync never deletes an excluded
+    path, so --delete refreshes the system while /home keeps its files.
+    """
+    excludes = list(COPY_EXCLUDES)
+    if keep_data:
+        excludes.append("--exclude=/home/")
+    return excludes
+
+
+def keep_data_problem(root: Path) -> str | None:
+    """Why this partition cannot be reused for a keep-data reinstall, if it cannot."""
+    osrel = root / "etc/os-release"
+    text = osrel.read_text(encoding="utf-8", errors="replace") if osrel.is_file() else ""
+    if "TrueOS" not in text:
+        return (
+            "Phân vùng này không chứa hệ thống TrueOS nên không thể giữ dữ liệu. "
+            "Hãy chọn “Xoá toàn bộ ổ đĩa” nếu muốn cài mới."
+        )
+    if not (root / "home").is_dir():
+        return "Bản cài cũ không có /home nên không có gì để giữ; hãy chọn “Xoá toàn bộ ổ đĩa”."
+    return None
+
+
 def target_size_error(size_bytes: int | float | None) -> str | None:
     """Return a user-facing message when the target disk is too small.
 
@@ -520,12 +559,15 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
     password = validate_password(str(request.get("password") or ""), str(request.get("password_confirmation") or ""))
     admin = bool(request.get("admin", True))
     autologin = bool(request.get("autologin", True))
+    keep_data = bool(request.get("keep_data", False))
     confirmation = str(request.get("confirmation") or "")
     available = {row["path"]: row for row in disk_rows()}
     if device not in available:
         raise ValueError("Ổ đĩa không hợp lệ hoặc là live media.")
-    if confirmation != f"ERASE {device}":
-        raise ValueError(f"Xác nhận phải chính xác là: ERASE {device}")
+    # A reinstall keeps the disk: asking for "ERASE" there would be a lie.
+    expected_confirmation = f"REINSTALL {device}" if keep_data else f"ERASE {device}"
+    if confirmation != expected_confirmation:
+        raise ValueError(f"Xác nhận phải chính xác là: {expected_confirmation}")
     info = available[device]
     size_problem = target_size_error(info["size"])
     if size_problem:
@@ -544,20 +586,43 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
     target_mounts: list[Path] = []
     source_mount: Path | None = None
     try:
-        emit(send, "progress", stage="disk", message=f"Đang xóa và tạo phân vùng trên {device} ({format_size(info['size'])})…")
-        run_checked(["sgdisk", "--zap-all", device], timeout=90)
-        run_checked(["sgdisk", "-o", "-n", "1:2048:+1M", "-t", "1:ef02", "-n", "2:0:+512M", "-t", "2:ef00", "-n", "3:0:0", "-t", "3:8300", device], timeout=90)
-        run_checked(["partprobe", device], timeout=30)
-        time.sleep(2)
-        parts = disk_partitions(device)
-        if not all(key in parts for key in ("1", "2", "3")):
-            raise RuntimeError("Không nhận diện đủ phân vùng mới tạo.")
-        run_checked(["mkfs.vfat", "-F32", "-n", "TRUEOS_EFI", parts["2"]], timeout=90)
-        run_checked(["mkfs.ext4", "-F", "-L", "TRUEOS_ROOT", parts["3"]], timeout=180)
-        emit(send, "progress", stage="mount", message="Đang mount phân vùng hệ thống…")
-        root.mkdir(parents=True, exist_ok=True)
-        run_checked(["mount", parts["3"], str(root)], timeout=30)
-        target_mounts.append(root)
+        if keep_data:
+            # "Cài lại hệ thống, giữ dữ liệu": the partition table and the root
+            # filesystem are kept. rsync then refreshes every system directory
+            # with --delete while /home is excluded (rsync never deletes
+            # excluded paths), so user files survive a reinstall.
+            emit(send, "progress", stage="disk", message="Đang kiểm tra bản cài cũ để giữ dữ liệu…")
+            parts = disk_partitions(device)
+            if not all(key in parts for key in ("2", "3")):
+                raise ValueError(
+                    "Ổ này chưa có bản cài TrueOS nên không có gì để giữ. "
+                    "Hãy chọn “Xoá toàn bộ ổ đĩa”."
+                )
+            emit(send, "progress", stage="mount", message="Đang mount phân vùng hệ thống cũ…")
+            root.mkdir(parents=True, exist_ok=True)
+            run_checked(["mount", parts["3"], str(root)], timeout=30)
+            target_mounts.append(root)
+            problem = keep_data_problem(root)
+            if problem:
+                raise ValueError(problem)
+            # The ESP holds no user data, so rebuilding it is safe and avoids
+            # carrying a broken loader from the previous install.
+            run_checked(["mkfs.vfat", "-F32", "-n", "TRUEOS_EFI", parts["2"]], timeout=90)
+        else:
+            emit(send, "progress", stage="disk", message=f"Đang xóa và tạo phân vùng trên {device} ({format_size(info['size'])})…")
+            run_checked(["sgdisk", "--zap-all", device], timeout=90)
+            run_checked(["sgdisk", "-o", "-n", "1:2048:+1M", "-t", "1:ef02", "-n", "2:0:+512M", "-t", "2:ef00", "-n", "3:0:0", "-t", "3:8300", device], timeout=90)
+            run_checked(["partprobe", device], timeout=30)
+            time.sleep(2)
+            parts = disk_partitions(device)
+            if not all(key in parts for key in ("1", "2", "3")):
+                raise RuntimeError("Không nhận diện đủ phân vùng mới tạo.")
+            run_checked(["mkfs.vfat", "-F32", "-n", "TRUEOS_EFI", parts["2"]], timeout=90)
+            run_checked(["mkfs.ext4", "-F", "-L", "TRUEOS_ROOT", parts["3"]], timeout=180)
+            emit(send, "progress", stage="mount", message="Đang mount phân vùng hệ thống…")
+            root.mkdir(parents=True, exist_ok=True)
+            run_checked(["mount", parts["3"], str(root)], timeout=30)
+            target_mounts.append(root)
         # A previous (interrupted) install may have left the completion marker;
         # drop it so a failed retry can never look complete.
         (root / "etc/trueos-install-complete").unlink(missing_ok=True)
@@ -571,30 +636,18 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
             source_mount.mkdir()
             run_checked(["mount", "-o", "loop,ro", str(Path(pf["media"]) / "live/filesystem.squashfs"), str(source_mount)], timeout=60)
             source_mounted = True
-            run_rsync_with_progress(
-                [
-                    "rsync",
-                    "-aHAX",
-                    "--numeric-ids",
-                    "--delete",
-                    "--info=progress2",
-                    # Without this, --info=progress2 keeps re-scaling its
-                    # denominator while the file list grows, so the percentage
-                    # jumps backwards (observed 88% -> 76% -> 99% -> 93%).
-                    "--no-inc-recursive",
-                    "--exclude=/dev/*",
-                    "--exclude=/proc/*",
-                    "--exclude=/sys/*",
-                    "--exclude=/run/*",
-                    "--exclude=/tmp/*",
-                    "--exclude=/mnt/*",
-                    "--exclude=/media/*",
-                    "--exclude=/boot/efi/*",
-                    f"{source_mount}/",
-                    f"{root}/",
-                ],
-                send,
-            )
+            rsync_args = [
+                "rsync",
+                "-aHAX",
+                "--numeric-ids",
+                "--delete",
+                "--info=progress2",
+                # Without this, --info=progress2 keeps re-scaling its
+                # denominator while the file list grows, so the percentage
+                # jumps backwards (observed 88% -> 76% -> 99% -> 93%).
+                "--no-inc-recursive",
+            ] + copy_excludes(keep_data)
+            run_rsync_with_progress(rsync_args + [f"{source_mount}/", f"{root}/"], send)
         finally:
             # Never let TemporaryDirectory.rmtree() run against a still-mounted
             # read-only SquashFS: that raises Errno 30 and masks the real error.

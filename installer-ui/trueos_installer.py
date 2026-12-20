@@ -106,14 +106,26 @@ class InstallerWindow(Gtk.Window):
         self.admin_check.set_active(True)
         self.autologin_check = Gtk.CheckButton(label="Tự động đăng nhập sau khi cài")
         self.autologin_check.set_active(True)
+        self.erase_radio = Gtk.RadioButton.new_with_label_from_widget(
+            None, "Xoá toàn bộ ổ đĩa và cài mới"
+        )
+        self.keep_radio = Gtk.RadioButton.new_with_label_from_widget(
+            self.erase_radio, "Giữ dữ liệu: chỉ cài lại hệ thống, giữ nguyên /home"
+        )
+        self.erase_radio.set_active(True)
+        self.erase_radio.connect("toggled", self.on_mode_changed)
         options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         options.pack_start(self.admin_check, False, False, 0)
         options.pack_start(self.autologin_check, False, False, 0)
+        options.pack_start(self.erase_radio, False, False, 0)
+        options.pack_start(self.keep_radio, False, False, 0)
         content.pack_start(self.section("3. Tùy chọn", options), False, False, 0)
 
         self.confirm_entry_disk = Gtk.Entry()
         self.confirm_entry_disk.set_placeholder_text("Gõ chính xác: ERASE /dev/...")
-        content.pack_start(self.section("4. Xác nhận xóa ổ đĩa", self.confirm_entry_disk), False, False, 0)
+        confirm_section = self.section("4. Xác nhận xóa ổ đĩa", self.confirm_entry_disk)
+        self.confirm_section_label = confirm_section.get_children()[0]
+        content.pack_start(confirm_section, False, False, 0)
 
         self.status = Gtk.Label(label="Đang kiểm tra môi trường installer…")
         self.status.set_halign(Gtk.Align.START)
@@ -143,6 +155,20 @@ class InstallerWindow(Gtk.Window):
         box.pack_start(label, False, False, 0)
         box.pack_start(child, False, False, 0)
         return box
+
+    def on_mode_changed(self, *_args: Any) -> None:
+        """Keep the wording honest: a reinstall is not an erase."""
+        keep = self.keep_radio.get_active()
+        if keep:
+            self.confirm_section_label.set_text("4. Xác nhận cài lại (giữ /home)")
+            self.confirm_entry_disk.set_placeholder_text("Gõ chính xác: REINSTALL /dev/...")
+            self.install_button.set_label("Cài lại, giữ dữ liệu")
+        else:
+            self.confirm_section_label.set_text("4. Xác nhận xóa ổ đĩa")
+            self.confirm_entry_disk.set_placeholder_text("Gõ chính xác: ERASE /dev/...")
+            self.install_button.set_label("Xóa ổ đĩa và cài TrueOS")
+        # The confirmation must match the newly chosen mode.
+        self.confirm_entry_disk.set_text("")
 
     def labelled(self, label_text: str, widget: Gtk.Widget) -> Gtk.Box:
         box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -205,6 +231,7 @@ class InstallerWindow(Gtk.Window):
             "password_confirmation": self.confirm_entry.get_text(),
             "admin": self.admin_check.get_active(),
             "autologin": self.autologin_check.get_active(),
+            "keep_data": self.keep_radio.get_active(),
             "confirmation": self.confirm_entry_disk.get_text(),
             "hostname": "trueos",
         }
