@@ -633,3 +633,15 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
 - Kiểm thật: `/api/health` trả JSON đúng cấu trúc, `/health` trả 200 (2291 bytes), ảnh
   `health-page.png`. Trên Windows hầu hết mục là "không đọc được" — đúng, vì không có /proc.
 - Commit `8c2b253`.
+
+## Phiên 2026-12-20 (chiều, tiếp 22) — Ý tưởng #20: cỡ chữ lớn + tương phản cao
+
+- 	okens.css: ody[data-text="large"] nâng cả thang chữ một bậc (thân 14→16px, tiêu đề
+  16→18, heading 26→30); ody[data-contrast="high"] đổi ink/rule/surface cho cả hai theme
+  và tăng độ dày viền card/chip/drawer/cart lên 2px.
+- index.html: 2 nút trong sidebar ("Cỡ chữ", "Tương phản"), đồng bộ nhãn + ria-pressed,
+  nhớ trong localStorage (	rueos-text-size, 	rueos-contrast).
+- Kiểm bằng Chromium headless: bật/tắt đúng, nhãn đổi, body 16px, **giữ lựa chọn sau reload**,
+  **10/10 probe tương phản đạt AA** (thấp nhất 5.08:1, phần lớn >10:1), **không tràn ngang ở 390px**,
+  không lỗi JS.
+- Test hợp đồng: 5 test mới → iso-builder/tests = **49 test**. Commit 7979a2d.
