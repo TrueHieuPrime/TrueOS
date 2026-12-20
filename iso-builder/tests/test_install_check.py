@@ -114,3 +114,12 @@ class SmartToolPackagingTests(unittest.TestCase):
         self.assertIn("desktop-file-utils smartmontools", source)
         # It must be installed conditionally, like the other study tools.
         self.assertIn("apt-cache show \"$pkg\"", source)
+
+class BuildInfoPackagingTests(unittest.TestCase):
+    """The image must carry its own build provenance."""
+
+    def test_builder_writes_build_info(self):
+        source = (REPO / "iso-builder" / "build_deepin_iso.sh").read_text(encoding="utf-8")
+        self.assertIn("/etc/trueos-build-info", source)
+        self.assertIn("build_commit=", source)
+        self.assertIn("GITHUB_SHA", source)

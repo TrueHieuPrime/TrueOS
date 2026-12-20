@@ -74,5 +74,30 @@ class SystemHealthTests(unittest.TestCase):
         self.assertNotIn("<script", page)
 
 
-if __name__ == "__main__":
-    unittest.main()
+
+
+class BuildProvenanceTests(unittest.TestCase):
+    """Idea #28: the health page says which ISO the machine is running."""
+
+    def test_parse_build_info(self):
+        info = server.parse_build_info(
+            "build_commit=abcdef1234567890\nbuild_date=2026-12-20T08:00:00Z\nbuild_channel=stable\n"
+        )
+        self.assertEqual(info["build_commit"], "abcdef1234567890")
+        self.assertEqual(info["build_date"], "2026-12-20T08:00:00Z")
+        self.assertEqual(info["build_channel"], "stable")
+
+    def test_parse_ignores_noise(self):
+        info = server.parse_build_info("\n# comment\nbroken line\nkey=value\n")
+        self.assertEqual(info, {"key": "value"})
+
+    def test_health_includes_a_build_check(self):
+        health = server.system_health()
+        names = {c["name"] for c in health["checks"]}
+        self.assertIn("build", names)
+
+    def test_report_mentions_the_build(self):
+        health = {"ok": True, "checked_at": "2026-12-20T08:00:00+00:00", "problems": 0,
+                  "checks": [{"name": "build", "label": "Bản dựng (ISO)", "value": "abc123", "ok": True}]}
+        text = server.health_report_text(health)
+        self.assertIn("Bản dựng (ISO): abc123", text)

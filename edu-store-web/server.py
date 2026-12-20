@@ -36,6 +36,7 @@ import webbrowser
 # ---------------------------------------------------------------------------
 
 HEALTH_MARKER = Path("/etc/trueos-install-complete")
+BUILD_INFO = Path("/etc/trueos-build-info")
 
 
 def _read_text(path: str) -> str:
@@ -69,6 +70,16 @@ def _service_state(name: str) -> str:
     except (OSError, subprocess.SubprocessError):
         return "không đọc được"
     return (result.stdout or result.stderr or "").strip() or "không đọc được"
+
+
+def parse_build_info(text: str) -> dict[str, str]:
+    """Read the key=value build provenance written into the image."""
+    info: dict[str, str] = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip():
+            info[key.strip()] = value.strip()
+    return info
 
 
 def _uptime_seconds() -> float | None:
@@ -165,6 +176,14 @@ def system_health() -> dict[str, Any]:
         add("install", "Bản cài đặt", "đã cài hoàn tất", ok=True)
     else:
         add("install", "Bản cài đặt", "chưa hoàn tất (thiếu dấu hoàn tất)", ok=False)
+
+    build = parse_build_info(_read_text(str(BUILD_INFO)))
+    commit = build.get("build_commit") or ""
+    if commit and commit != "unknown":
+        when = build.get("build_date", "")[:10]
+        add("build", "Bản dựng (ISO)", f"{commit[:12]}" + (f", {when}" if when else ""), ok=True)
+    else:
+        add("build", "Bản dựng (ISO)", "không rõ (ảnh không có /etc/trueos-build-info)", ok=False)
 
     problems = [c for c in checks if not c["ok"]]
     return {

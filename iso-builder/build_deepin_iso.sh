@@ -292,6 +292,21 @@ if [ -f "$ROOTFS/usr/lib/os-release" ]; then
     sed -i 's/^NAME=.*/NAME="TrueOS"/' "$ROOTFS/usr/lib/os-release"
 fi
 
+# 5.5b Build provenance (idea #28).
+# Support needs to know which ISO a school machine is running; the health page
+# shows this file. The commit comes from the CI environment, with a local git
+# fallback for manual builds.
+_BUILD_COMMIT="${GITHUB_SHA:-}"
+if [ -z "$_BUILD_COMMIT" ] && command -v git >/dev/null 2>&1; then
+    _BUILD_COMMIT="$(git -C "${GITHUB_WORKSPACE:-$PWD}" rev-parse --short HEAD 2>/dev/null || true)"
+fi
+mkdir -p "$ROOTFS/etc"
+{
+    echo "build_commit=${_BUILD_COMMIT:-unknown}"
+    echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "build_channel=${TRUEOS_CHANNEL:-stable}"
+} > "$ROOTFS/etc/trueos-build-info"
+
 # 5.6 Eliminate Chinese (zh_CN) -> Lock default locale to Vietnamese + English fallback
 if [ -f "$ROOTFS/etc/locale.gen" ]; then
     sed -i 's/^zh_CN/# zh_CN/g' "$ROOTFS/etc/locale.gen"
