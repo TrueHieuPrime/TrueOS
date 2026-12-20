@@ -432,3 +432,15 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
 - B1 vẫn chưa quan sát lại: sau khi boot, màn hình về desktop trống và WebKit trên TCG quá chậm để mở preview trong thời gian một vòng. B1 đã có fix + 7 contract test + kiểm trong ISO.
 - Đĩa `D:\TrueEdu-ISO\installer-test-acc222a.qcow2` (13.1 GiB) dùng lại được cho lần kiểm B1 sau, không cần cài lại.
 - Chi tiết: mục 31 của `FIX-2026-12-19.md`.
+
+## Phiên 2026-12-20 (sáng, tiếp 10) — B1 XÁC NHẬN bằng runtime
+
+- Boot lại đĩa `installer-test-acc222a.qcow2` (ISO `50550845168`, commit `acc222a`), mở preview
+  `http://127.0.0.1:8090/desktop#browser`, click link `target="_blank"` "Wikipedia tiếng Việt".
+- Kết quả: **cửa sổ mới mở với `https://vi.wikipedia.org`** ("Đang tải…"), sau 25 s hiện
+  **trang Wikipedia thật** (WIKIPEDIA, "Bách khoa toàn thư mở", tab Trang Chính/Thảo luận).
+  ⇒ B1 đạt cả 3 yêu cầu: popup mở, URL được nạp (đúng bản vá `acc222a`), nội dung thật render.
+- Ảnh: `r12-05.png` (popup + URL), `r12-06.png` (trang Wikipedia).
+- Trạng thái audit: mọi mục đều có bằng chứng runtime/test/quyết định; **U2** (nhãn "36 nguyên tố")
+  vẫn chỉ ở mức `node --check`.
+- Chi tiết: mục 32 của `FIX-2026-12-19.md`.
