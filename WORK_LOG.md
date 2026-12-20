@@ -1228,3 +1228,13 @@ Cách kiểm này (trích từ ISO + chạy thẳng script) rẻ hơn một lầ
 - Tên tệp an toàn cho mọi hệ tệp; bỏ qua tệp lạ/không đọc được.
 - Chạy thật: tạo `trueos-report-windows-hk-vt-20261220-1842.txt` (1011 B) + bảng tổng hợp 1 máy.
 - Test: `test_report_tool.py` **9 test** → iso-builder = **193** (1 skip); installer 105.
+
+
+## Phiên 2026-12-21 (02:00) — Trợ giúp mục 8 + sửa generator FEATURES
+
+- `/help` thêm mục **8. Kiểm kê nhiều máy bằng USB** (2 lệnh `trueos-report`); kiểm: 200,
+  **8 section**, mục 8 render cuối, 0 tràn ngang ở 900px.
+- **Lỗi trong chính generator** `_make_features.py`: khoảng nhóm dừng ở ý tưởng 41 nên **42 và 43 bị
+  bỏ khỏi FEATURES.md** — tài liệu mà mục đích là "đầy đủ". Đã sửa (range tới hết) và cập nhật số
+  test (193/105) trong tài liệu. FEATURES.md giờ **43 dòng**.
+- iso-builder = **193** (1 skip); installer 105; `--check` OK. Commit `29c494a`.
