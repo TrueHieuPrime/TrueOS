@@ -813,3 +813,13 @@ Chân trang cũng có **"Tải báo cáo (.txt)"** (#26) ✓.
 
 ⇒ Đóng cùng lúc: #19 (trang health + bản vá `ProcSubset`), #26 (link báo cáo), #27 (nút hero
 dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cần kiểm bằng mắt.**
+
+
+## Phiên 2026-12-20 (tối, tiếp 35) — Ý tưởng #29: trang Trợ giúp `/help`
+
+- `server.py`: `HELP_SECTIONS` (6 việc thường gặp) + `help_page()` — trang offline tiếng Việt,
+  cùng hệ màu, không script, không gọi mạng; route `/help`.
+- `index.html`: link **Trợ giúp** ở sidebar và ở hàng tiện ích màn hình hẹp.
+- Kiểm server thật: 200, **6 `<section>`**, có chữ `REINSTALL` và `Lưu nhật ký`, chân trang link
+  `/health`, `/print`, `/`; chụp ảnh 900px không tràn.
+- Test: `test_store_help.py` **8 test** → iso-builder = **91 test**; installer 95. Commit `63fa91a`.
