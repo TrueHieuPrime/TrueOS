@@ -73,6 +73,10 @@ class LogPageTests(unittest.TestCase):
         self.assertNotIn("<script", page)
         self.assertNotIn("http://", page)
 
+    def test_log_links_back_to_the_store(self):
+        """A page with no way back is a dead end (found on hardware)."""
+        self.assertIn('Quay lại kho ứng dụng', self._page())
+
     def test_store_links_to_the_log(self):
         html = (ROOT / "edu-store-web" / "public" / "index.html").read_text(encoding="utf-8")
         self.assertIn('href="/log"', html)

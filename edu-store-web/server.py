@@ -382,7 +382,8 @@ def log_page(state: dict[str, Any]) -> str:
         "<th>Cách cài</th><th>Kết quả</th></tr></thead><tbody>"
         + body
         + "</tbody></table>"
-        "<p class=\"foot\">Trang này đọc từ nhật ký cục bộ của kho ứng dụng; không gửi dữ liệu đi đâu.</p>"
+        "<p class=\"foot\">Trang này đọc từ nhật ký cục bộ của kho ứng dụng; không gửi dữ liệu đi đâu. "
+        "<a href=\"/\">Quay lại kho ứng dụng</a></p>"
         "</div></body></html>"
     )
 
@@ -468,7 +469,8 @@ def handover_page(health: dict[str, Any], state: dict[str, Any], catalog: dict[s
         f"<h2>Phần mềm đã cài ({len(installed)})</h2><ul>{apps_html}</ul>"
         "<div class=\"sign\"><div>Người bàn giao (ký, ghi rõ họ tên)</div>"
         "<div>Người nhận (ký, ghi rõ họ tên)</div></div>"
-        "<p class=\"foot\">Phiếu này do máy tự tạo từ thông tin cục bộ; không gửi dữ liệu đi đâu.</p>"
+        "<p class=\"foot\">Phiếu này do máy tự tạo từ thông tin cục bộ; không gửi dữ liệu đi đâu. "
+        "<a href=\"/\">Quay lại kho ứng dụng</a></p>"
         "</div></body></html>"
     )
 

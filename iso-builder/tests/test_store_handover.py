@@ -92,6 +92,9 @@ class HandoverPageTests(unittest.TestCase):
         self.assertIn("2026-12-20", page)
         self.assertIn("1.2.0", page)
 
+    def test_sheet_links_back_to_the_store(self):
+        self.assertIn('Quay lại kho ứng dụng', self._render())
+
     def test_store_links_to_the_sheet(self):
         html = (ROOT / "edu-store-web" / "public" / "index.html").read_text(encoding="utf-8")
         self.assertIn('href="/handover"', html)
