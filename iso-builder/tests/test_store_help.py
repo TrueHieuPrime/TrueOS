@@ -21,7 +21,7 @@ PAGE = server.help_page()
 class HelpPageTests(unittest.TestCase):
     def test_covers_the_everyday_tasks(self):
         titles = [title for title, _ in server.HELP_SECTIONS]
-        self.assertEqual(len(titles), 7)
+        self.assertEqual(len(titles), 8)
         for expected in (
             "Cài phần mềm",
             "Kiểm tra máy",
@@ -30,6 +30,7 @@ class HelpPageTests(unittest.TestCase):
             "Khi cài đặt gặp lỗi",
             "Cỡ chữ và tương phản",
             "Nhắc sao lưu bài học sinh",
+            "Kiểm kê nhiều máy bằng USB",
         ):
             self.assertIn(expected, titles)
 
@@ -38,7 +39,7 @@ class HelpPageTests(unittest.TestCase):
             self.assertGreater(len(body), 40, title)
 
     def test_sections_are_numbered_and_rendered(self):
-        for index in range(1, 8):
+        for index in range(1, 9):
             self.assertIn(f'<span class="num">{index}</span>', PAGE)
 
     def test_links_to_the_pages_it_mentions(self):

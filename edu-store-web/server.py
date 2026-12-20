@@ -336,6 +336,11 @@ HELP_SECTIONS = (
         "Máy tự hiện thông báo vào sáng thứ Hai nếu đã 14 ngày chưa sao lưu. Sau khi chép bài làm "
         "ra USB, mở Trợ giúp hoặc chạy “trueos-backup-reminder --mark” để tạm hoãn thêm 14 ngày.",
     ),
+    (
+        "Kiểm kê nhiều máy bằng USB",
+        "Cắm USB vào từng máy và chạy “trueos-report --out /media/$USER/<tên USB>”, mỗi máy ghi một "
+        "tệp. Về máy của tổ trưởng, chạy “trueos-report --summarize <thư mục USB>” để có bảng tổng hợp.",
+    ),
 )
 
 
