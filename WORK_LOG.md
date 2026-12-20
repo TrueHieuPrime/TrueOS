@@ -758,3 +758,23 @@ cần khởi động lại và chọn mục boot.
   `/health` và báo cáo `.txt`; thiếu file → "không rõ (ảnh không có /etc/trueos-build-info)".
 - Kiểm bằng cách trỏ reader vào file giả: hiện `3bafe4f12345, 2026-12-20`, ok=true, trang có dòng.
 - Test: 5 test mới → iso-builder = **78 test**; `bash -n` sạch. Commit `8e592bd`.
+
+
+## Phiên 2026-12-20 (chiều, tiếp 32) — Kiểm trong ISO + sửa commit "unknown"
+
+- Cài trọn bộ ISO `50603471359` (SHA `31609ab4`) lên đĩa mới: **cài thành công**, gate PASS,
+  boot lên desktop. Nhưng phiên GUI (TCG + VNC sau ~40 phút) trở nên không ổn định: browser bị
+  đóng và **không mở lại được** (launcher/dock không phản hồi) → **chưa xem được** `/health`
+  trên ảnh này.
+- Bù lại, kiểm **trong chính file ISO**: trích squashfs →
+  - `/etc/trueos-build-info` **có mặt** (build_date 2026-12-20T09:02:30Z, channel stable) nhưng
+    `build_commit=unknown`;
+  - `server.py` trong ảnh **có đủ** `_uptime_seconds`, `CLOCK_BOOTTIME`, `SC_PHYS_PAGES`,
+    `parse_build_info`, `/health/report.txt` ⇒ **bản vá thật sự đã đóng gói**.
+- Nguyên nhân `unknown`: builder chạy trong container `debian:bookworm` — không có `GITHUB_SHA`,
+  không có `git`. Sửa: đọc commit trực tiếp từ `.git/HEAD` (ref → file ref, hoặc packed-refs,
+  hoặc detached HEAD), cắt 12 ký tự.
+- Test: 4 test shell mới (symbolic HEAD, packed-refs, detached, không có repo) → iso-builder =
+  **82 test**. Commit `256cd27`.
+- Bài học thêm: phiên GUI TCG dài (>30–40 phút) có thể chết browser; nên kiểm trang web
+  **ngay sau khi boot**, trước các bước GUI khác.
