@@ -620,3 +620,16 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
   - hệ thống **boot được** bình thường.
 - Không tách bạch được cái nào trong hai (`-x` hay `chattr`) là yếu tố quyết định — cả hai
   đang bật; muốn biết cần thêm 2 lượt thử (không đáng).
+
+## Phiên 2026-12-20 (chiều, tiếp 21) — Ý tưởng mới #19: trang "Kiểm tra hệ thống"
+
+- Đề xuất 4 ý tưởng mới (#19–#22); làm ngay #19.
+- `edu-store-web/server.py`: `system_health()` đọc nhân, uptime, RAM, dung lượng, trạng thái
+  `trueos-store`/`lightdm`, dấu `/etc/trueos-install-complete`; mọi mục không đọc được thì
+  ghi "không đọc được" thay vì làm hỏng trang.
+- Route `/health` (HTML tiếng Việt, tự chứa, không script, không gọi mạng) + `/api/health`
+  (JSON); thêm link "Kiểm tra hệ thống" ở sidebar Store.
+- Test: `iso-builder/tests/test_store_health.py` **6 test**; tổng suite = **44 + 80 = 124 test**.
+- Kiểm thật: `/api/health` trả JSON đúng cấu trúc, `/health` trả 200 (2291 bytes), ảnh
+  `health-page.png`. Trên Windows hầu hết mục là "không đọc được" — đúng, vì không có /proc.
+- Commit `8c2b253`.
