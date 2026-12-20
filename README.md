@@ -29,6 +29,12 @@
 
 ---
 
+## Danh sách tính năng đã hoàn thiện
+
+Xem [FEATURES.md](FEATURES.md) — 41 tính năng đã làm, kèm bằng chứng (test tự động, CI, và các lần
+chạy trên máy thật) và danh sách giới hạn đã biết. Nhật ký chi tiết theo phiên ở
+[WORK_LOG.md](WORK_LOG.md).
+
 ## Cấu trúc thư mục
 
 ```text
