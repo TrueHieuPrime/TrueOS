@@ -156,6 +156,33 @@ def health_page(health: dict[str, Any]) -> str:
         if health["ok"]
         else f"Có {health['problems']} mục cần chú ý."
     )
+    return (
+        "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>Kiểm tra hệ thống — TrueOS</title><style>"
+        "body{margin:0;background:#17181b;color:#f3f5f8;"
+        "font-family:'Google Sans','Be Vietnam Pro',system-ui,sans-serif;font-size:14px;line-height:1.55}"
+        ".wrap{max-width:720px;margin:0 auto;padding:40px 24px}"
+        "h1{font-size:26px;line-height:1.2;margin:0 0 8px;letter-spacing:-0.01em}"
+        ".sub{color:#9ca3b0;margin:0 0 24px}"
+        "table{width:100%;border-collapse:collapse;margin:24px 0}"
+        "td,th{padding:12px 8px;border-bottom:1px solid #2d3038;text-align:left}"
+        "th{font-size:12px;color:#8a919e;font-weight:600}"
+        ".label{width:38%;color:#9ca3b0}"
+        ".state{width:120px;font-weight:600;font-size:12px}"
+        ".state.ok{color:#34d399}.state.warn{color:#f4b740}"
+        "a{color:#2ca7f8;text-decoration:none}"
+        ".foot{margin-top:24px;color:#8a919e;font-size:12px}"
+        "</style></head><body><div class=\"wrap\">"
+        "<h1>Kiểm tra hệ thống</h1>"
+        f"<p class=\"sub\">{status} Số liệu lúc {health['checked_at'][:19].replace('T', ' ')} UTC.</p>"
+        "<table><thead><tr><th>Mục</th><th>Giá trị</th><th>Trạng thái</th></tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table>"
+        "<p class=\"foot\">Trang này chỉ đọc thông tin cục bộ, không gửi dữ liệu đi đâu. "
+        "<a href=\"/\">Quay lại kho ứng dụng</a></p>"
+        "</div></body></html>"
+    )
 
 
 # ---------------------------------------------------------------------------
