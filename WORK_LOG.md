@@ -504,3 +504,20 @@ cả dark và light) tìm ra lỗi thật mà vòng thiết kế đầu bỏ só
 Kết quả: **44/44 probe đạt AA** (≥4.5:1 cho chữ thường, ≥3:1 cho chữ lớn) trên Store
 dark/light và Desktop dark/light; vẫn **0 tràn ngang**, **0 lỗi JS**. Ảnh chụp làm mới trong
 `redesign\`. Commit `b0e1b35`.
+
+## Phiên 2026-12-20 (sáng, tiếp 14) — Kích thước điểm chạm + focus nhìn thấy
+
+Đo mọi phần tử tương tác ở 3 khung nhìn (54 điều khiển ở Store, 14 ở desktop) và kiểm
+tra việc focus có đổi thứ gì nhìn thấy được không:
+
+| Bề mặt | Trước | Sau |
+|---|---|---|
+| Store 1400 | 0 điểm chạm nhỏ | 0 |
+| Store 390 | **50/54** điều khiển < 40×40 (nav cao 34px) | **0** — nav/chip/nút ≥ 40px, cách nhau 4px |
+| Desktop | nút cửa sổ là **13×13** | **28×28** (chấm 13px vẽ bằng `::before`, màu qua `--dot`) |
+| Focus | — | 10 loại điều khiển Store + 3 loại desktop đều có chỉ báo nhìn thấy |
+
+Chi tiết: nút điều khiển cửa sổ giữ nguyên hình thức chấm macOS nhưng vùng bấm 28px
+(`position: relative` + `::before`), `background: transparent` cho `.win-btns .win-btn`;
+mobile thêm media query `max-width: 720px` nâng nav/chip/btn/icon lên 40px.
+Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
