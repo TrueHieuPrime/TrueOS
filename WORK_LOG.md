@@ -585,3 +585,19 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
 - **Sửa**: thêm `--force` cho rsync ở chế độ giữ dữ liệu (`keep_data_flags()`), vì `--delete`
   không xoá được thư mục còn phần tử nó không xử lý. **80 test PASS**. Commit `b9285d5`.
 - Chưa kiểm lại end-to-end (cần build + cài lại ~1 giờ).
+
+## Phiên 2026-12-20 (chiều, tiếp 19) — #10: `--force` KHÔNG đủ, thử lần 3 vẫn lỗi
+
+- Cài #1 mới, tạo `baitap.txt` trong `/home/minhanh` bằng terminal.
+- Cài lại giữ dữ liệu với ISO có `--force`: **vẫn lỗi y hệt**
+  ``cannot delete non-empty directory: var/lib/deepin/developer-mode``.
+  ⇒ `--force` không giải quyết: bản thân thư mục **không xoá được** (có mount con
+  hoặc entry mang cờ immutable).
+- Thử soi trong live session: `sudo` **cần mật khẩu** (không có) nên không chạy được
+  `lsattr`/`findmnt`; file manager chỉ xem được nội dung, không xem thuộc tính.
+- Sửa theo cả hai khả năng (commit `25345bb`): thêm **`-x` (--one-file-system)** cho rsync
+  ở chế độ giữ dữ liệu (không băng qua mount con ⇒ không bao giờ cố xoá mount point) và
+  **`chattr -R -i`** trên các thư mục hệ thống (var/etc/usr/opt/boot) trước khi copy;
+  `/home` cố ý không đụng tới. **80 test PASS**.
+- Việc còn lại: build → cài #1 (chụp **snapshot qcow2** để lần sau thử nhanh) → cài lại giữ
+  dữ liệu → boot kiểm `baitap.txt`.
