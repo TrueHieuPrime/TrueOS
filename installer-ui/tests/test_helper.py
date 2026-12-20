@@ -317,6 +317,12 @@ class InstallTargetFlowTests(unittest.TestCase):
                 ["os-release", "initramfs", "grub.cfg", "fstab", "efi-loader"],
             )
             self.assertEqual(result["warnings"], [])
+            marker = target / "etc/trueos-install-complete"
+            self.assertTrue(marker.is_file(), "success must leave a completion marker")
+            marker_text = marker.read_text(encoding="utf-8")
+            self.assertIn("device=/dev/sdz", marker_text)
+            self.assertIn(f"release={release}", marker_text)
+            self.assertIn("user=minhanh", marker_text)
 
             mounts = [c for c in commands if c and c[0] == "mount"]
             self.assertTrue(any("filesystem.squashfs" in " ".join(m) for m in mounts))

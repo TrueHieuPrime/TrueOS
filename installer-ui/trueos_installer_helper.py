@@ -17,6 +17,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -557,6 +558,9 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
         root.mkdir(parents=True, exist_ok=True)
         run_checked(["mount", parts["3"], str(root)], timeout=30)
         target_mounts.append(root)
+        # A previous (interrupted) install may have left the completion marker;
+        # drop it so a failed retry can never look complete.
+        (root / "etc/trueos-install-complete").unlink(missing_ok=True)
         (root / "boot/efi").mkdir(parents=True, exist_ok=True)
         emit(send, "progress", stage="copy", message="Đang sao chép hệ thống TrueOS offline…")
         source_tmp = Path(tempfile.mkdtemp(prefix="trueos-installer-source-"))
@@ -684,6 +688,14 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
         warnings = usability_warnings(root, username, autologin)
         for warning in warnings:
             emit(send, "progress", stage="complete", message=f"Cảnh báo: {warning}")
+        # Positive marker so support can tell a fully installed system from one
+        # that was interrupted: /etc/trueos-install-complete only exists after
+        # every readiness check passed.
+        write_text(
+            root / "etc/trueos-install-complete",
+            "device=%s\nrelease=%s\nuser=%s\nat=%s\n"
+            % (device, release, username, datetime.now(timezone.utc).isoformat()),
+        )
         emit(send, "progress", stage="complete", message="Cài đặt hoàn tất.")
         return {
             "ok": True,
