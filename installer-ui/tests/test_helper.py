@@ -711,3 +711,14 @@ class MountReadOnlyTests(unittest.TestCase):
     def test_other_mount_points_do_not_confuse_it(self):
         text = "/dev/vda3 /mnt/other ext4 ro,relatime 0 0\n"
         self.assertFalse(self._check(text, "/mnt/trueos-target"))
+
+class KeepDataFlagsTests(unittest.TestCase):
+    """Fix for the real failure: rsync could not delete a non-empty directory."""
+
+    def test_force_is_added_only_for_keep_data(self):
+        self.assertEqual(helper.keep_data_flags(True), ["--force"])
+        self.assertEqual(helper.keep_data_flags(False), [])
+
+    def test_flow_passes_force_and_home_exclude_together(self):
+        source = (ROOT / "trueos_installer_helper.py").read_text(encoding="utf-8")
+        self.assertIn("copy_excludes(keep_data) + keep_data_flags(keep_data)", source)

@@ -473,6 +473,18 @@ def copy_excludes(keep_data: bool) -> list[str]:
     return excludes
 
 
+def keep_data_flags(keep_data: bool) -> list[str]:
+    """Extra rsync flags for a reinstall over an existing system.
+
+    Observed on real hardware: rsync exited 23 with
+    "cannot delete non-empty directory: var/lib/deepin/developer-mode" — the
+    directory holds entries rsync will not remove with --delete alone, so the
+    whole copy stopped. --force lets rsync remove such a directory as long as
+    it is being replaced by the image.
+    """
+    return ["--force"] if keep_data else []
+
+
 def mount_is_read_only(path: Path) -> bool:
     """True when the filesystem mounted exactly at ``path`` is read-only.
 
@@ -685,7 +697,7 @@ def install_target(request: dict[str, Any], send: Callable[[dict[str, Any]], Non
                 # denominator while the file list grows, so the percentage
                 # jumps backwards (observed 88% -> 76% -> 99% -> 93%).
                 "--no-inc-recursive",
-            ] + copy_excludes(keep_data)
+            ] + copy_excludes(keep_data) + keep_data_flags(keep_data)
             run_rsync_with_progress(rsync_args + [f"{source_mount}/", f"{root}/"], send)
         finally:
             # Never let TemporaryDirectory.rmtree() run against a still-mounted
