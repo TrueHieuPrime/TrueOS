@@ -35,7 +35,15 @@ def format_size(size: int) -> str:
 class InstallerWindow(Gtk.Window):
     def __init__(self) -> None:
         super().__init__(title="Cài đặt TrueOS")
-        self.set_default_size(900, 650)
+        # Never ask for more than the screen can show: at 800x600 a fixed
+        # 900x650 window pushed the install button below the bottom edge and
+        # the user could not start the install at all.
+        screen = Gdk.Screen.get_default()
+        width, height = 900, 650
+        if screen is not None:
+            width = min(width, max(640, screen.get_width() - 40))
+            height = min(height, max(480, screen.get_height() - 40))
+        self.set_default_size(width, height)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.client = InstallerClient()
         self.disks: list[dict[str, Any]] = []
