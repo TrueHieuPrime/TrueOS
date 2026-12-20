@@ -1892,3 +1892,15 @@ a.nav-btn:focus-visible {
 .drawer {
   width: min(360px, 100vw);
 }
+
+/* Nút "Chọn cả khối" cạnh bộ lọc khối lớp */
+.chip-action {
+  border-style: dashed;
+  font-weight: 600;
+}
+
+.chip-action:disabled,
+.chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

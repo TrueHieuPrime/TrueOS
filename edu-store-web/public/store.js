@@ -202,7 +202,36 @@ function setGradeFilter(val) {
   document.querySelectorAll('#gradeFilter .chip').forEach(function (b) {
     b.setAttribute('aria-pressed', b.dataset.value === val ? 'true' : 'false');
   });
+  var action = document.getElementById('selectGradeBtn');
+  if (action) action.disabled = val === 'all';
   renderView();
+}
+
+/* Idea #23: one click prepares a whole class — every app meant for the chosen
+   grade goes into the install list, so a teacher does not tick 15 boxes. */
+function selectAllForGrade() {
+  var grade = STORE.gradeFilterId;
+  if (!grade || grade === 'all') {
+    showToast('Hãy chọn một khối trước, rồi bấm “Chọn cả khối”.', 'warn');
+    return;
+  }
+  var apps = STORE.apps.filter(function (a) { return appMatchesGrade(a, grade); });
+  var toAdd = apps.filter(function (a) { return !STORE.selectedSet.has(a.id); });
+  if (!toAdd.length) {
+    showToast('Mọi phần mềm của khối ' + grade + ' đã có trong danh sách cài.', '');
+    return;
+  }
+  var chain = Promise.resolve();
+  toAdd.forEach(function (app) {
+    chain = chain.then(function () { return updateSelected('add', app.id); });
+  });
+  chain
+    .then(function () {
+      showToast('Đã thêm ' + toAdd.length + ' phần mềm cho khối ' + grade + '.', '');
+    })
+    .catch(function (err) {
+      showToast('Không thêm được: ' + (err && err.message ? err.message : err), 'error');
+    });
 }
 
 function appMatchesGrade(app, grade) {

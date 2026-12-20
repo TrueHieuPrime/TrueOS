@@ -60,6 +60,17 @@ class GradeFilterContractTests(unittest.TestCase):
         block = STORE_JS_SRC.split("function getFiltered", 1)[1][:2000]
         self.assertIn("appMatchesGrade(app, grade)", block)
 
+    def test_select_whole_grade_action_exists(self):
+        """Idea #23: one click prepares every app meant for the chosen grade."""
+        self.assertIn('id="selectGradeBtn"', STORE_HTML_SRC)
+        self.assertIn("function selectAllForGrade", STORE_JS_SRC)
+        self.assertIn("selectAllForGrade()", STORE_HTML_SRC)
+
+    def test_action_is_disabled_until_a_grade_is_chosen(self):
+        self.assertIn('id="selectGradeBtn" type="button" onclick="selectAllForGrade()" disabled', STORE_HTML_SRC)
+        block = STORE_JS_SRC.split("function setGradeFilter", 1)[1][:800]
+        self.assertIn("action.disabled = val === 'all'", block)
+
 
 class AccessibilityContractTests(unittest.TestCase):
     """Idea #20: larger text and high contrast for classrooms with a projector."""
