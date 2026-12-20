@@ -1132,3 +1132,13 @@ Không cần cài: boot ISO ở **live mode** (`trueos.installer` bỏ), mở br
 - Kiểm HTTP: `/print` 16 app, `?grade=12` 15 app + tiêu đề đúng, `?grade=11` 15 app, `?grade=abc` 16.
 - Test: `test_store_print_filter.py` **7 test** → iso-builder = **169** (1 skip); installer 105;
   `--check` OK. Commit `6f2a0d1`.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 56) — Ý tưởng #41: bảng "Bắt đầu" cho máy trống
+
+- Khi `installed == 0` **và** `history` rỗng → hiện bảng "Máy này còn trống — bắt đầu trong 3 bước"
+  (Chọn bộ môn → Cài đặt → Bàn giao), có nút × ẩn vĩnh viễn (`trueos-first-run-dismissed`).
+- Máy bị reset về trống sẽ **hiện lại** (đúng ý).
+- Kiểm trong Chromium (tạm dời `state.json`): trống → **hiện, 3 bước**; có lịch sử → **ẩn**;
+  bấm × → ẩn + lưu; reload → vẫn ẩn. 0 lỗi JS. OCR xác nhận đúng nội dung 3 bước.
+- Test: 3 test hợp đồng → iso-builder = **172** (1 skip); installer 105; `--check` OK. Commit `f4d0e2b`.
