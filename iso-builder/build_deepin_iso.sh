@@ -159,6 +159,39 @@ else
     echo "  WARNING: updates/trueos_update_verify.py is missing"
 fi
 
+# Weekly backup reminder (idea #42). A user timer shows one notification when
+# the student files have not been copied for two weeks; it never copies anything.
+if [ -f "$WORK_DIR/tools/trueos_backup_reminder.py" ]; then
+    install -D -m 0755 "$WORK_DIR/tools/trueos_backup_reminder.py" \
+        "$ROOTFS/usr/local/bin/trueos-backup-reminder"
+    install -d -m 0755 "$ROOTFS/etc/systemd/user"
+    cat > "$ROOTFS/etc/systemd/user/trueos-backup-reminder.service" <<'UNIT'
+[Unit]
+Description=TrueOS — nhắc sao lưu bài học sinh
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/trueos-backup-reminder
+UNIT
+    cat > "$ROOTFS/etc/systemd/user/trueos-backup-reminder.timer" <<'UNIT'
+[Unit]
+Description=Chạy nhắc sao lưu mỗi sáng thứ Hai
+
+[Timer]
+OnCalendar=Mon 08:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+    install -d -m 0755 "$ROOTFS/etc/systemd/user/timers.target.wants"
+    ln -sf /etc/systemd/user/trueos-backup-reminder.timer \
+        "$ROOTFS/etc/systemd/user/timers.target.wants/trueos-backup-reminder.timer"
+    echo "  bundled backup reminder -> /usr/local/bin/trueos-backup-reminder + systemd user timer"
+else
+    echo "  WARNING: tools/trueos_backup_reminder.py is missing"
+fi
+
 # 5.1 System-wide Google Sans + Google Sans Code fonts
 cp "$WORK_DIR/edu-store-web/public/fonts/"GoogleSans*.ttf "$ROOTFS/usr/local/share/fonts/google-sans/"
 cat > "$ROOTFS/etc/fonts/conf.d/60-trueos-google-sans.conf" <<'EOF'

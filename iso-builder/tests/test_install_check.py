@@ -195,3 +195,15 @@ class UpdateToolPackagingTests(unittest.TestCase):
         self.assertIn("/usr/local/bin/trueos-update", source)
         self.assertIn("/etc/trueos", source)
         self.assertNotIn("update-private", source, "no private key may be shipped")
+
+class BackupReminderPackagingTests(unittest.TestCase):
+    """The reminder ships with a weekly user timer (idea #42)."""
+
+    def test_builder_installs_the_reminder_and_timer(self):
+        source = (REPO / "iso-builder" / "build_deepin_iso.sh").read_text(encoding="utf-8")
+        self.assertIn("tools/trueos_backup_reminder.py", source)
+        self.assertIn("/usr/local/bin/trueos-backup-reminder", source)
+        self.assertIn("trueos-backup-reminder.timer", source)
+        self.assertIn("OnCalendar=Mon 08:00", source)
+        self.assertIn("persistent", source.lower())
+

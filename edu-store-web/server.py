@@ -331,6 +331,11 @@ HELP_SECTIONS = (
         "Trong thanh bên của kho ứng dụng có “Cỡ chữ” và “Tương phản” cho lớp học dùng máy chiếu. "
         "Lựa chọn được nhớ cho lần mở sau.",
     ),
+    (
+        "Nhắc sao lưu bài học sinh",
+        "Máy tự hiện thông báo vào sáng thứ Hai nếu đã 14 ngày chưa sao lưu. Sau khi chép bài làm "
+        "ra USB, mở Trợ giúp hoặc chạy “trueos-backup-reminder --mark” để tạm hoãn thêm 14 ngày.",
+    ),
 )
 
 
