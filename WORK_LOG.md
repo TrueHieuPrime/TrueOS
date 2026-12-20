@@ -1120,3 +1120,15 @@ Không cần cài: boot ISO ở **live mode** (`trueos.installer` bỏ), mở br
 - **Lỗi tìm ra**: hai trang **không có link quay lại** (chỉ thoát bằng nút Back của trình duyệt)
   → thêm "Quay lại kho ứng dụng" như `/health`, `/help`; 2 test mới.
 - iso-builder = **162 test** (1 skip); installer 105; `--check` OK. Commit `b7b0e5e`.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 55) — Ý tưởng #40: in theo khối
+
+- `/print?grade=10|11|12` và `?subject=...`: tiêu đề ghi rõ ("— khối 12"), thanh lọc
+  "In theo: Tất cả · Khối 10 · 11 · 12" chỉ hiện trên màn hình (`.no-print` khi in).
+- Tham số lạ → in toàn bộ (không bao giờ ra tờ giấy trống).
+- **Lỗi cũ bắt được**: vòng lặp nhóm dùng biến `subject` **ghi đè tham số lọc**, nên tiêu đề hiện
+  tên môn cuối cùng thay vì bộ lọc — test in bắt ngay; đã đổi thành `subject_name`.
+- Kiểm HTTP: `/print` 16 app, `?grade=12` 15 app + tiêu đề đúng, `?grade=11` 15 app, `?grade=abc` 16.
+- Test: `test_store_print_filter.py` **7 test** → iso-builder = **169** (1 skip); installer 105;
+  `--check` OK. Commit `6f2a0d1`.
