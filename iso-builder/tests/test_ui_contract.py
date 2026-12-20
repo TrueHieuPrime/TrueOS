@@ -100,6 +100,18 @@ class AccessibilityContractTests(unittest.TestCase):
         # aria-pressed must be kept in sync, otherwise a screen reader lies.
         self.assertIn("setAttribute('aria-pressed'", STORE_HTML_SRC)
 
+    def test_narrow_screens_get_a_utility_row(self):
+        """The sidebar becomes a horizontal scroller under 900px, so the extra
+        pages need a reachable entry point in the hero."""
+        self.assertIn('id="heroUtils"', STORE_HTML_SRC)
+        block = STORE_HTML_SRC.split('id="heroUtils"', 1)[1].split("</div>", 1)[0]
+        self.assertIn('href="/health"', block)
+        self.assertIn('href="/print"', block)
+
+    def test_utility_row_is_hidden_on_wide_screens(self):
+        self.assertRegex(STORE_SRC, r"\.hero-utils \{\s*display: none;")
+        self.assertIn("@media (max-width: 900px)", STORE_SRC)
+
 
 class TokenScaleTests(unittest.TestCase):
     def test_type_scale_is_defined(self):

@@ -1904,3 +1904,19 @@ a.nav-btn:focus-visible {
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* Hàng "Tiện ích" cho màn hình hẹp: ở ≤900px sidebar biến thành thanh cuộn
+   ngang nên các trang phụ (kiểm tra hệ thống, in danh sách) bị khuất.
+   Chỉ hiện khi cần, để bố cục rộng vẫn gọn. */
+.hero-utils {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .hero-utils {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    margin-top: var(--sp-2);
+  }
+}
