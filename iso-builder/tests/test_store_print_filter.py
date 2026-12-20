@@ -56,6 +56,9 @@ class PrintFilterTests(unittest.TestCase):
         self.assertIn('class="sub no-print"', page)
         for grade in ("10", "11", "12"):
             self.assertIn(f'href="/print?grade={grade}"', page)
+        # A separator must sit between "Tất cả" and the first grade: the live
+        # run rendered "Tất cảKhối 10" because the joiner was missing.
+        self.assertIn('Tất cả</a> · ', page)
 
     def test_grade_helper_understands_lists_and_all(self):
         self.assertTrue(server.app_matches_grade_value({"grades": "Tất cả"}, "10"))

@@ -644,6 +644,7 @@ def print_page_filtered(
         # Filter bar: only on screen, never on paper.
         + '<p class="sub no-print">In theo: '
         + '<a href="/print">Tất cả</a>'
+        + " · "
         + " · ".join(
             f'<a href="/print?grade={g}">Khối {g}</a>' for g in ("10", "11", "12")
         )
