@@ -1106,3 +1106,17 @@ build commit=ebc2bacb6167
      bằng `.nav-group:not([open]) > a.nav-btn { display:none }`.
 - Kiểm: đóng **0/7** link hiện, mở **7/7**, 0 lỗi JS.
 - Test: 2 test hợp đồng → iso-builder = **160** (1 skip); installer 105; `--check` OK. Commit `a3f0ae6`.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 54) — Kiểm /log và /handover trên LIVE session
+
+Không cần cài: boot ISO ở **live mode** (`trueos.installer` bỏ), mở browser từ launcher, bấm nút hero.
+
+- `/log`: "0 lần gần nhất. Mô phỏng nghĩa là máy chưa thực sự cài gói đó.", đủ 5 cột,
+  "Chưa có lần cài nào trên máy này." ✓
+- `/handover`: **"BẢN DỰNG bd3037d13156 · 2026-12-20"** (đọc từ `/etc/trueos-build-info`),
+  kernel 6.6.84, **uptime 7 phút**, RAM 3.8 GB, "Bản cài đặt: chưa hoàn tất", "Cập nhật gần nhất:
+  chưa có" — tất cả **đúng với live media** và trung thực.
+- **Lỗi tìm ra**: hai trang **không có link quay lại** (chỉ thoát bằng nút Back của trình duyệt)
+  → thêm "Quay lại kho ứng dụng" như `/health`, `/help`; 2 test mới.
+- iso-builder = **162 test** (1 skip); installer 105; `--check` OK. Commit `b7b0e5e`.
