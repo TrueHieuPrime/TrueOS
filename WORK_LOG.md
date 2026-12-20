@@ -680,3 +680,14 @@ enderGradeFilter(),
   "Mọi phần mềm của khối 12 đã có trong danh sách cài". Nút thực sự bấm được (element tại tâm là chính nó).
   0 lỗi JS.
 - Test hợp đồng: 2 test mới → iso-builder = **56 test**. Commit `51c06f4`.
+
+
+## Phiên 2026-12-20 (chiều, tiếp 26) — Ý tưởng #24: kiểm tra SMART ổ đĩa
+
+- `trueos_installer_helper.py`: `parse_smart_output()` (đọc PASSED/FAILED + thuộc tính 5/197/198),
+  `smart_health_message()` (ok/warn/unknown với câu tiếng Việt cụ thể), `smart_check()` (gọi
+  `smartctl -H -A`, chấp nhận exit 0 và 4, thiếu tool/ổ không hỗ trợ → "unknown" chứ không lỗi),
+  lệnh socket mới `{"command": "smart", "device": ...}` có kiểm tra ổ hợp lệ.
+- `trueos_installer.py`: nhãn dưới ô chọn ổ, cập nhật khi đổi ổ (`on_disk_changed` → thread →
+  `show_disk_health`), **không bao giờ chặn cài**.
+- Test: **8 test mới** → installer = **95 test PASS**. Commit `503bf18`.
