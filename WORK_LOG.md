@@ -930,3 +930,18 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
   sai sha256: notes.txt".
 - iso-builder = **119 test**; installer 105. Commit `5045293`.
 - Chưa làm: **áp dụng gói** (cố ý tách riêng để phần nguy hiểm được xây trên nền đã kiểm).
+
+
+## Phiên 2026-12-20 (khuya, tiếp 44) — Ý tưởng #35 (2/2): áp dụng gói + hoàn tác
+
+- `apply_package()` **tự gọi** `verify_package()` — không bao giờ tin lời người gọi; gói chưa ký/
+  bị sửa/thiếu chữ ký thì **không ghi gì**.
+- An toàn: mọi đích phải nằm trong root (chặn `..`), từ chối **thư mục liên kết** hoặc tệp liên kết,
+  ghi tạm cạnh đích rồi `os.replace()` (nguyên tử), không để lại `.trueos-new`.
+- Bản lùi: chép tệp cũ vào `backup/` + `backup.json` (ghi nhớ tệp có tồn tại trước hay không);
+  `rollback()` khôi phục tệp cũ và xoá tệp do bản cập nhật tạo ra.
+- CLI: `--apply ROOT [--backup DIR]`, `--rollback DIR`.
+- Test: **7 test mới** với khoá RSA thật + cây thư mục thật (áp dụng mới/ghi đè, rollback, gói chưa
+  ký không ghi gì, payload bị sửa không ghi gì, chặn `..`, chặn symlink — skip nếu nền không tạo
+  được symlink, CLI apply+rollback) → iso-builder = **126 test** (1 skip). Commit `d08fbf9`.
+- **Chưa** gắn vào UI/ISO: hiện là công cụ dòng lệnh + thư viện đã kiểm.
