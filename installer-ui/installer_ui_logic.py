@@ -13,11 +13,21 @@ from __future__ import annotations
 
 
 import json
+import os
+import shutil
 import socket
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 SOCKET_PATH = "/run/trueos-installer.sock"
+
+# Where the installer UI writes its log, and where a saved copy may go.
+INSTALLER_LOG_PATH = Path("/tmp/trueos-installer.log")
+MEDIA_ROOTS = (
+    "/media",
+    "/run/media",
+)
 # AF_UNIX exists on Linux (production). Windows builds of Python may omit it;
 # the fallback keeps this module importable so the pure logic stays testable.
 DEFAULT_SOCKET_FAMILY = getattr(socket, "AF_UNIX", socket.AF_INET)
@@ -271,3 +281,87 @@ class ProgressTracker:
             stage_fraction(self.stage, copy_elapsed=elapsed, copy_percent=percent),
             self.stage,
         )
+
+
+# ---------------------------------------------------------------------------
+# Saving the install log (idea #21)
+#
+# After a failure the only useful thing left is the log, and the person holding
+# the machine may have to send it to support. The UI can copy it to a USB stick
+# that the desktop already mounted, or to the home folder as a fallback.
+# ---------------------------------------------------------------------------
+
+def log_file_name(now: float | None = None) -> str:
+    """A copy that cannot overwrite yesterday's log."""
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(now if now is not None else time.time()))
+    return f"trueos-install-{stamp}.log"
+
+
+def export_candidates(home: Path | None, media_roots: list[Path] | None = None) -> list[Path]:
+    """Directories where the log can be written, home first, then mounted USB sticks.
+
+    Only directories that exist and are writable are returned, because offering
+    a target that fails halfway is worse than offering none.
+    """
+    candidates: list[Path] = []
+
+    def add(path: Path | None) -> None:
+        if path is None:
+            return
+        try:
+            if path.is_dir() and os.access(path, os.W_OK) and path not in candidates:
+                candidates.append(path)
+        except OSError:
+            return
+
+    add(home)
+    roots = [Path(r) for r in MEDIA_ROOTS] if media_roots is None else list(media_roots)
+    user = os.environ.get("USER") or os.environ.get("LOGNAME") or ""
+    for root in roots:
+        try:
+            if not root.is_dir():
+                continue
+        except OSError:
+            continue
+        # udisks mounts sticks either at /media/<label> or /media/<user>/<label>.
+        named = [root / user] if user else []
+        bases = [root, *named]
+        for base in bases:
+            try:
+                for child in sorted(base.iterdir()):
+                    if child.is_dir():
+                        add(child)
+            except OSError:
+                continue
+    return candidates
+
+
+def export_log(log_path: Path, destination: Path, *, now: float | None = None) -> Path:
+    """Copy the installer log into ``destination`` and return the written path."""
+    if not log_path.is_file() or log_path.stat().st_size == 0:
+        raise RuntimeError("Chưa có nhật ký để lưu: trình cài đặt chưa ghi được dòng nào.")
+    target = destination / log_file_name(now)
+    try:
+        shutil.copyfile(log_path, target)
+    except OSError as exc:
+        raise RuntimeError(f"Không ghi được nhật ký vào {destination}: {exc.strerror or exc}") from exc
+    return target
+
+
+def save_log_anywhere(
+    log_path: Path, home: Path | None, media_roots: list[Path] | None = None, *, now: float | None = None
+) -> Path:
+    """Write the log to the first usable place, or explain why nothing was saved."""
+    candidates = export_candidates(home, media_roots)
+    if not candidates:
+        raise RuntimeError(
+            "Không tìm thấy nơi nào để lưu nhật ký. Hãy cắm USB (máy sẽ tự nhận) rồi thử lại, "
+            "hoặc chụp ảnh màn hình thông báo lỗi để gửi hỗ trợ."
+        )
+    last_error: RuntimeError | None = None
+    for destination in candidates:
+        try:
+            return export_log(log_path, destination, now=now)
+        except RuntimeError as exc:  # try the next candidate
+            last_error = exc
+    raise last_error or RuntimeError("Không lưu được nhật ký.")

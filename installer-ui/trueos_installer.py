@@ -10,6 +10,7 @@ import re
 import subprocess
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 import gi
@@ -17,10 +18,16 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib, Gdk
 
-from installer_ui_logic import InstallerClient, ProgressTracker, failure_message
+from installer_ui_logic import (
+    INSTALLER_LOG_PATH as LOGIC_LOG_PATH,
+    InstallerClient,
+    ProgressTracker,
+    failure_message,
+    save_log_anywhere,
+)
 
 USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
-INSTALLER_LOG_PATH = "/tmp/trueos-installer.log"
+INSTALLER_LOG_PATH = str(LOGIC_LOG_PATH)
 
 
 def format_size(size: int) -> str:
@@ -149,6 +156,12 @@ class InstallerWindow(Gtk.Window):
         self.install_button = Gtk.Button(label="Xóa ổ đĩa và cài TrueOS")
         self.install_button.get_style_context().add_class("suggested-action")
         self.install_button.connect("clicked", self.install)
+        self.save_log_button = Gtk.Button(label="Lưu nhật ký")
+        self.save_log_button.set_tooltip_text(
+            "Sao chép nhật ký cài đặt sang USB đang cắm (hoặc thư mục nhà) để gửi hỗ trợ."
+        )
+        self.save_log_button.connect("clicked", self.save_log)
+        footer.pack_start(self.save_log_button, False, False, 0)
         footer.pack_end(self.install_button, False, False, 0)
         root.pack_end(footer, False, False, 0)
 
@@ -208,6 +221,17 @@ class InstallerWindow(Gtk.Window):
                 handle.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
         except OSError:
             pass
+
+    def save_log(self, *_args: Any) -> None:
+        """Copy the install log somewhere a support person can pick it up (idea #21)."""
+        try:
+            written = save_log_anywhere(Path(INSTALLER_LOG_PATH), Path.home())
+        except RuntimeError as exc:
+            self.set_status(str(exc))
+            self.log_line(f"log export failed: {exc}")
+            return
+        self.log_line(f"log saved to {written}")
+        self.set_status(f"Đã lưu nhật ký vào: {written}")
 
     def populate_disks(self, result: dict[str, Any]) -> bool:
         self.disk_combo.remove_all()

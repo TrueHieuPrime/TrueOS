@@ -286,3 +286,74 @@ class KeepDataFailureMessageTests(unittest.TestCase):
     def test_erase_mode_still_warns_about_the_disk(self):
         message = logic.failure_message(RuntimeError("rsync lỗi"), stage="copy", keep_data=False)
         self.assertIn("KHÔNG khởi động được", message)
+
+class LogExportTests(unittest.TestCase):
+    """Idea #21: save the install log to a USB stick (or home) after a failure."""
+
+    def _logic(self):
+        return logic
+
+    def test_file_name_is_unique_per_second(self):
+        a = logic.log_file_name(0)
+        b = logic.log_file_name(3600)
+        self.assertTrue(a.startswith("trueos-install-"))
+        self.assertTrue(a.endswith(".log"))
+        self.assertNotEqual(a, b)
+
+    def test_candidates_include_home_and_mounted_media(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            home = tmp / "home"
+            home.mkdir()
+            media = tmp / "media"
+            usb = media / "KINGSTON"
+            usb.mkdir(parents=True)
+            found = logic.export_candidates(home, [media])
+            self.assertEqual(found[0], home, "home must be the first fallback")
+            self.assertIn(usb, found)
+
+    def test_nonexistent_roots_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            home = tmp / "home"
+            home.mkdir()
+            found = logic.export_candidates(home, [tmp / "missing"])
+            self.assertEqual(found, [home])
+
+    def test_export_writes_a_copy(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            log = tmp / "install.log"
+            log.write_text("dòng nhật ký\n", encoding="utf-8")
+            dest = tmp / "dest"
+            dest.mkdir()
+            written = logic.export_log(log, dest, now=0)
+            self.assertEqual(written.parent, dest)
+            self.assertEqual(written.read_text(encoding="utf-8"), "dòng nhật ký\n")
+
+    def test_export_refuses_an_empty_log(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            log = tmp / "install.log"
+            log.write_text("", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "Chưa có nhật ký"):
+                logic.export_log(log, tmp)
+
+    def test_save_anywhere_explains_when_there_is_nowhere(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            log = tmp / "install.log"
+            log.write_text("x\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "cắm USB"):
+                logic.save_log_anywhere(log, None, [], now=0)
+
+    def test_save_anywhere_uses_the_first_candidate(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            log = tmp / "install.log"
+            log.write_text("x\n", encoding="utf-8")
+            home = tmp / "home"
+            home.mkdir()
+            written = logic.save_log_anywhere(log, home, [], now=0)
+            self.assertEqual(written.parent, home)
+            self.assertTrue(written.name.startswith("trueos-install-"))
