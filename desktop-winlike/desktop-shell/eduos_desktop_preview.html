@@ -886,6 +886,62 @@ pre.code-block {
   }
 }
 </style>
+<style>
+/* ==========================================================================
+   Design pass v3 — theo chỉ đạo: cửa sổ đang dùng là chủ thể, nút điều khiển
+   trung tính đặt bên phải (DDE), không mượn chấm màu của hệ điều hành khác.
+   ========================================================================== */
+.win-btns {
+  margin-left: auto;
+  gap: 2px;
+}
+
+.win-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.win-btns .win-btn {
+  background: transparent;
+}
+
+/* Bỏ chấm màu; dùng glyph trung tính cho từng nút */
+.win-btn::before {
+  display: none;
+}
+
+.win-btn::after {
+  display: block;
+  text-align: center;
+}
+
+.win-btn.min::after {
+  content: "\2013";
+}
+
+.win-btn.max::after {
+  content: "\25A1";
+}
+
+.win-btn.close::after {
+  content: "\00D7";
+}
+
+.win-btn:hover {
+  background: var(--tile-hover);
+  color: var(--ink);
+  transform: none;
+}
+
+.window:focus-within {
+  border-color: var(--accent);
+}
+</style>
 </head>
 <body data-theme="dark">
 

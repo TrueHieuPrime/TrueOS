@@ -1814,3 +1814,81 @@ a.nav-btn:focus-visible {
     gap: var(--sp-1);
   }
 }
+
+/* ==========================================================================
+   Design pass v3 — theo chỉ đạo thiết kế: bớt "gu AI chung chung"
+   - Badge không còn là pill trang trí, chỉ là dòng chữ trạng thái 12px.
+   - Chip lọc và nút dùng bán kính điều khiển 8px, không còn pill 999px.
+   - Bộ chọn nhanh thành thanh công cụ phẳng, không phải thẻ quảng bá.
+   - Ngăn kéo hẹp lại 360px để nội dung app vẫn là vùng chính.
+   ========================================================================== */
+
+.app-card {
+  border-radius: var(--r-panel);
+}
+
+.pill-row {
+  gap: 12px;
+  row-gap: 6px;
+}
+
+.badge,
+.badge-accent,
+.badge-success,
+.badge-warning {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
+.badge-accent {
+  color: var(--accent);
+}
+
+.badge-success {
+  color: var(--ok);
+}
+
+.badge-warning {
+  color: var(--warn);
+}
+
+.chip {
+  border-radius: var(--r-control);
+}
+
+.btn,
+.search-wrap,
+.hero-pill,
+.quick-pack,
+.theme-toggle,
+.icon-btn {
+  border-radius: var(--r-control);
+}
+
+.quick-packs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--sp-2);
+  overflow-x: auto;
+}
+
+.quick-pack {
+  flex: 0 0 auto;
+  background: transparent;
+  border: 1px solid var(--rule);
+}
+
+.quick-pack:hover {
+  background: var(--sheet);
+  border-color: var(--accent);
+}
+
+.drawer {
+  width: min(360px, 100vw);
+}

@@ -181,3 +181,10 @@ body[data-theme="light"] {
     --dur: 0ms;
   }
 }
+
+/* Ba mức bán kính (chỉ đạo thiết kế 2026-12-20): điều khiển / panel / khung lớn */
+:root,
+body[data-theme="dark"] {
+  --r-control: 8px;
+  --r-panel: 12px;
+}
