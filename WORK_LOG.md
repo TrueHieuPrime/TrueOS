@@ -945,3 +945,19 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
   ký không ghi gì, payload bị sửa không ghi gì, chặn `..`, chặn symlink — skip nếu nền không tạo
   được symlink, CLI apply+rollback) → iso-builder = **126 test** (1 skip). Commit `d08fbf9`.
 - **Chưa** gắn vào UI/ISO: hiện là công cụ dòng lệnh + thư viện đã kiểm.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 45) — #35 gắn vào hệ thống
+
+- Builder: `install -D -m 0755 updates/trueos_update_verify.py /usr/local/bin/trueos-update`,
+  tạo `/etc/trueos/` — **không** ship khoá riêng; chưa có `update-pubkey.pem` thì mọi gói bị từ chối
+  kèm lý do.
+- `apply_package()` ghi `<root>/var/lib/trueos/last-update.json` (version/applied_at/files); trong
+  test root thì ghi vào cây tạm, **không** đụng `/var` thật. Lỗi ghi "bánh mì" không làm hỏng bản
+  cập nhật đã thành công.
+- `/health` + báo cáo `.txt` có mục **"Cập nhật gần nhất"** ("phiên bản 1.2.0, 2026-12-20 11:00"
+  hoặc "chưa có bản cập nhật nào" — chưa cập nhật **không** phải lỗi).
+- CLI in qua `echo()` có dự phòng UTF-8 (trước đó vỡ trên console cp1252).
+- Lỗi bắt được khi test: tệp trạng thái là **JSON** nhưng tôi đọc bằng parser `key=value` → đã sửa.
+- Test: **+6** (3 state/health, 1 packaging, 2 state-in-root) → iso-builder = **132** (1 skip);
+  installer 105; `--check` OK. Commit `ebc2bac`.
