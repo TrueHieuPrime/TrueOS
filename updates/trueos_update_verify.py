@@ -159,14 +159,136 @@ def verify_package(package: Path, public_key: Path, *, openssl: str | None = Non
     }
 
 
+# ---------------------------------------------------------------------------
+# Applying a verified package (idea #35, part 2)
+#
+# Rules, in order of importance:
+#   1. never apply anything that has not passed verify_package() in this call;
+#   2. never write outside the target root, never through a symlink;
+#   3. write next to the destination and rename, so a crash leaves the old file;
+#   4. keep a backup of every replaced file so the whole update can be undone.
+# ---------------------------------------------------------------------------
+
+BACKUP_STATE = "backup.json"
+
+
+def _safe_target(root: Path, rel: str) -> Path:
+    """Resolve rel under root, refusing escapes and symlinked parents."""
+    root_real = root.resolve()
+    target = (root / rel).resolve()
+    try:
+        target.relative_to(root_real)
+    except ValueError:
+        raise VerificationError(f"Tệp nằm ngoài thư mục đích: {rel}") from None
+    # Walk the components we are about to touch: a symlinked directory could
+    # point anywhere even though the final path looks fine.
+    current = root_real
+    for part in Path(rel).parts[:-1]:
+        current = current / part
+        if current.is_symlink():
+            raise VerificationError(f"Không ghi qua thư mục liên kết: {rel}")
+    if target.is_symlink():
+        raise VerificationError(f"Không ghi đè lên tệp liên kết: {rel}")
+    return target
+
+
+def apply_package(
+    package: Path,
+    root: Path,
+    public_key: Path,
+    backup_dir: Path,
+    *,
+    openssl: str | None = None,
+) -> dict[str, Any]:
+    """Verify then apply; raises VerificationError and changes nothing if it fails."""
+    # 1. Trust nothing: verification happens here, not at the caller's word.
+    info = verify_package(package, public_key, openssl=openssl)
+    manifest = load_manifest(package)
+    root = root.resolve()
+    if not root.is_dir():
+        raise VerificationError(f"Thư mục đích không tồn tại: {root}")
+
+    # 2. Check every destination before writing anything.
+    targets: list[tuple[str, Path]] = []
+    for entry in manifest["files"]:
+        rel = str(entry["path"])
+        targets.append((rel, _safe_target(root, rel)))
+
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    state: list[dict[str, Any]] = []
+    applied: list[str] = []
+    for rel, target in targets:
+        source = package / PAYLOAD_DIR / rel
+        backup_path = backup_dir / rel
+        existed = target.is_file()
+        if existed:
+            backup_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(target, backup_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temp = target.with_name(target.name + ".trueos-new")
+        try:
+            shutil.copy2(source, temp)
+            if existed:
+                shutil.copymode(target, temp)
+            os.replace(temp, target)
+        finally:
+            if temp.exists():
+                temp.unlink(missing_ok=True)
+        state.append({"path": rel, "existed": existed})
+        applied.append(rel)
+
+    (backup_dir / BACKUP_STATE).write_text(
+        json.dumps({"version": info["version"], "files": state}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return {"ok": True, "applied": applied, "backup": str(backup_dir), "version": info["version"]}
+
+
+def rollback(backup_dir: Path, root: Path) -> dict[str, Any]:
+    """Undo apply_package(): restore replaced files, delete newly created ones."""
+    state_path = backup_dir / BACKUP_STATE
+    if not state_path.is_file():
+        raise VerificationError(f"Không thấy {BACKUP_STATE} trong {backup_dir}.")
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    root = root.resolve()
+    restored: list[str] = []
+    removed: list[str] = []
+    for entry in state.get("files") or []:
+        rel = str(entry.get("path"))
+        target = _safe_target(root, rel)
+        if entry.get("existed"):
+            source = backup_dir / rel
+            if not source.is_file():
+                raise VerificationError(f"Bản lùi thiếu tệp: {rel}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temp = target.with_name(target.name + ".trueos-old")
+            shutil.copy2(source, temp)
+            os.replace(temp, target)
+            restored.append(rel)
+        elif target.exists():
+            target.unlink()
+            removed.append(rel)
+    return {"ok": True, "restored": restored, "removed": removed}
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Kiểm tra gói cập nhật offline của TrueOS.")
+    parser = argparse.ArgumentParser(description="Kiểm tra / áp dụng gói cập nhật offline của TrueOS.")
     parser.add_argument("package", help="thư mục gói cập nhật")
     parser.add_argument("--pubkey", required=True, help="khoá công khai PEM dùng để kiểm chữ ký")
     parser.add_argument("--json", action="store_true", help="in kết quả dạng JSON")
+    parser.add_argument("--apply", metavar="ROOT", help="áp dụng gói vào thư mục gốc ROOT (đã xác minh)")
+    parser.add_argument("--backup", metavar="DIR", help="thư mục lưu bản lùi (mặc định: <ROOT>.trueos-backup)")
+    parser.add_argument("--rollback", metavar="DIR", help="hoàn tác bằng thư mục bản lùi DIR")
     args = parser.parse_args(argv)
     try:
-        result = verify_package(Path(args.package), Path(args.pubkey))
+        if args.rollback:
+            result = rollback(Path(args.rollback), Path(args.apply or "/"))
+        elif args.apply:
+            root = Path(args.apply)
+            backup = Path(args.backup) if args.backup else root.with_name(root.name + ".trueos-backup")
+            result = apply_package(Path(args.package), root, Path(args.pubkey), backup)
+        else:
+            result = verify_package(Path(args.package), Path(args.pubkey))
     except VerificationError as exc:
         if args.json:
             print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
@@ -175,6 +297,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.json:
         print(json.dumps(result, ensure_ascii=False))
+    elif args.rollback:
+        print(
+            f"Đã hoàn tác: khôi phục {len(result['restored'])} tệp, "
+            f"xoá {len(result['removed'])} tệp mới."
+        )
+    elif args.apply:
+        print(f"Đã áp dụng {len(result['applied'])} tệp (phiên bản {result['version']}).")
     else:
         print(
             f"Gói hợp lệ: phiên bản {result['version']}, "
