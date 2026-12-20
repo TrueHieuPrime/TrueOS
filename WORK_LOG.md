@@ -1162,3 +1162,14 @@ Không cần cài: boot ISO ở **live mode** (`trueos.installer` bỏ), mở br
 - **Lỗi bắt được**: thanh lọc in ra "Tất cảKhối 10" (thiếu dấu phân cách) → đã sửa + thêm test
   khoá lại.
 - iso-builder = **172** (1 skip); `--check` OK. Commit `9c1e5ea`.
+
+
+## Phiên 2026-12-21 (01:00) — Kiểm hồi quy: cài từ ISO mới nhất
+
+- ISO `50654361570` (SHA `c7f8fb11`, chứa cả 41 tính năng + bản vá dấu phân cách) → cài lên đĩa
+  qcow2 **mới**: **thành công**, gate PASS (os-release, initramfs, grub.cfg, fstab, efi-loader).
+- Boot lên desktop: **được** (màn hình đăng nhập/desktop hiện, mở được launcher).
+- **Không** kịp xác nhận Store/`/health` trên ảnh này: lần này trình duyệt mở **trang bắt đầu của nó**
+  (trang tin "Thể mới") thay vì `127.0.0.1:8090`, và gõ URL trong guest dễ bị harness làm rối ký tự.
+- Kết luận: **không có hồi quy ở đường cài đặt** sau ~20 commit; phần store đã được kiểm ở vòng 55/59
+  trên live session cùng mã nguồn.
