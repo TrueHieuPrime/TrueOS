@@ -521,3 +521,17 @@ Chi tiết: nút điều khiển cửa sổ giữ nguyên hình thức chấm ma
 (`position: relative` + `::before`), `background: transparent` cho `.win-btns .win-btn`;
 mobile thêm media query `max-width: 720px` nâng nav/chip/btn/icon lên 40px.
 Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
+
+## Phiên 2026-12-20 (sáng, tiếp 15) — Test hồi quy UI + #7 cảnh báo ổ chưa cài xong
+
+- **Test hồi quy UI** (`iso-builder/tests/test_ui_contract.py`, 13 test): pin thang chữ trong
+  `tokens.css`, các selector "specificity pass" (`.app-card .app-title`, `.sidebar .nav-btn`,
+  `#cartbar .cart-info span`), `:focus-visible` cho `.btn/.chip/.nav-btn/.app-card`, block
+  mobile 40px, nút cửa sổ 28×28 + `::before`, `--on-accent` cho cả 2 theme, màu dock,
+  `prefers-reduced-motion`, hệ màu installer. Tổng `iso-builder/tests` = **38 test**.
+- **#7** (`4a73cd4`): builder sinh `/usr/local/bin/trueos-install-check` + unit oneshot
+  `trueos-install-check.service` (ConditionPathExists=!/etc/trueos-install-complete,
+  Before=display-manager). Thiếu marker trên máy đã cài → in 2 dòng cảnh báo ra console, ghi
+  journal tag `trueos-install`, tạo `/var/lib/trueos/install-incomplete`; **bỏ qua trên live
+  media** (`/run/live`). 7 test (gồm `sh -n` script nhúng và `bash -n` builder, có resolve
+  Git bash trên Windows để không bị skip).
