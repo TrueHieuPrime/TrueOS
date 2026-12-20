@@ -1094,3 +1094,15 @@ build commit=ebc2bacb6167
 - Kiểm: cài 2 app qua API → trang 200, 3 dòng lịch sử, không tràn ngang ở 900px.
 - Test: `test_store_log.py` **9 test** → iso-builder = **158** (1 skip); installer 105; `--check` OK.
   Commit `b1e57c5` (kèm docs kế tiếp).
+
+
+## Phiên 2026-12-20 (khuya, tiếp 53) — Ý tưởng #39: nhóm "Công cụ & báo cáo"
+
+- Sidebar có 8 nút phụ → gom vào **`<details>` gập được** (mặc định đóng), dùng `<summary>`
+  để bàn phím vẫn dùng được. Đo trong Chromium: **1083px khi mở → 900px khi đóng** (bớt 183px).
+- **Hai lỗi thật do audit bắt**:
+  1. `display:flex` trên `<details>` **vô hiệu hoá** cơ chế gập của trình duyệt (7 link vẫn hiện);
+  2. kể cả khi là flex item bình thường, Chrome vẫn render phần thân khi đóng → phải ẩn tường minh
+     bằng `.nav-group:not([open]) > a.nav-btn { display:none }`.
+- Kiểm: đóng **0/7** link hiện, mở **7/7**, 0 lỗi JS.
+- Test: 2 test hợp đồng → iso-builder = **160** (1 skip); installer 105; `--check` OK. Commit `a3f0ae6`.
