@@ -1928,3 +1928,12 @@ a.nav-btn:focus-visible {
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* Chip bật/tắt "Chỉ hiện chưa cài" (idea #34) */
+.chip-action.active,
+.chip.chip-action[aria-pressed="true"] {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}

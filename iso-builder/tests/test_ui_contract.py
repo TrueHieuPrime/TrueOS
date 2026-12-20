@@ -112,6 +112,19 @@ class AccessibilityContractTests(unittest.TestCase):
         self.assertRegex(STORE_SRC, r"\.hero-utils \{\s*display: none;")
         self.assertIn("@media (max-width: 900px)", STORE_SRC)
 
+    def test_hide_installed_filter_exists(self):
+        """Idea #34: on a partly installed machine, show only what is missing."""
+        self.assertIn('id="hideInstalledBtn"', STORE_HTML_SRC)
+        self.assertIn("function toggleHideInstalled", STORE_JS_SRC)
+        self.assertIn("STORE.hideInstalled", STORE_JS_SRC)
+
+    def test_hide_installed_only_affects_the_catalogue(self):
+        block = STORE_JS_SRC.split("function getFiltered", 1)[1][:2200]
+        self.assertIn(
+            "STORE.hideInstalled && STORE.currentView === 'catalog'", block,
+            "the installed view must keep working",
+        )
+
 
 class TokenScaleTests(unittest.TestCase):
     def test_type_scale_is_defined(self):

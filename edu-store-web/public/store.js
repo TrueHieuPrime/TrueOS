@@ -23,6 +23,7 @@ var STORE = {
   typeFilterId: 'all',
   gradeFilterId: 'all',
   freeMb: null,
+  hideInstalled: false,
   isStatic: false,
 };
 
@@ -257,6 +258,18 @@ function appMatchesGrade(app, grade) {
   return grades.indexOf('Tất cả') !== -1 || grades.indexOf(grade) !== -1;
 }
 
+/* Idea #34: on a machine that already has part of the catalogue, hide what is
+   installed so the teacher only sees what is still missing. */
+function toggleHideInstalled() {
+  STORE.hideInstalled = !STORE.hideInstalled;
+  var btn = document.getElementById('hideInstalledBtn');
+  if (btn) {
+    btn.setAttribute('aria-pressed', STORE.hideInstalled ? 'true' : 'false');
+    btn.classList.toggle('active', STORE.hideInstalled);
+  }
+  renderView();
+}
+
 /* ================================================================
    Filtered apps
    ================================================================ */
@@ -281,6 +294,7 @@ function getFiltered() {
     if (STORE.currentView === 'installed' && !STORE.installedMap[app.id]) return false;
     if (fmt !== 'all' && app.install_type !== fmt) return false;
     if (!appMatchesGrade(app, grade)) return false;
+    if (STORE.hideInstalled && STORE.currentView === 'catalog' && STORE.installedMap[app.id]) return false;
     if (q) {
       var hay = foldVi(app.name + ' ' + (app.subject || '') + ' ' + (app.summary || '') + ' ' + (app.package_or_exe || ''));
       if (hay.indexOf(q) === -1) return false;
