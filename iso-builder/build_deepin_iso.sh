@@ -296,10 +296,36 @@ fi
 # Support needs to know which ISO a school machine is running; the health page
 # shows this file. The commit comes from the CI environment, with a local git
 # fallback for manual builds.
+# The remaster runs inside a bare debian:bookworm container: no GITHUB_SHA and
+# no git binary. The mounted checkout still has .git/HEAD, so read it directly.
+_read_git_commit() {
+    local root="$1" head="$1/.git/HEAD" ref value=""
+    [ -f "$head" ] || return 0
+    ref="$(head -n 1 "$head" 2>/dev/null || true)"
+    case "$ref" in
+        "ref: "*)
+            ref="${ref#ref: }"
+            if [ -f "$root/.git/$ref" ]; then
+                value="$(head -n 1 "$root/.git/$ref" 2>/dev/null || true)"
+            elif [ -f "$root/.git/packed-refs" ]; then
+                value="$(awk -v r="$ref" '$2 == r { print $1; exit }' "$root/.git/packed-refs" 2>/dev/null || true)"
+            fi
+            ;;
+        *)
+            value="$ref"
+            ;;
+    esac
+    printf '%s' "${value:0:12}"
+}
+
 _BUILD_COMMIT="${GITHUB_SHA:-}"
 if [ -z "$_BUILD_COMMIT" ] && command -v git >/dev/null 2>&1; then
-    _BUILD_COMMIT="$(git -C "${GITHUB_WORKSPACE:-$PWD}" rev-parse --short HEAD 2>/dev/null || true)"
+    _BUILD_COMMIT="$(git -C "${GITHUB_WORKSPACE:-$PWD}" rev-parse HEAD 2>/dev/null || true)"
 fi
+if [ -z "$_BUILD_COMMIT" ]; then
+    _BUILD_COMMIT="$(_read_git_commit "${GITHUB_WORKSPACE:-$PWD}")"
+fi
+_BUILD_COMMIT="${_BUILD_COMMIT:0:12}"
 mkdir -p "$ROOTFS/etc"
 {
     echo "build_commit=${_BUILD_COMMIT:-unknown}"

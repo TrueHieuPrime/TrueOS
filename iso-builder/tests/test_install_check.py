@@ -13,6 +13,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -123,3 +124,54 @@ class BuildInfoPackagingTests(unittest.TestCase):
         self.assertIn("/etc/trueos-build-info", source)
         self.assertIn("build_commit=", source)
         self.assertIn("GITHUB_SHA", source)
+
+class BuildCommitDetectionTests(unittest.TestCase):
+    """The remaster container has no git and no GITHUB_SHA, so the commit is read
+    from .git/HEAD directly."""
+
+    def _function_text(self) -> str:
+        source = (REPO / "iso-builder" / "build_deepin_iso.sh").read_text(encoding="utf-8")
+        start = source.index("_read_git_commit() {")
+        end = source.index("\n}\n", start) + 3
+        return source[start:end]
+
+    def _run(self, tmp: pathlib.Path) -> str:
+        script = tmp / "probe.sh"
+        script.write_text(self._function_text() + f'\n_read_git_commit "{tmp}"\n', encoding="utf-8")
+        shell = find_shell()
+        if not shell:
+            self.skipTest("no shell available")
+        result = subprocess.run([shell, str(script)], capture_output=True, text=True)
+        return result.stdout.strip()
+
+    def test_symbolic_head_is_resolved(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            (tmp / ".git" / "refs" / "heads").mkdir(parents=True)
+            (tmp / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+            (tmp / ".git" / "refs" / "heads" / "main").write_text(
+                "abcdef1234567890abcdef1234567890abcdef12\n", encoding="utf-8"
+            )
+            self.assertEqual(self._run(tmp), "abcdef123456")
+
+    def test_packed_refs_are_understood(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            (tmp / ".git").mkdir(parents=True)
+            (tmp / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+            (tmp / ".git" / "packed-refs").write_text(
+                "# pack-refs with: peeled\n1234567890abcdef1234567890abcdef12345678 refs/heads/main\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(self._run(tmp), "1234567890ab")
+
+    def test_detached_head_is_used_directly(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            (tmp / ".git").mkdir(parents=True)
+            (tmp / ".git" / "HEAD").write_text("fedcba9876543210fedcba9876543210fedcba98\n", encoding="utf-8")
+            self.assertEqual(self._run(tmp), "fedcba987654")
+
+    def test_missing_repository_yields_nothing(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            self.assertEqual(self._run(pathlib.Path(tmpdir)), "")
