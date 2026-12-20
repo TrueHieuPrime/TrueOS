@@ -726,3 +726,15 @@ dự phòng `os.sysconf()` (syscall, không bị chặn bởi procfs). Commit `a
 
 Bài học: máy ảo TCG + VNC có lúc framebuffer đứng ở menu GRUB (ảnh không đổi dù CPU chạy);
 cần khởi động lại và chọn mục boot.
+
+
+## Phiên 2026-12-20 (chiều, tiếp 29) — Ý tưởng #26: xuất báo cáo sức khoẻ ra file
+
+- `server.py`: `health_report_text(health)` (kết luận + từng mục [Đạt]/[Cần chú ý] + ghi chú
+  "gửi tệp này kèm mô tả hiện tượng"), route `/health/report.txt` trả `text/plain; charset=utf-8`
+  với `Content-Disposition: attachment; filename="trueos-health-YYYYmmdd-HHMM.txt"`, `no-store`.
+- Trang `/health` có link **"Tải báo cáo (.txt)"**.
+- Kiểm trên server thật: 200, đúng content-type/disposition, tiếng Việt UTF-8 nguyên vẹn.
+- Test: `test_store_report.py` **6 test** → iso-builder = **71 test**. Commit `49e2c43`.
+- Ghi nhận (chưa sửa): ở ≤900px sidebar thành thanh cuộn ngang nên các link mới khuất về bên
+  phải — vẫn tới được bằng cuộn, máy trường thật ≥1366px không bị.
