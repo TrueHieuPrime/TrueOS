@@ -335,6 +335,59 @@ HELP_SECTIONS = (
 
 
 # ---------------------------------------------------------------------------
+# Install log page (idea #38): "what was put on this machine, and when?".
+# The state file already keeps the last 25 installs; this page makes them
+# readable (and printable) instead of hiding them in JSON.
+# ---------------------------------------------------------------------------
+
+def log_page(state: dict[str, Any]) -> str:
+    """Newest-first table of recent installs, honest about simulations."""
+    history = [h for h in (state.get("history") or []) if isinstance(h, dict)]
+    rows = []
+    for entry in reversed(history):
+        kind = "Windows .exe" if entry.get("install_type") == "wine_exe" else "Linux APT"
+        result = "Mô phỏng" if entry.get("simulated") else "Đã cài"
+        css = "warn" if entry.get("simulated") else "ok"
+        stamp = str(entry.get("timestamp") or "")[:19].replace("T", " ")
+        rows.append(
+            "<tr>"
+            f'<td class="num">{_html_escape(stamp)}</td>'
+            f'<td>{_html_escape(entry.get("name"))}</td>'
+            f'<td class="num">{_html_escape(entry.get("version"))}</td>'
+            f"<td>{kind}</td>"
+            f'<td class="{css}">{result}</td>'
+            "</tr>"
+        )
+    body = "".join(rows) or '<tr><td colspan="5">Chưa có lần cài nào trên máy này.</td></tr>'
+    return (
+        "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>Nhật ký cài đặt — TrueOS</title><style>"
+        "body{margin:0;background:#ffffff;color:#101418;"
+        "font-family:'Google Sans','Be Vietnam Pro',system-ui,sans-serif;font-size:13px}"
+        ".wrap{max-width:820px;margin:0 auto;padding:32px 28px}"
+        "h1{font-size:22px;margin:0 0 2px}"
+        ".sub{color:#5b6470;margin:0 0 18px}"
+        "table{width:100%;border-collapse:collapse}"
+        "th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eceff2}"
+        "th{font-size:11px;text-transform:uppercase;color:#5b6470}"
+        ".num{font-variant-numeric:tabular-nums;white-space:nowrap}"
+        ".ok{color:#0b7a4b;font-weight:600}.warn{color:#a8620a;font-weight:600}"
+        ".foot{margin-top:22px;color:#5b6470;font-size:11px}"
+        "@media print{.wrap{padding:0}}"
+        "</style></head><body><div class=\"wrap\">"
+        "<h1>Nhật ký cài đặt</h1>"
+        f"<p class=\"sub\">{len(history)} lần gần nhất. Mô phỏng nghĩa là máy chưa thực sự cài gói đó.</p>"
+        "<table><thead><tr><th>Thời điểm</th><th>Phần mềm</th><th>Phiên bản</th>"
+        "<th>Cách cài</th><th>Kết quả</th></tr></thead><tbody>"
+        + body
+        + "</tbody></table>"
+        "<p class=\"foot\">Trang này đọc từ nhật ký cục bộ của kho ứng dụng; không gửi dữ liệu đi đâu.</p>"
+        "</div></body></html>"
+    )
+
+
+# ---------------------------------------------------------------------------
 # Handover sheet (idea #36): one printable page per machine. When a lab changes
 # hands between shifts, "what is on this PC and is it healthy?" should not need
 # a phone call. Same light palette as the catalogue print to save ink.
@@ -1171,6 +1224,15 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if p in ("/log", "/log/"):
+                body = log_page(load_state(paths)).encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if p in ("/selected/report.txt", "/selected/report"):
                 state = load_state(paths)
                 catalog = load_catalog(paths)
@@ -1560,6 +1622,7 @@ def run_self_check() -> int:
                 ("/help", "Trợ giúp"),
                 ("/print", "Danh sách phần mềm"),
                 ("/handover", "Phiếu bàn giao máy TrueOS"),
+                ("/log", "Nhật ký cài đặt"),
             )
 
             def fetch(path: str, timeout: int = 10) -> tuple[str, Any]:
