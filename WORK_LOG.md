@@ -911,3 +911,22 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
 - **Đã bỏ một bản nháp**: cảnh báo RAM >3 GB — dữ liệu `est_ram_mb` chỉ là mức tối đa mỗi app
   (≤340 MB) nên ngưỡng đó không bao giờ chạy; giữ lại sẽ là "tính năng" trang trí.
 - Test: 2 test hợp đồng → iso-builder = **110**; installer 105; `--check` OK. Commit `be35ea1`.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 43) — Ý tưởng #35 (1/2): xác minh gói cập nhật
+
+- `updates/trueos_update_verify.py`: gói = thư mục có `update.json` (version/created/files[path,
+  sha256, size]) + `update.json.sig` + `payload/`.
+  - **Chữ ký**: `openssl dgst -sha256 -verify <pubkey> -signature <sig> update.json`
+    (khoá công khai nằm trong image, khoá riêng không bao giờ).
+  - **Toàn vẹn**: mỗi tệp payload phải khớp sha256 trong manifest (đã được tin sau bước 1).
+  - Manifest được kiểm hình dạng trước: đủ trường, không đường dẫn tuyệt đối/`..`, không trùng,
+    sha256 hợp lệ.
+  - CLI `--pubkey [--json]`, exit 0/1, thông báo tiếng Việt.
+- Test: **9 test** dùng **khoá RSA 2048 thật** (sinh bằng openssl của Git): gói hợp lệ, payload bị
+  sửa, manifest bị sửa, thiếu chữ ký, chữ ký của khoá khác, thiếu tệp, path traversal, thiếu
+  trường, exit code CLI.
+- Thử tay: gói hợp lệ → "Gói hợp lệ: phiên bản 1.1.0, 1 tệp…"; sửa payload → "KHÔNG HỢP LỆ: …
+  sai sha256: notes.txt".
+- iso-builder = **119 test**; installer 105. Commit `5045293`.
+- Chưa làm: **áp dụng gói** (cố ý tách riêng để phần nguy hiểm được xây trên nền đã kiểm).
