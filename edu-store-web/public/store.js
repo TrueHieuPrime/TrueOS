@@ -21,6 +21,7 @@ var STORE = {
   currentView: 'catalog',
   currentSubject: 'Tất cả',
   typeFilterId: 'all',
+  gradeFilterId: 'all',
   isStatic: false,
 };
 
@@ -84,6 +85,7 @@ function init() {
 
 function afterLoad() {
   renderSidebar();
+  renderGradeFilter();
   renderView();
 }
 
@@ -157,6 +159,59 @@ function setTypeFilter(val) {
 }
 
 /* ================================================================
+   Grade filter chips (idea #22)
+   Catalog grades look like "10, 11" or "Tất cả"; the filter offers only the
+   grades that actually exist in the catalog, so it can never be a dead end.
+   ================================================================ */
+
+function gradeList(app) {
+  return String(app.grades || '')
+    .split(',')
+    .map(function (s) { return s.trim(); })
+    .filter(Boolean);
+}
+
+function availableGrades() {
+  var seen = {};
+  STORE.apps.forEach(function (app) {
+    gradeList(app).forEach(function (g) {
+      if (g !== 'Tất cả') seen[g] = true;
+    });
+  });
+  return Object.keys(seen).sort(function (a, b) { return Number(a) - Number(b); });
+}
+
+function renderGradeFilter() {
+  var box = document.getElementById('gradeFilter');
+  if (!box) return;
+  var grades = availableGrades();
+  if (!grades.length) { box.innerHTML = ''; return; }
+  var html = '<button class="chip" type="button" data-value="all" aria-pressed="'
+    + (STORE.gradeFilterId === 'all' ? 'true' : 'false')
+    + '" onclick="setGradeFilter(\'all\')">Mọi khối</button>';
+  grades.forEach(function (g) {
+    html += '<button class="chip" type="button" data-value="' + esc(g) + '" aria-pressed="'
+      + (STORE.gradeFilterId === g ? 'true' : 'false')
+      + '" onclick="setGradeFilter(\'' + escapeQuoted(g) + '\')">Khối ' + esc(g) + '</button>';
+  });
+  box.innerHTML = html;
+}
+
+function setGradeFilter(val) {
+  STORE.gradeFilterId = val;
+  document.querySelectorAll('#gradeFilter .chip').forEach(function (b) {
+    b.setAttribute('aria-pressed', b.dataset.value === val ? 'true' : 'false');
+  });
+  renderView();
+}
+
+function appMatchesGrade(app, grade) {
+  if (grade === 'all') return true;
+  var grades = gradeList(app);
+  return grades.indexOf('Tất cả') !== -1 || grades.indexOf(grade) !== -1;
+}
+
+/* ================================================================
    Filtered apps
    ================================================================ */
 
@@ -172,12 +227,14 @@ function foldVi(s) {
 function getFiltered() {
   var q = foldVi((document.getElementById('searchInput').value || '').trim());
   var fmt = STORE.typeFilterId;
+  var grade = STORE.gradeFilterId;
 
   return STORE.apps.filter(function (app) {
     if (STORE.currentView === 'catalog' && STORE.currentSubject !== 'Tất cả' && app.subject !== STORE.currentSubject) return false;
     if (STORE.currentView === 'selected' && !STORE.selectedSet.has(app.id)) return false;
     if (STORE.currentView === 'installed' && !STORE.installedMap[app.id]) return false;
     if (fmt !== 'all' && app.install_type !== fmt) return false;
+    if (!appMatchesGrade(app, grade)) return false;
     if (q) {
       var hay = foldVi(app.name + ' ' + (app.subject || '') + ' ' + (app.summary || '') + ' ' + (app.package_or_exe || ''));
       if (hay.indexOf(q) === -1) return false;

@@ -21,6 +21,7 @@ STORE = REPO / "edu-store-web" / "public" / "styles" / "store.css"
 PREVIEW = REPO / "desktop-winlike" / "desktop-shell" / "eduos_desktop_preview.html"
 INSTALLER_CSS = REPO / "installer-ui" / "trueos-installer.css"
 STORE_HTML = REPO / "edu-store-web" / "public" / "index.html"
+STORE_JS = REPO / "edu-store-web" / "public" / "store.js"
 
 
 def read(path: pathlib.Path) -> str:
@@ -32,6 +33,32 @@ STORE_SRC = read(STORE)
 PREVIEW_SRC = read(PREVIEW)
 INSTALLER_SRC = read(INSTALLER_CSS)
 STORE_HTML_SRC = read(STORE_HTML)
+STORE_JS_SRC = read(STORE_JS)
+
+
+class GradeFilterContractTests(unittest.TestCase):
+    """Idea #22: filter the catalog by school grade."""
+
+    def test_markup_has_the_filter_group(self):
+        self.assertIn('id="gradeFilter"', STORE_HTML_SRC)
+        self.assertIn('aria-label="Khối lớp"', STORE_HTML_SRC)
+
+    def test_js_exposes_the_filter(self):
+        for name in ("gradeFilterId", "renderGradeFilter", "setGradeFilter", "appMatchesGrade"):
+            self.assertIn(name, STORE_JS_SRC)
+
+    def test_grades_come_from_the_catalog(self):
+        # The chips must never offer a grade the catalog does not contain.
+        self.assertIn("function availableGrades", STORE_JS_SRC)
+        self.assertIn("gradeList(app)", STORE_JS_SRC)
+
+    def test_universal_apps_always_match(self):
+        self.assertIn("grades.indexOf('Tất cả')", STORE_JS_SRC)
+
+    def test_filter_is_applied_in_getFiltered(self):
+        # getFiltered contains an anonymous callback, so bound the slice by size.
+        block = STORE_JS_SRC.split("function getFiltered", 1)[1][:2000]
+        self.assertIn("appMatchesGrade(app, grade)", block)
 
 
 class AccessibilityContractTests(unittest.TestCase):
