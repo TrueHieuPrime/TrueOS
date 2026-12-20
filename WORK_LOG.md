@@ -1025,3 +1025,31 @@ noi dung CU
 
 **Bài học**: để kiểm thứ cần nhiều lệnh trong guest, hãy **đặt sẵn script trên đĩa phụ** — chỉ tốn
 2–3 lệnh ngắn, tránh hoàn toàn lỗi đảo ký tự của harness.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 49) — #32 kiểm đầy đủ trên máy thật ✓
+
+Dùng đúng cách vừa học (script đặt sẵn trên đĩa FAT ảo):
+
+1. Boot installer từ ISO `50633625004` với đĩa đã cài → chọn **"Chỉ xoá dữ liệu người dùng"** →
+   gõ `RESET /dev/vda` → kết quả: **"Đã xoá dữ liệu của 1 tài khoản (26 mục). Hệ thống và phần mềm
+   đã cài vẫn nguyên; học sinh có thể đăng nhập lại."** ⇒ câu chữ mới (vòng 45) hiển thị đúng.
+2. Boot lại máy, chạy `check.sh` từ đĩa phụ:
+
+```
+=== thu muc home ===
+.bash_logout .bashrc .cache .config Desktop Documents Downloads ... .profile ...
+=== cac tep skel ===
+CO .bashrc
+CO .profile
+=== thu muc du lieu ===
+CO Documents: 0 muc
+=== he thong ===
+active
+build commit=ebc2bacb6167
+```
+
+⇒ **Skel được khôi phục** (`.bashrc`, `.profile` có lại sau khi bị xoá), **dữ liệu người dùng đã mất**
+(Documents rỗng), **hệ thống + store vẫn nguyên**, build info còn.
+
+**Bài học lặp lại**: đĩa phụ + script đặt sẵn là cách kiểm đáng tin nhất trong môi trường này.
