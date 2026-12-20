@@ -789,3 +789,27 @@ cần khởi động lại và chọn mục boot.
   `build_date=2026-12-20T10:54:11Z`, `channel=stable` ✓ (ISO SHA `0f27a8c1`).
 - Test: 5 test mới (4 cho bộ đọc .git + 1 cho wiring `WORK_DIR`) → iso-builder = **83 test**.
 - Còn mở: xác nhận uptime/RAM hiển thị số trên `/health` trong guest (cần một lần cài).
+
+
+## Phiên 2026-12-20 (tối, tiếp 34) — /health ĐẠT TRÊN MÁY THẬT (đóng điểm mở cuối)
+
+Cài ISO `50613441551` (SHA `0f27a8c1`) lên đĩa mới, boot, mở `/health` **ngay** — lần này
+dùng **nút "Kiểm tra hệ thống" trong hero** (tính năng #27) thay cho thanh địa chỉ (thao tác
+đó trước đây làm browser chết). Kết quả trong WebKit:
+
+```
+Máy đang hoạt động bình thường.      (0 mục cần chú ý)
+Nhân (kernel)        6.6.84-amd64-desktop-hwe   Đạt
+Thời gian đã chạy    3 phút                     Đạt   ← CLOCK_BOOTTIME hoạt động trong sandbox
+Bộ nhớ RAM           3.8 GB, đang dùng …        Đạt   ← sysconf fallback hoạt động
+Dung lượng trống     17.2 GB / 30 GB            Đạt
+TrueOS Store         active                     Đạt
+Màn hình đăng nhập   …                          Đạt
+Bản cài đặt          cài hoàn tất               Đạt
+Bản dựng (ISO)       73a43cf7c51f, 2026-12-20   Đạt   ← #28 có commit thật
+```
+
+Chân trang cũng có **"Tải báo cáo (.txt)"** (#26) ✓.
+
+⇒ Đóng cùng lúc: #19 (trang health + bản vá `ProcSubset`), #26 (link báo cáo), #27 (nút hero
+dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cần kiểm bằng mắt.**
