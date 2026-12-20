@@ -535,3 +535,18 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
   journal tag `trueos-install`, tạo `/var/lib/trueos/install-incomplete`; **bỏ qua trên live
   media** (`/run/live`). 7 test (gồm `sh -n` script nhúng và `bash -n` builder, có resolve
   Git bash trên Windows để không bị skip).
+
+## Phiên 2026-12-20 (sáng, tiếp 16) — #10 cài lại giữ /home
+
+- UI: mục "3. Tùy chọn" có 2 lựa chọn — *Xoá toàn bộ ổ đĩa và cài mới* (mặc định) và
+  *Giữ dữ liệu: chỉ cài lại hệ thống, giữ nguyên /home*. Nhãn mục 4, placeholder và nút cài
+  đổi theo lựa chọn (xác nhận `REINSTALL /dev/...` thay vì `ERASE /dev/...`), ô xác nhận tự xoá.
+- Helper: `keep_data` trong request; nhánh giữ dữ liệu **không** `sgdisk`, **không** `mkfs.ext4`;
+  chỉ tạo lại ESP; rsync thêm `--exclude=/home/` (rsync không xoá đường dẫn bị loại trừ nên
+  `/home` sống sót trong khi mọi thư mục hệ thống được thay bằng ảnh).
+- Hàm thuần để test: `copy_excludes(keep_data)`, `keep_data_problem(root)` (từ chối khi
+  không phải TrueOS hoặc không có /home). Xác nhận phụ thuộc chế độ.
+- Test: **71 test PASS**, gồm một test luồng đầy đủ (mock) khẳng định không `sgdisk`,
+  không `mkfs.ext4`, có `mkfs.vfat`, rsync có `--exclude=/home/`, marker vẫn được ghi và
+  file trong `/home` còn nguyên.
+- **Chưa kiểm trên máy thật** — cần một lần cài + cài lại thật (dự kiến ~70 phút).
