@@ -67,6 +67,7 @@ body[data-theme="dark"] {
   /* ---- Floating Selection Bar ---- */
   --tray: #2a2d34;
   --on-tray: #f3f5f8;
+  --tray-soft: #b9c1cd;
 
   /* ---- Deepin 23 Shape & Elevation ---- */
   --r-sm: 10px;
@@ -97,13 +98,15 @@ body[data-theme="light"] {
   --ink-soft: #5c6370;
   --ink-faint: #8b92a0;
 
-  --accent: #0081ff;
-  --accent-hover: #006ee0;
-  --accent-pressed: #005ec4;
-  --accent-soft: #e6f2ff;
+  /* Light mode dùng xanh đậm hơn để chữ trắng đạt AA (5.4:1) và chữ accent
+     trên nền accent-soft cũng đạt AA; #0081ff gốc chỉ đạt 3.76:1 với chữ trắng. */
+  --accent: #0060c9;
+  --accent-hover: #0052ad;
+  --accent-pressed: #00448f;
+  --accent-soft: #e6f0fb;
   --on-accent: #ffffff;
 
-  --ok: #18a058;
+  --ok: #0f7a41;
   --ok-soft: #e6f6ed;
   --warn: #c77c00;
   --warn-soft: #fef3dc;
@@ -119,6 +122,8 @@ body[data-theme="light"] {
 
   --tray: #202226;
   --on-tray: #f3f5f8;
+  /* Thanh giỏ luôn tối ở cả hai theme, nên chữ phụ của nó có token riêng. */
+  --tray-soft: #b9c1cd;
 
   --shadow-1: 0 1px 4px rgba(27, 30, 36, 0.06);
   --shadow-2: 0 8px 22px rgba(27, 30, 36, 0.10);

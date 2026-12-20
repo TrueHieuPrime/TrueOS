@@ -42,6 +42,8 @@ body[data-theme="dark"] {
   --muted: #9ca3b0;
   --accent: #2ca7f8;
   --accent-soft: rgba(44, 167, 248, 0.16);
+  /* Chữ trên nền accent ở dark phải tối: trắng trên #2ca7f8 chỉ 2.2:1 */
+  --on-accent: #04121f;
   --dock: #1c1e23;
   --dock-border: #323642;
   --tile: #262a31;
@@ -65,9 +67,10 @@ body[data-theme="light"] {
   --titlebar: #f6f7fa;
   --border: #dfe3eb;
   --ink: #1a1d23;
-  --muted: #6b7280;
-  --accent: #0081ff;
-  --accent-soft: rgba(0, 129, 255, 0.12);
+  --muted: #57606d;
+  --accent: #0060c9;
+  --accent-soft: rgba(0, 96, 201, 0.14);
+  --on-accent: #ffffff;
   --dock: #ffffff;
   --dock-border: #dfe3eb;
   --tile: #f1f3f8;
@@ -254,7 +257,7 @@ body[data-theme="light"] .shortcut span { text-shadow: 0 1px 2px rgba(255, 255, 
   padding-right: 28px;
 }
 .ide-toolbar select option { background: var(--window); color: var(--ink); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
 .btn.primary:hover { filter: brightness(1.1); }
 .btn.danger { color: var(--err); }
 .ide-editor-wrap { display: flex; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--code-bg); min-height: 260px; }
@@ -804,8 +807,10 @@ pre.code-block {
   font-size: var(--fs-xs);
 }
 
-.dock .dock-item {
+#dock .dock-item {
   border-radius: 11px;
+  /* Icon là <img>, nhưng nếu sau này có nhãn chữ thì đừng để màu mặc định đen */
+  color: var(--ink);
 }
 
 /* Nhãn dữ liệu trong bảng tuần hoàn: giữ nhỏ nhưng thống nhất 13/7 */

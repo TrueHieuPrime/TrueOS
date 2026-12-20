@@ -1775,3 +1775,10 @@ a.nav-btn:focus-visible {
 .sidebar .count-pill {
   font-size: var(--fs-2xs);
 }
+
+/* Chữ phụ trên thanh giỏ (nền tối ở cả hai theme) dùng token riêng, không dùng
+   --ink-faint của light mode (2.64:1 — không đạt). */
+#cartbar .cart-info span,
+#cartbar .cart-info {
+  color: var(--tray-soft);
+}
