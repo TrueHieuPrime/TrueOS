@@ -71,6 +71,50 @@ def _service_state(name: str) -> str:
     return (result.stdout or result.stderr or "").strip() or "không đọc được"
 
 
+def _uptime_seconds() -> float | None:
+    """Seconds since boot, readable even when /proc is restricted.
+
+    The store service runs with ProcSubset=pid, which hides /proc/uptime and
+    /proc/meminfo; CLOCK_BOOTTIME is a syscall and keeps working there.
+    """
+    clock = getattr(time, "CLOCK_BOOTTIME", None)
+    if clock is not None:
+        try:
+            return time.clock_gettime(clock)
+        except OSError:
+            pass
+    line = _read_text("/proc/uptime").split()
+    if line:
+        try:
+            return float(line[0])
+        except ValueError:
+            return None
+    return None
+
+
+def _memory_usage() -> tuple[int, int] | None:
+    """(total_kb, available_kb) using /proc when readable, sysconf as fallback."""
+    meminfo: dict[str, int] = {}
+    for line in _read_text("/proc/meminfo").splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1].isdigit():
+            meminfo[parts[0].rstrip(":")] = int(parts[1])
+    total_kb = meminfo.get("MemTotal", 0)
+    if total_kb:
+        return total_kb, meminfo.get("MemAvailable", meminfo.get("MemFree", 0))
+    # Fallback: sysconf reads the same numbers through sysinfo(2), which the
+    # service sandbox does not restrict.
+    try:
+        page = os.sysconf("SC_PAGE_SIZE")
+        total = os.sysconf("SC_PHYS_PAGES") * page // 1024
+        available = os.sysconf("SC_AVPHYS_PAGES") * page // 1024
+    except (AttributeError, ValueError, OSError):
+        return None
+    if total <= 0:
+        return None
+    return total, available
+
+
 def system_health() -> dict[str, Any]:
     """Snapshot of the machine: kernel, uptime, RAM, disk, services, install state."""
     checks: list[dict[str, Any]] = []
@@ -81,23 +125,17 @@ def system_health() -> dict[str, Any]:
     kernel = os.uname().release if hasattr(os, "uname") else ""
     add("kernel", "Nhân (kernel)", kernel or "không đọc được", ok=bool(kernel))
 
-    uptime_line = _read_text("/proc/uptime").split()
-    if uptime_line:
-        try:
-            add("uptime", "Thời gian đã chạy", _format_uptime(float(uptime_line[0])))
-        except ValueError:
-            add("uptime", "Thời gian đã chạy", "không đọc được", ok=False)
-    else:
+    uptime = _uptime_seconds()
+    if uptime is None:
         add("uptime", "Thời gian đã chạy", "không đọc được", ok=False)
+    else:
+        add("uptime", "Thời gian đã chạy", _format_uptime(uptime))
 
-    meminfo = {}
-    for line in _read_text("/proc/meminfo").splitlines():
-        parts = line.split()
-        if len(parts) >= 2 and parts[1].isdigit():
-            meminfo[parts[0].rstrip(":")] = int(parts[1])  # kB
-    total_kb = meminfo.get("MemTotal", 0)
-    available_kb = meminfo.get("MemAvailable", meminfo.get("MemFree", 0))
-    if total_kb:
+    memory = _memory_usage()
+    if memory is None:
+        add("memory", "Bộ nhớ RAM", "không đọc được", ok=False)
+    else:
+        total_kb, available_kb = memory
         used_pct = round(100 * (total_kb - available_kb) / total_kb)
         add(
             "memory",
@@ -105,8 +143,6 @@ def system_health() -> dict[str, Any]:
             f"{round(total_kb / 1048576, 1)} GB, đang dùng {used_pct}%",
             ok=used_pct < 92,
         )
-    else:
-        add("memory", "Bộ nhớ RAM", "không đọc được", ok=False)
 
     try:
         usage = shutil.disk_usage("/")
