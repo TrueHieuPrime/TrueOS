@@ -357,3 +357,19 @@ class LogExportTests(unittest.TestCase):
             written = logic.save_log_anywhere(log, home, [], now=0)
             self.assertEqual(written.parent, home)
             self.assertTrue(written.name.startswith("trueos-install-"))
+
+class CompletionMessageTests(unittest.TestCase):
+    def test_install_message_mentions_the_checks(self):
+        message = logic.completion_message({"ok": True, "verified": ["os-release", "grub.cfg"], "warnings": []})
+        self.assertIn("Cài đặt hoàn tất", message)
+        self.assertIn("os-release, grub.cfg", message)
+
+    def test_reset_message_is_not_an_install_message(self):
+        message = logic.completion_message({"ok": True, "mode": "reset-data", "users": 2, "entries": 37})
+        self.assertIn("Đã xoá dữ liệu của 2 tài khoản (37 mục)", message)
+        self.assertIn("Hệ thống và phần mềm", message)
+        self.assertNotIn("Cài đặt hoàn tất", message)
+
+    def test_warnings_are_appended(self):
+        message = logic.completion_message({"ok": True, "verified": [], "warnings": ["thiếu autologin"]})
+        self.assertIn("Lưu ý: thiếu autologin", message)

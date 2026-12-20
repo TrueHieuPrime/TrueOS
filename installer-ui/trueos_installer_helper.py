@@ -538,6 +538,7 @@ def reset_home_contents(root: Path) -> dict[str, int]:
         raise ValueError(
             "Bản cài này không có /home nên không có dữ liệu người dùng để xoá."
         )
+    skel = root / "etc/skel"
     users = 0
     entries = 0
     for user_dir in sorted(home.iterdir()):
@@ -556,6 +557,25 @@ def reset_home_contents(root: Path) -> dict[str, int]:
                     f"Không xoá được {child} ({exc.strerror or exc}). "
                     "Hãy kiểm tra ổ đĩa rồi thử lại."
                 ) from exc
+        # Give the account its shell defaults back (.bashrc, .profile, ...),
+        # exactly like `useradd -m` would on a fresh install.
+        if skel.is_dir():
+            try:
+                info = user_dir.stat()
+            except OSError:
+                continue
+            for entry in sorted(skel.iterdir()):
+                target = user_dir / entry.name
+                try:
+                    if entry.is_dir() and not entry.is_symlink():
+                        shutil.copytree(entry, target, symlinks=True, dirs_exist_ok=True)
+                        for copied in [target, *target.rglob("*")]:
+                            os.chown(copied, info.st_uid, info.st_gid)
+                    else:
+                        shutil.copy2(entry, target, follow_symlinks=False)
+                        os.chown(target, info.st_uid, info.st_gid, follow_symlinks=False)
+                except (OSError, NotImplementedError, AttributeError):
+                    continue
     return {"users": users, "entries": entries}
 
 

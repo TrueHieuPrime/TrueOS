@@ -904,3 +904,33 @@ class ResetUserDataTests(unittest.TestCase):
             self.assertEqual(list((home / "minhanh").iterdir()), [])
             self.assertTrue((target / "etc/os-release").is_file(), "the system stays")
             self.assertTrue(any(e.get("stage") == "cleanup" for e in events))
+
+class ResetSkeletonTests(unittest.TestCase):
+    """After wiping, the account gets its shell defaults back from /etc/skel."""
+
+    def test_skel_is_restored_into_each_home(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = pathlib.Path(tmpdir)
+            (root / "etc/skel/.config").mkdir(parents=True)
+            (root / "etc/skel/.bashrc").write_text("# bashrc\n", encoding="utf-8")
+            (root / "etc/skel/.config/user.conf").write_text("x", encoding="utf-8")
+            home = root / "home/minhanh"
+            home.mkdir(parents=True)
+            (home / "Documents").mkdir()
+            (home / "Documents/baitap.txt").write_text("bai tap", encoding="utf-8")
+
+            helper.reset_home_contents(root)
+
+            self.assertFalse((home / "Documents").exists(), "student files must be gone")
+            self.assertTrue((home / ".bashrc").is_file(), "shell defaults must be restored")
+            self.assertTrue((home / ".config/user.conf").is_file())
+
+    def test_missing_skel_still_wipes(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = pathlib.Path(tmpdir)
+            home = root / "home/minhanh"
+            home.mkdir(parents=True)
+            (home / "x.txt").write_text("x", encoding="utf-8")
+            summary = helper.reset_home_contents(root)
+            self.assertEqual(summary["users"], 1)
+            self.assertEqual(list(home.iterdir()), [])

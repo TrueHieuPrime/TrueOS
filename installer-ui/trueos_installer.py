@@ -22,6 +22,7 @@ from installer_ui_logic import (
     INSTALLER_LOG_PATH as LOGIC_LOG_PATH,
     InstallerClient,
     ProgressTracker,
+    completion_message,
     failure_message,
     save_log_anywhere,
 )
@@ -348,11 +349,7 @@ class InstallerWindow(Gtk.Window):
 
     def finish(self, result: dict[str, Any], exc: BaseException | None = None, stage: str | None = None) -> bool:
         if result.get("ok"):
-            verified = result.get("verified") or []
-            detail = f" Đã kiểm tra: {', '.join(verified)}." if verified else ""
-            warnings = result.get("warnings") or []
-            warn = (" Lưu ý: " + "; ".join(warnings) + ".") if warnings else ""
-            self.set_status("Cài đặt hoàn tất. Bạn có thể khởi động lại máy." + detail + warn, 1.0)
+            self.set_status(completion_message(result), 1.0)
             self._finished = True
             self.install_button.set_sensitive(True)
             self.install_button.set_label("Khởi động lại máy")

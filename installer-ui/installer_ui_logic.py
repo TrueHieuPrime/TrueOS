@@ -254,6 +254,22 @@ def failure_message(exc: BaseException, *, stage: str | None = None, keep_data: 
     return head + tail
 
 
+def completion_message(result: dict[str, Any]) -> str:
+    """Success text for each mode — a reset is not an installation."""
+    if str(result.get("mode") or "") == "reset-data":
+        users = int(result.get("users") or 0)
+        entries = int(result.get("entries") or 0)
+        return (
+            f"Đã xoá dữ liệu của {users} tài khoản ({entries} mục). "
+            "Hệ thống và phần mềm đã cài vẫn nguyên; học sinh có thể đăng nhập lại."
+        )
+    verified = result.get("verified") or []
+    detail = f" Đã kiểm tra: {', '.join(verified)}." if verified else ""
+    warnings = result.get("warnings") or []
+    warn = (" Lưu ý: " + "; ".join(warnings) + ".") if warnings else ""
+    return "Cài đặt hoàn tất. Bạn có thể khởi động lại máy." + detail + warn
+
+
 class ProgressTracker:
     """Tracks the current stage so failures can name the step that broke."""
 
