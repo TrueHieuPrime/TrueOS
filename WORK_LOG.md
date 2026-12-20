@@ -1216,3 +1216,15 @@ ISO `50662227663` (SHA `655e6d41`) → trích squashfs:
 
 Cách kiểm này (trích từ ISO + chạy thẳng script) rẻ hơn một lần cài mà vẫn chứng minh được
 "đóng gói đúng và mã chạy được".
+
+
+## Phiên 2026-12-21 (01:50) — Ý tưởng #43: `trueos-report`
+
+- `tools/trueos_report.py` → `/usr/local/bin/trueos-report`:
+  `--out DIR` ghi `trueos-report-<host>-<YYYYmmdd-HHMM>.txt` cho từng máy;
+  `--summarize DIR` in bảng MÁY / BẢN DỰNG / KẾT LUẬN / ĐÃ CÀI + tổng số máy.
+- Dữ liệu lấy từ **API của store** (`/api/health`, `/api/catalog`) — không có bản sao thứ hai của
+  logic sức khoẻ để lệch nhau.
+- Tên tệp an toàn cho mọi hệ tệp; bỏ qua tệp lạ/không đọc được.
+- Chạy thật: tạo `trueos-report-windows-hk-vt-20261220-1842.txt` (1011 B) + bảng tổng hợp 1 máy.
+- Test: `test_report_tool.py` **9 test** → iso-builder = **193** (1 skip); installer 105.
