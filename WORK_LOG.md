@@ -961,3 +961,18 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
 - Lỗi bắt được khi test: tệp trạng thái là **JSON** nhưng tôi đọc bằng parser `key=value` → đã sửa.
 - Test: **+6** (3 state/health, 1 packaging, 2 state-in-root) → iso-builder = **132** (1 skip);
   installer 105; `--check` OK. Commit `ebc2bac`.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 46) — #35 trên máy thật: một phần, và một giới hạn
+
+- Build `50633625004` **thất bại ở bước upload** (GitHub trả 404 khi đăng `part.02`); ISO đã tạo xong,
+  chỉ upload lỗi. `gh run rerun --failed` → **thành công** (SHA `fe6f58cb`).
+- Cài lên đĩa mới: **cài đặt thành công**, boot bình thường.
+- Kiểm trong guest: `which trueos-update` → **`/usr/local/bin/trueos-update`** ⇒ công cụ **có trong image**.
+- **KHÔNG kiểm được** phần áp dụng gói: harness gõ phím trong terminal guest bị **đảo/trộn ký tự**
+  (quan sát hai lần: `wget`→`waet`, `10.0.2.2`→`10. o. 2.2`, `pkg`→`Dka`), nên các lệnh `wget`/`sudo`
+  không chạy đúng. Đây là giới hạn của công cụ điều khiển, không phải lỗi của OS.
+- **Bài học**: trên máy thật, ưu tiên kiểm bằng **click** (nút hero, link trong trang) hoặc **kịch bản
+  đặt sẵn** (script trên media) thay vì gõ lệnh dài trong terminal.
+- Trạng thái #35: logic + test đầy đủ (16 test khoá thật), công cụ đã đóng gói vào image; phần chạy
+  end-to-end trong VM còn nợ.
