@@ -24,7 +24,7 @@ import tempfile
 import threading
 import time
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 import urllib.error
 import urllib.request
 import webbrowser
@@ -557,19 +557,50 @@ def _html_escape(value: Any) -> str:
 
 
 def print_page(catalog: dict[str, Any]) -> str:
-    """A printable inventory of the catalogue, grouped by subject."""
-    apps = [a for a in (catalog.get("apps") or []) if isinstance(a, dict)]
+    """A printable inventory of the catalogue, grouped by subject.
+
+    Ideas #25/#40: the wall sheet can be narrowed to one grade or one subject,
+    because a lab usually needs "what does grade 11 install?" rather than all 16.
+    """
+    return print_page_filtered(catalog, grade=None, subject=None)
+
+
+def app_matches_grade_value(app: dict[str, Any], grade: str) -> bool:
+    """True when an app serves that grade ("Tất cả" serves every grade)."""
+    raw = str(app.get("grades") or "")
+    lowered = raw.lower()
+    if "tất cả" in lowered or "tat ca" in lowered:
+        return True
+    parts = [p.strip() for p in raw.replace(";", ",").split(",") if p.strip()]
+    return grade in parts
+
+
+def print_page_filtered(
+    catalog: dict[str, Any], *, grade: str | None = None, subject: str | None = None
+) -> str:
+    """Printable inventory, optionally narrowed to one grade or subject."""
+    everything = [a for a in (catalog.get("apps") or []) if isinstance(a, dict)]
+    apps = everything
+    if grade and grade != "all":
+        apps = [a for a in apps if app_matches_grade_value(a, grade)]
+    if subject:
+        apps = [a for a in apps if str(a.get("subject") or "") == subject]
+    if not apps:
+        apps = []
     grouped: dict[str, list[dict[str, Any]]] = {}
     for app in apps:
-        subject = str(app.get("subject") or "Khác")
-        grouped.setdefault(subject, []).append(app)
+        # Not "subject": that would overwrite the filter argument (bug caught by
+        # the print tests — the heading showed the last subject instead of the
+        # requested filter).
+        subject_name = str(app.get("subject") or "Khác")
+        grouped.setdefault(subject_name, []).append(app)
     total_mb = sum(int(app.get("size_mb") or 0) for app in apps)
     hardware = str(catalog.get("target_hardware") or "")
 
     sections = []
-    for subject in sorted(grouped):
+    for subject_name in sorted(grouped):
         rows = []
-        for app in sorted(grouped[subject], key=lambda a: str(a.get("name") or "")):
+        for app in sorted(grouped[subject_name], key=lambda a: str(a.get("name") or "")):
             install_type = "Windows .exe" if app.get("install_type") == "wine_exe" else "Linux APT"
             rows.append(
                 "<tr>"
@@ -580,7 +611,7 @@ def print_page(catalog: dict[str, Any]) -> str:
                 "</tr>"
             )
         sections.append(
-            f"<h2>{_html_escape(subject)}</h2>"
+            f"<h2>{_html_escape(subject_name)}</h2>"
             '<table><thead><tr><th>Phần mềm</th><th>Khối</th><th>Dung lượng</th>'
             "<th>Định dạng</th></tr></thead><tbody>"
             + "".join(rows)
@@ -605,9 +636,17 @@ def print_page(catalog: dict[str, Any]) -> str:
         "@media print{@page{margin:12mm}.no-print{display:none}"
         "h2{break-after:avoid}tr{break-inside:avoid}}"
         "</style></head><body><div class=\"wrap\">"
-        "<h1>Danh sách phần mềm học tập TrueOS</h1>"
+        f"<h1>Danh sách phần mềm học tập TrueOS{(' — khối ' + _html_escape(grade)) if grade and grade != 'all' else ''}"
+        f"{(' — ' + _html_escape(subject)) if subject else ''}</h1>"
         f"<p class=\"sub\">{len(apps)} phần mềm · tổng dung lượng khoảng {total_mb} MB"
         + (f" · { _html_escape(hardware)}" if hardware else "")
+        + "</p>"
+        # Filter bar: only on screen, never on paper.
+        + '<p class="sub no-print">In theo: '
+        + '<a href="/print">Tất cả</a>'
+        + " · ".join(
+            f'<a href="/print?grade={g}">Khối {g}</a>' for g in ("10", "11", "12")
+        )
         + "</p>"
         + "".join(sections)
         + "<p class=\"foot\">Danh sách lấy từ kho ứng dụng cục bộ trên máy này, "
@@ -1201,7 +1240,14 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                 self.wfile.write(body)
                 return
             if p in ("/print", "/print/"):
-                body = print_page(load_catalog(paths)).encode("utf-8")
+                query = parse_qs(urlparse(self.path).query)
+                grade = (query.get("grade") or [""])[0].strip() or None
+                subject = (query.get("subject") or [""])[0].strip() or None
+                if grade and grade not in ("all", "10", "11", "12"):
+                    grade = None
+                body = print_page_filtered(
+                    load_catalog(paths), grade=grade, subject=subject
+                ).encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
