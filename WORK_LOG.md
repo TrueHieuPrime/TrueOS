@@ -705,3 +705,24 @@ enderGradeFilter(),
 - **Sự cố tự gây ra**: patch thêm `print_page` đã cắt mất câu `return` của `health_page`
   (3 test đỏ) và tôi **đã commit trước khi chạy test**. Đã phát hiện, khôi phục nguyên văn,
   kiểm lại 65/65 và commit bản vá `2a0fd53`. Bài học: chạy test TRƯỚC khi commit.
+
+
+## Phiên 2026-12-20 (chiều, tiếp 28) — Kiểm trên máy thật: #19, #23, #24, #25
+
+Cài ISO `50595632233` (SHA `f77d77fe`) lên đĩa mới, boot và kiểm **trong WebKit**:
+
+- **#24 SMART**: hiện đúng dòng "… đĩa hoặc trình điều khiển **không hỗ trợ SMART**"
+  ngay dưới ô chọn ổ — tính năng chạy thật, báo trung thực trên virtio.
+- **#22/#23**: chip "Mọi khối / Khối 10 / Khối 11 / Khối 12" và nút "Chọn cả khối" hiển thị.
+- **#19 `/health`**: render đúng — kernel **6.6.84-amd64-desktop-hwe**, `trueos-store` **active**,
+  dung lượng ổ, dấu cài đặt "Đạt". **Nhưng** "Thời gian đã chạy" và "Bộ nhớ RAM" báo
+  "không đọc được" vì service có `ProcSubset=pid` (ẩn `/proc/uptime`, `/proc/meminfo`).
+- **#25 `/print`**: render đủ 16 phần mềm, 5 môn, dòng tổng "16 phần mềm · ~1539 MB · Intel i3-7100…".
+- **Phát hiện phụ**: ở 800×600 sidebar bị ẩn nên các link mới không thấy (máy trường thật
+  ≥1366×768 vẫn thấy) — ghi nhận để cải thiện sau.
+
+**Sửa ngay**: `_uptime_seconds()` dùng `CLOCK_BOOTTIME`; `_memory_usage()` ưu tiên `/proc`,
+dự phòng `os.sysconf()` (syscall, không bị chặn bởi procfs). Commit `a8fc08d`. 65 + 95 test PASS.
+
+Bài học: máy ảo TCG + VNC có lúc framebuffer đứng ở menu GRUB (ảnh không đổi dù CPU chạy);
+cần khởi động lại và chọn mục boot.
