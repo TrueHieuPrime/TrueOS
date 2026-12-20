@@ -125,6 +125,19 @@ class AccessibilityContractTests(unittest.TestCase):
             "the installed view must keep working",
         )
 
+    def test_utility_pages_live_in_a_collapsible_group(self):
+        """The sidebar grew to nine items; the secondary pages fold away."""
+        self.assertIn('id="toolsGroup"', STORE_HTML_SRC)
+        self.assertIn("Công cụ &amp; báo cáo", STORE_HTML_SRC)
+        group = STORE_HTML_SRC.split('id="toolsGroup"', 1)[1].split("</details>", 1)[0]
+        for href in ("/health", "/print", "/log", "/handover", "/help"):
+            self.assertIn(f'href="{href}"', group)
+
+    def test_closed_group_is_actually_hidden(self):
+        """Chrome keeps a <details> body visible when it is a flex item, so the
+        stylesheet hides the children explicitly (caught by the browser audit)."""
+        self.assertIn(".nav-group:not([open]) > a.nav-btn", STORE_SRC)
+
 
 class TokenScaleTests(unittest.TestCase):
     def test_type_scale_is_defined(self):

@@ -1937,3 +1937,39 @@ a.nav-btn:focus-visible {
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+
+/* Sidebar gọn lại: các trang phụ nằm trong một nhóm gập được (idea #39) */
+/* Không đặt display trên <details>: trình duyệt tự ẩn nội dung khi đóng bằng
+   cơ chế riêng, và display:flex vô hiệu hoá nó (chính lỗi audit bắt được). */
+
+.nav-group-toggle {
+  list-style: none;
+  cursor: pointer;
+}
+
+.nav-group-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.nav-group-toggle::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--text-muted, #8a919e);
+  font-size: var(--fs-xs);
+}
+
+.nav-group[open] > .nav-group-toggle::after {
+  content: "▴";
+}
+
+.nav-group > a.nav-btn {
+  padding-left: 22px;
+}
+
+/* Chrome không thu gọn <details> khi nó là flex item trong sidebar, nên ẩn
+   tường minh — audit phát hiện 7 link vẫn hiện khi nhóm đang đóng. */
+.nav-group:not([open]) > a.nav-btn,
+.nav-group:not([open]) > input {
+  display: none;
+}
