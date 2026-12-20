@@ -1142,3 +1142,11 @@ Không cần cài: boot ISO ở **live mode** (`trueos.installer` bỏ), mở br
 - Kiểm trong Chromium (tạm dời `state.json`): trống → **hiện, 3 bước**; có lịch sử → **ẩn**;
   bấm × → ẩn + lưu; reload → vẫn ẩn. 0 lỗi JS. OCR xác nhận đúng nội dung 3 bước.
 - Test: 3 test hợp đồng → iso-builder = **172** (1 skip); installer 105; `--check` OK. Commit `f4d0e2b`.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 57) — Tài liệu bàn giao FEATURES.md
+
+- Sinh `FEATURES.md` từ nhật ký ý tưởng: **41 tính năng**, nhóm theo Cài đặt / Kho ứng dụng /
+  Vận hành & hỗ trợ, kèm **bảng bằng chứng trên máy thật** và **giới hạn đã biết**.
+- README trỏ tới `FEATURES.md` ngay trước phần "Cấu trúc thư mục".
+- Toàn bộ test vẫn xanh: 172 (iso-builder, 1 skip) + 105 (installer); `--check` OK. Commit `ececbe2`.
