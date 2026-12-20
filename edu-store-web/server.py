@@ -334,6 +334,92 @@ HELP_SECTIONS = (
 )
 
 
+# ---------------------------------------------------------------------------
+# Handover sheet (idea #36): one printable page per machine. When a lab changes
+# hands between shifts, "what is on this PC and is it healthy?" should not need
+# a phone call. Same light palette as the catalogue print to save ink.
+# ---------------------------------------------------------------------------
+
+def handover_page(health: dict[str, Any], state: dict[str, Any], catalog: dict[str, Any]) -> str:
+    """Printable summary: identity, build, last update, health, installed apps."""
+    build = parse_build_info(_read_text(str(BUILD_INFO)))
+    try:
+        last = json.loads(_read_text(str(LAST_UPDATE)) or "{}")
+        if not isinstance(last, dict):
+            last = {}
+    except json.JSONDecodeError:
+        last = {}
+    commit = str(build.get("build_commit") or "")[:12]
+    built = str(build.get("build_date") or "")[:10]
+    names = {
+        str(a.get("id")): str(a.get("name"))
+        for a in (catalog.get("apps") or [])
+        if isinstance(a, dict)
+    }
+    installed = [names.get(str(i), str(i)) for i in (state.get("installed") or {})]
+
+    rows = []
+    for check in health.get("checks") or []:
+        rows.append(
+            "<tr>"
+            f'<td>{_html_escape(check.get("label"))}</td>'
+            f'<td>{_html_escape(check.get("value"))}</td>'
+            f'<td class="{"ok" if check.get("ok") else "warn"}">'
+            f'{"Đạt" if check.get("ok") else "Cần chú ý"}</td>'
+            "</tr>"
+        )
+    apps_html = "".join(f"<li>{_html_escape(name)}</li>" for name in sorted(installed))
+    apps_html = apps_html or "<li>(chưa cài phần mềm nào)</li>"
+    when = _html_escape(str(health.get("checked_at", ""))[:19].replace("T", " "))
+    last_version = _html_escape(str(last.get("version") or "chưa có"))
+    last_date = str(last.get("applied_at") or "")[:10]
+    identity = _html_escape(commit or "không rõ")
+    if built:
+        identity += " · " + _html_escape(built)
+    if last_date:
+        last_version += " · " + _html_escape(last_date)
+    return (
+        "<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>Phiếu bàn giao — TrueOS</title><style>"
+        "body{margin:0;background:#ffffff;color:#101418;"
+        "font-family:'Google Sans','Be Vietnam Pro',system-ui,sans-serif;font-size:13px;line-height:1.5}"
+        ".wrap{max-width:760px;margin:0 auto;padding:32px 28px}"
+        "h1{font-size:22px;margin:0 0 2px}"
+        ".sub{color:#5b6470;margin:0 0 20px}"
+        "h2{font-size:14px;margin:22px 0 8px;border-bottom:1px solid #d7dbe0;padding-bottom:4px}"
+        "table{width:100%;border-collapse:collapse}"
+        "th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #eceff2}"
+        "th{font-size:11px;text-transform:uppercase;color:#5b6470}"
+        ".ok{color:#0b7a4b;font-weight:600}.warn{color:#a8620a;font-weight:600}"
+        "ul{margin:0;padding-left:18px}li{margin:2px 0}"
+        ".meta{display:flex;gap:24px;flex-wrap:wrap;margin:8px 0 0}"
+        ".meta div{min-width:180px}"
+        ".meta b{display:block;font-size:11px;text-transform:uppercase;color:#5b6470}"
+        ".sign{display:flex;gap:40px;margin-top:32px}"
+        ".sign div{flex:1;border-top:1px solid #101418;padding-top:6px;color:#5b6470;font-size:11px}"
+        ".foot{margin-top:24px;color:#5b6470;font-size:11px}"
+        "@media print{body{font-size:12px}.wrap{padding:0}}"
+        "</style></head><body><div class=\"wrap\">"
+        "<h1>Phiếu bàn giao máy TrueOS</h1>"
+        "<p class=\"sub\">In ra và dán lên máy để ca sau biết máy đang ở trạng thái nào.</p>"
+        "<div class=\"meta\">"
+        f"<div><b>Thời điểm in</b>{when}</div>"
+        f"<div><b>Bản dựng</b>{identity}</div>"
+        f"<div><b>Cập nhật gần nhất</b>{last_version}</div>"
+        "</div>"
+        "<h2>Tình trạng máy</h2>"
+        "<table><thead><tr><th>Mục</th><th>Giá trị</th><th>Trạng thái</th></tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table>"
+        f"<h2>Phần mềm đã cài ({len(installed)})</h2><ul>{apps_html}</ul>"
+        "<div class=\"sign\"><div>Người bàn giao (ký, ghi rõ họ tên)</div>"
+        "<div>Người nhận (ký, ghi rõ họ tên)</div></div>"
+        "<p class=\"foot\">Phiếu này do máy tự tạo từ thông tin cục bộ; không gửi dữ liệu đi đâu.</p>"
+        "</div></body></html>"
+    )
+
+
 def help_page() -> str:
     """Offline help: the six things a teacher actually needs to know."""
     sections = []
@@ -1076,6 +1162,15 @@ def create_handler(paths: StorePaths, allow_live_apt: bool = False):
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if p in ("/handover", "/handover/"):
+                body = handover_page(system_health(), load_state(paths), load_catalog(paths)).encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if p in ("/selected/report.txt", "/selected/report"):
                 state = load_state(paths)
                 catalog = load_catalog(paths)
@@ -1453,6 +1548,7 @@ def run_self_check() -> int:
                 ("/health", "Kiểm tra hệ thống"),
                 ("/help", "Trợ giúp"),
                 ("/print", "Danh sách phần mềm"),
+                ("/handover", "Phiếu bàn giao máy TrueOS"),
             )
 
             def fetch(path: str, timeout: int = 10) -> tuple[str, Any]:
