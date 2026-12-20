@@ -990,3 +990,38 @@ Kiểm trên bản cài thật (đĩa `update-test.qcow2`), chỉ dùng lệnh *
 ⇒ Rủi ro "công cụ không chạy trong image" đã được loại bỏ. Phần **áp dụng gói end-to-end**
 vẫn chỉ có bằng chứng từ 16 test đơn vị (khoá RSA thật, cây thư mục thật), vì gõ lệnh dài
 (`wget`/`sudo`) trong terminal guest bị harness làm rối ký tự.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 48) — #35 KIỂM END-TO-END TRÊN MÁY THẬT ✓
+
+Cách làm (né lỗi gõ phím dài): gắn thêm **đĩa FAT ảo của QEMU** (`-drive file=fat:rw:<dir>`)
+chứa sẵn `run.sh` + khoá công khai + gói đã ký. DDE tự mount đĩa tại
+`/media/minhanh/QEMU VVFAT`, rồi chỉ cần gõ 3 lệnh ngắn (`udisksctl mount` không cần vì đã tự mount):
+
+```
+cd /media/minhanh/*      # dùng glob, khỏi gõ tên có dấu cách
+sh run.sh
+```
+
+Kết quả trong guest (Ubuntu-like, openssl 3.2.4 của Deepin):
+
+```
+=== verify ===
+Gói hợp lệ: phiên bản 1.0.1, 1 tệp, tạo lúc …
+=== apply ===
+Đã áp dụng 1 tệp (phiên bản 1.0.1).
+=== noi dung sau apply ===
+ban cap nhat thu 1.0.1 tu goi offline
+=== trang thai ===
+{"version": "1.0.1", "applied_at": …, "files": 1, "backup": "/tmp/uptest/backup"}
+=== rollback ===
+Đã hoàn tác: khôi phục 1 tệp, xoá 1 tệp mới.
+=== noi dung sau rollback ===
+noi dung CU
+```
+
+⇒ Chữ ký RSA/SHA-256 được kiểm bằng **openssl thật trong image**, gói được áp dụng thật, trạng thái
+được ghi thật, và **rollback trả lại đúng nội dung cũ**. Đây là bằng chứng cuối cùng còn thiếu của #35.
+
+**Bài học**: để kiểm thứ cần nhiều lệnh trong guest, hãy **đặt sẵn script trên đĩa phụ** — chỉ tốn
+2–3 lệnh ngắn, tránh hoàn toàn lỗi đảo ký tự của harness.
