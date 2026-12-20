@@ -320,10 +320,12 @@ _read_git_commit() {
 
 _BUILD_COMMIT="${GITHUB_SHA:-}"
 if [ -z "$_BUILD_COMMIT" ] && command -v git >/dev/null 2>&1; then
-    _BUILD_COMMIT="$(git -C "${GITHUB_WORKSPACE:-$PWD}" rev-parse HEAD 2>/dev/null || true)"
+    _BUILD_COMMIT="$(git -C "$WORK_DIR" rev-parse HEAD 2>/dev/null || true)"
 fi
 if [ -z "$_BUILD_COMMIT" ]; then
-    _BUILD_COMMIT="$(_read_git_commit "${GITHUB_WORKSPACE:-$PWD}")"
+    # /work is the mounted checkout in CI (docker run has cwd=/), and WORK_DIR
+    # is where a local user points the build.
+    _BUILD_COMMIT="$(_read_git_commit "$WORK_DIR")"
 fi
 _BUILD_COMMIT="${_BUILD_COMMIT:0:12}"
 mkdir -p "$ROOTFS/etc"

@@ -175,3 +175,13 @@ class BuildCommitDetectionTests(unittest.TestCase):
     def test_missing_repository_yields_nothing(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             self.assertEqual(self._run(pathlib.Path(tmpdir)), "")
+
+class BuildCommitWiringTests(unittest.TestCase):
+    """The commit must be read from WORK_DIR, the mounted checkout, not from the
+    container's working directory (docker run starts at /)."""
+
+    def test_commit_is_read_from_work_dir(self):
+        source = (REPO / "iso-builder" / "build_deepin_iso.sh").read_text(encoding="utf-8")
+        self.assertIn('_read_git_commit "$WORK_DIR"', source)
+        self.assertNotIn('_read_git_commit "${GITHUB_WORKSPACE:-$PWD}"', source)
+        self.assertIn('git -C "$WORK_DIR" rev-parse HEAD', source)
