@@ -601,3 +601,22 @@ Contrast vẫn 44/44 AA sau thay đổi. Commit `3124e27`.
   `/home` cố ý không đụng tới. **80 test PASS**.
 - Việc còn lại: build → cài #1 (chụp **snapshot qcow2** để lần sau thử nhanh) → cài lại giữ
   dữ liệu → boot kiểm `baitap.txt`.
+
+## Phiên 2026-12-20 (chiều, tiếp 20) — #10 ĐẠT: cài lại giữ dữ liệu chạy thật
+
+- **Sự cố D: hết dung lượng** giữa lúc cài (0 GB): ảnh chụp lỗi, tải ISO thất bại, lần cài #1
+  hỏng ở bước initramfs (exit 126). Đã dọn các **đĩa test hỏng của tôi** (4 file qcow2 ~13 GB
+  mỗi file) → còn 54 GB; **không xoá ISO nào của người dùng**.
+- Làm lại: cài #1 trên đĩa mới (gate PASS), boot, tạo `~/baitap.txt`, rồi **chụp snapshot**
+  `keepdata-base.qcow2` (giữ bản sạch) + `keepdata-run.qcow2` cho lần thử → mỗi lần thử lại
+  chỉ còn ~10-25 phút thay vì 55.
+- **Thử với ISO có `-x` + `chattr`** (`50586760791`, SHA `e7fc8a13`): cài lại giữ dữ liệu
+  **hoàn tất**, gate PASS ("Đã kiểm tra: os-release, initramfs, grub.cfg, fstab, efi-loader").
+  Nhanh hơn hẳn (~6 phút) vì rsync bỏ qua file không đổi.
+- **Kiểm chứng sau khi boot lại**:
+  - `ls -l baitap.txt` → vẫn còn, **đúng timestamp 13:43** (tạo trước khi cài lại);
+  - `cat /etc/trueos-install-complete` → được ghi lại lúc 06:54 UTC (13:54 ICT);
+  - `systemctl is-active trueos-store` → **active**;
+  - hệ thống **boot được** bình thường.
+- Không tách bạch được cái nào trong hai (`-x` hay `chattr`) là yếu tố quyết định — cả hai
+  đang bật; muốn biết cần thêm 2 lượt thử (không đáng).
