@@ -22,6 +22,7 @@ var STORE = {
   currentSubject: 'Tất cả',
   typeFilterId: 'all',
   gradeFilterId: 'all',
+  freeMb: null,
   isStatic: false,
 };
 
@@ -87,6 +88,22 @@ function afterLoad() {
   renderSidebar();
   renderGradeFilter();
   renderView();
+  loadFreeSpace();
+}
+
+/* Free disk space, so the cart can warn before an install would run out
+   (idea #33). The health endpoint is local and read-only. */
+function loadFreeSpace() {
+  fetch('/api/health')
+    .then(function (r) { return r.json(); })
+    .then(function (health) {
+      var disk = health && health.disk;
+      if (disk && typeof disk.free_mb === 'number') {
+        STORE.freeMb = disk.free_mb;
+        renderView();
+      }
+    })
+    .catch(function () { /* keep the cart without the hint */ });
 }
 
 /* ================================================================
@@ -322,6 +339,18 @@ function renderView() {
     document.getElementById('cartCount').textContent = STORE.selectedIds.length + ' ứng dụng đã chọn';
     document.getElementById('cartDisk').textContent = formatMB(d) + ' Ổ cứng';
     document.getElementById('cartRam').textContent = String(r);
+    /* Idea #33: say it *before* the install fails on a full disk. */
+    var warn = document.getElementById('cartWarn');
+    if (warn) {
+      if (typeof STORE.freeMb === 'number' && d > STORE.freeMb) {
+        warn.textContent = 'Vượt dung lượng trống (chỉ còn ' + formatMB(STORE.freeMb) + ')';
+        warn.hidden = false;
+      } else {
+        // No problem to report: stay quiet instead of adding noise.
+        warn.textContent = '';
+        warn.hidden = true;
+      }
+    }
     cartbar.style.display = 'flex';
   } else {
     cartbar.style.display = 'none';

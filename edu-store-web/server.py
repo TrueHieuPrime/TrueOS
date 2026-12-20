@@ -159,6 +159,10 @@ def system_health() -> dict[str, Any]:
         usage = shutil.disk_usage("/")
         free_gb = round(usage.free / 1024**3, 1)
         total_gb = round(usage.total / 1024**3, 1)
+        disk_numbers = {
+            "free_mb": int(usage.free // (1024 * 1024)),
+            "total_mb": int(usage.total // (1024 * 1024)),
+        }
         add(
             "disk",
             "Dung lượng trống",
@@ -166,6 +170,7 @@ def system_health() -> dict[str, Any]:
             ok=usage.free > 2 * 1024**3,
         )
     except OSError:
+        disk_numbers = None
         add("disk", "Dung lượng trống", "không đọc được", ok=False)
 
     for unit, label in (("trueos-store", "TrueOS Store"), ("lightdm", "Màn hình đăng nhập")):
@@ -191,6 +196,9 @@ def system_health() -> dict[str, Any]:
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "problems": len(problems),
         "checks": checks,
+        # Machine-readable space, so the store can warn before a teacher picks
+        # more software than the disk can hold (idea #33).
+        "disk": disk_numbers,
     }
 
 

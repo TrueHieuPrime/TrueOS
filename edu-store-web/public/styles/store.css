@@ -1920,3 +1920,11 @@ a.nav-btn:focus-visible {
     margin-top: var(--sp-2);
   }
 }
+
+/* Gợi ý/cảnh báo dung lượng trong thanh giỏ (idea #33) */
+.cart-warn {
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
