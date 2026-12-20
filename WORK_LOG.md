@@ -485,3 +485,22 @@ Kiểm chứng (Chromium headless, 1400×900 và 390×844):
 - Ảnh: `D:\TrueEdu-ISO\acceptance-2026-12-18-retest\redesign\` (store-dark, store-light,
   store-narrow, store-record, desktop).
 - `node --check` JS preview OK; 67 unittest PASS; CSS cân bằng ngoặc.
+
+## Phiên 2026-12-20 (sáng, tiếp 13) — QA tương phản: sửa 10 lỗi AA
+
+Audit tương phản (Chromium headless, nền composite alpha, 11 probe Store + 10 probe desktop,
+cả dark và light) tìm ra lỗi thật mà vòng thiết kế đầu bỏ sót:
+
+| Lỗi | Đo được | Sửa |
+|---|---|---|
+| Trắng trên accent light | 3.76:1 | accent light → `#0060c9` (5.4:1) |
+| Chữ accent trên accent-soft (light) | ~3.3:1 | cùng thay accent + `--accent-soft` mới |
+| `.badge-success` light | 3.02:1 | `--ok` → `#0f7a41` |
+| Chữ phụ thanh giỏ (nền tối ở cả 2 theme) | 2.64:1 | thêm token `--tray-soft: #b9c1cd` |
+| `.btn.primary` desktop dark (trắng/nền #2ca7f8) | 2.2:1 | token `--on-accent` = `#04121f` (dark) / `#fff` (light) |
+| `.chip`/`.calc-expr`/`.el .nm` desktop light | 3.24 / 4.35 / 4.39 | `--muted` light → `#57606d`, accent light đậm hơn |
+| `.dock-item` | màu chữ mặc định đen | `#dock .dock-item { color: var(--ink) }` |
+
+Kết quả: **44/44 probe đạt AA** (≥4.5:1 cho chữ thường, ≥3:1 cho chữ lớn) trên Store
+dark/light và Desktop dark/light; vẫn **0 tràn ngang**, **0 lỗi JS**. Ảnh chụp làm mới trong
+`redesign\`. Commit `b0e1b35`.
