@@ -41,6 +41,14 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
           <span id="themeToggleLabel">Giao diện tối</span>
         </button>
+        <button class="theme-toggle" id="textSizeBtn" type="button" onclick="toggleTextSize()" aria-pressed="false" aria-label="Cỡ chữ lớn cho lớp học">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5h8M4 12h6"/><path d="M14 19l4-12 4 12M15.5 15h5"/></svg>
+          <span id="textSizeLabel">Cỡ chữ: Thường</span>
+        </button>
+        <button class="theme-toggle" id="contrastBtn" type="button" onclick="toggleContrast()" aria-pressed="false" aria-label="Tương phản cao">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 000-18z" fill="currentColor"/></svg>
+          <span id="contrastLabel">Tương phản: Thường</span>
+        </button>
         <a class="nav-btn" href="/desktop#ide" target="_top">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
           <span>Mở TrueCode IDE</span>
@@ -176,6 +184,48 @@
         document.body.setAttribute('data-theme', next);
         localStorage.setItem('trueos-theme', next);
         syncLabel();
+      };
+
+      /* Accessibility (idea #20): classrooms with a projector need bigger text
+         and stronger contrast. Both choices are remembered per machine. */
+      var TEXT_KEY = 'trueos-text-size';
+      var CONTRAST_KEY = 'trueos-contrast';
+
+      function syncA11yLabels() {
+        var large = document.body.getAttribute('data-text') === 'large';
+        var high = document.body.getAttribute('data-contrast') === 'high';
+        var t = document.getElementById('textSizeLabel');
+        var tBtn = document.getElementById('textSizeBtn');
+        var c = document.getElementById('contrastLabel');
+        var cBtn = document.getElementById('contrastBtn');
+        if (t) t.textContent = large ? 'Cỡ chữ: Lớn' : 'Cỡ chữ: Thường';
+        if (tBtn) tBtn.setAttribute('aria-pressed', large ? 'true' : 'false');
+        if (c) c.textContent = high ? 'Tương phản: Cao' : 'Tương phản: Thường';
+        if (cBtn) cBtn.setAttribute('aria-pressed', high ? 'true' : 'false');
+      }
+
+      if (localStorage.getItem(TEXT_KEY) === 'large') {
+        document.body.setAttribute('data-text', 'large');
+      }
+      if (localStorage.getItem(CONTRAST_KEY) === 'high') {
+        document.body.setAttribute('data-contrast', 'high');
+      }
+      syncA11yLabels();
+
+      window.toggleTextSize = function () {
+        var large = document.body.getAttribute('data-text') === 'large';
+        var next = large ? 'normal' : 'large';
+        document.body.setAttribute('data-text', next);
+        localStorage.setItem(TEXT_KEY, next);
+        syncA11yLabels();
+      };
+
+      window.toggleContrast = function () {
+        var high = document.body.getAttribute('data-contrast') === 'high';
+        var next = high ? 'normal' : 'high';
+        document.body.setAttribute('data-contrast', next);
+        localStorage.setItem(CONTRAST_KEY, next);
+        syncA11yLabels();
       };
       window.selectStarterPack = async function (ids, packName) {
         for (var i = 0; i < ids.length; i++) {

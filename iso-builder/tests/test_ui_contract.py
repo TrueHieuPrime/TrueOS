@@ -20,6 +20,7 @@ TOKENS = REPO / "edu-store-web" / "public" / "styles" / "tokens.css"
 STORE = REPO / "edu-store-web" / "public" / "styles" / "store.css"
 PREVIEW = REPO / "desktop-winlike" / "desktop-shell" / "eduos_desktop_preview.html"
 INSTALLER_CSS = REPO / "installer-ui" / "trueos-installer.css"
+STORE_HTML = REPO / "edu-store-web" / "public" / "index.html"
 
 
 def read(path: pathlib.Path) -> str:
@@ -30,6 +31,36 @@ TOKENS_SRC = read(TOKENS)
 STORE_SRC = read(STORE)
 PREVIEW_SRC = read(PREVIEW)
 INSTALLER_SRC = read(INSTALLER_CSS)
+STORE_HTML_SRC = read(STORE_HTML)
+
+
+class AccessibilityContractTests(unittest.TestCase):
+    """Idea #20: larger text and high contrast for classrooms with a projector."""
+
+    def test_large_text_scale_is_defined(self):
+        self.assertIn('body[data-text="large"]', TOKENS_SRC)
+        block = TOKENS_SRC.split('body[data-text="large"]', 1)[1].split("}", 1)[0]
+        for token in ("--fs-2xs", "--fs-sm", "--fs-md", "--fs-lg", "--fs-2xl"):
+            self.assertIn(token, block)
+
+    def test_high_contrast_overrides_are_defined_for_both_themes(self):
+        self.assertIn('body[data-contrast="high"]', TOKENS_SRC)
+        self.assertIn('body[data-contrast="high"][data-theme="light"]', TOKENS_SRC)
+
+    def test_store_exposes_the_two_controls(self):
+        for control in ('id="textSizeBtn"', 'id="contrastBtn"'):
+            self.assertIn(control, STORE_HTML_SRC)
+        self.assertIn("toggleTextSize", STORE_HTML_SRC)
+        self.assertIn("toggleContrast", STORE_HTML_SRC)
+
+    def test_choices_are_remembered(self):
+        self.assertIn("trueos-text-size", STORE_HTML_SRC)
+        self.assertIn("trueos-contrast", STORE_HTML_SRC)
+        self.assertIn("localStorage.setItem(TEXT_KEY", STORE_HTML_SRC)
+
+    def test_controls_report_their_state(self):
+        # aria-pressed must be kept in sync, otherwise a screen reader lies.
+        self.assertIn("setAttribute('aria-pressed'", STORE_HTML_SRC)
 
 
 class TokenScaleTests(unittest.TestCase):

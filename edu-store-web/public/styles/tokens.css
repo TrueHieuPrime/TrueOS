@@ -188,3 +188,56 @@ body[data-theme="dark"] {
   --r-control: 8px;
   --r-panel: 12px;
 }
+
+/* ==========================================================================
+   Khả năng tiếp cận (idea #20) — lớp học có máy chiếu
+   body[data-text="large"]      : toàn bộ thang chữ tăng một bậc
+   body[data-contrast="high"]   : chữ đậm hơn, viền rõ hơn, nền tương phản hơn
+   Cả hai thuộc tính do nút trong sidebar bật/tắt và được nhớ trong localStorage.
+   ========================================================================== */
+
+body[data-text="large"] {
+  --fs-2xs: 13px;
+  --fs-xs: 14px;
+  --fs-sm: 15px;
+  --fs-md: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 30px;
+  --fs-3xl: 36px;
+}
+
+body[data-contrast="high"] {
+  --ink: #ffffff;
+  --ink-soft: #d8dde5;
+  --ink-faint: #b7bfcb;
+  --rule: #4b5260;
+  --rule-strong: #767f8f;
+  --sheet: #0e0f12;
+  --paper: #000000;
+  --surface-sidebar: #0b0c0f;
+  --accent-soft: #10314f;
+}
+
+body[data-contrast="high"][data-theme="light"] {
+  --ink: #000000;
+  --ink-soft: #262c36;
+  --ink-faint: #454c58;
+  --rule: #9aa1ac;
+  --rule-strong: #5f6672;
+  --sheet: #ffffff;
+  --paper: #ffffff;
+  --surface-sidebar: #ffffff;
+  --accent-soft: #e2eefc;
+}
+
+/* Ở chế độ tương phản cao, đường viền phải đủ đậm để nhìn thấy trên máy chiếu */
+body[data-contrast="high"] .app-card,
+body[data-contrast="high"] .quick-pack,
+body[data-contrast="high"] .search-wrap,
+body[data-contrast="high"] .btn,
+body[data-contrast="high"] .chip,
+body[data-contrast="high"] .drawer,
+body[data-contrast="high"] #cartbar {
+  border-width: 2px;
+}
