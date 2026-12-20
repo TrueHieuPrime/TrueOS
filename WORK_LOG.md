@@ -835,3 +835,15 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
 - Kiểm end-to-end: thêm 2 app qua `/api/selected` → tải tệp: 200, đúng tên tệp, nội dung nhóm đúng.
 - Test: `test_store_selection_report.py` **8 test** → iso-builder = **99 test**; installer 95.
   Commit `eb82b71`.
+
+
+## Phiên 2026-12-20 (tối, tiếp 37) — Ý tưởng #31: `--check` smoke-test mọi trang
+
+- `run_self_check()` giờ kiểm thêm: `/health`, `/help`, `/print` (200, có marker, **không có 'None'**,
+  không script), `/api/health` (có checks với kernel/disk/install), `/health/report.txt` và
+  `/selected/report.txt` (marker + `Content-Disposition: attachment`).
+- Helper `fetch(path)` biến lỗi mạng thành `AssertionError: GET /health -> ...` thay vì traceback thô.
+- **Kiểm ngược**: cố tình cho `health_page` trả `None` → `--check` **báo lỗi đúng trang** và không
+  in OK (đúng lỗi đã lọt ở vòng 28).
+- Test: `test_store_selfcheck.py` **3 test** → iso-builder = **102 test**; installer 95.
+  Commit `fe2a141`.
