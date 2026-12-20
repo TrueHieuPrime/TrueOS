@@ -900,3 +900,14 @@ dùng được), #28 (bản dựng thật). **Không còn điểm mở nào cầ
 - Kiểm trong Chromium: free 184564 MB → chọn 1 app: không cảnh báo; giả lập ổ còn 10 MB →
   cảnh báo đúng. 0 lỗi JS.
 - Test: `test_store_disk_warning.py` **6 test** → iso-builder = **108 test**. Commit `464132f`.
+
+
+## Phiên 2026-12-20 (khuya, tiếp 42) — Ý tưởng #34: "Chỉ hiện chưa cài"
+
+- Chip bật/tắt cạnh bộ lọc khối lớp; ẩn app đã cài **chỉ ở view catalog** (view "Đã cài đặt"
+  vẫn liệt kê), giữ `aria-pressed` đồng bộ, có class `.active`.
+- Kiểm trong Chromium: 16 thẻ; đánh dấu 3 app đã cài → vẫn 16; bật lọc → **14** (hai id có thật
+  bị ẩn); tắt lọc → 16. 0 lỗi JS.
+- **Đã bỏ một bản nháp**: cảnh báo RAM >3 GB — dữ liệu `est_ram_mb` chỉ là mức tối đa mỗi app
+  (≤340 MB) nên ngưỡng đó không bao giờ chạy; giữ lại sẽ là "tính năng" trang trí.
+- Test: 2 test hợp đồng → iso-builder = **110**; installer 105; `--check` OK. Commit `be35ea1`.
