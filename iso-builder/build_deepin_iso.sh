@@ -192,6 +192,15 @@ else
     echo "  WARNING: tools/trueos_backup_reminder.py is missing"
 fi
 
+# Machine report collector (idea #43): walk the lab with a USB stick, one file
+# per machine, then summarise them in one table.
+if [ -f "$WORK_DIR/tools/trueos_report.py" ]; then
+    install -D -m 0755 "$WORK_DIR/tools/trueos_report.py" "$ROOTFS/usr/local/bin/trueos-report"
+    echo "  bundled report collector -> /usr/local/bin/trueos-report"
+else
+    echo "  WARNING: tools/trueos_report.py is missing"
+fi
+
 # 5.1 System-wide Google Sans + Google Sans Code fonts
 cp "$WORK_DIR/edu-store-web/public/fonts/"GoogleSans*.ttf "$ROOTFS/usr/local/share/fonts/google-sans/"
 cat > "$ROOTFS/etc/fonts/conf.d/60-trueos-google-sans.conf" <<'EOF'

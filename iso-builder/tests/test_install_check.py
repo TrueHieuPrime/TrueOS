@@ -207,3 +207,12 @@ class BackupReminderPackagingTests(unittest.TestCase):
         self.assertIn("OnCalendar=Mon 08:00", source)
         self.assertIn("persistent", source.lower())
 
+
+
+class ReportToolPackagingTests(unittest.TestCase):
+    """The USB inventory tool ships in the image (idea #43)."""
+
+    def test_builder_installs_trueos_report(self):
+        source = (REPO / "iso-builder" / "build_deepin_iso.sh").read_text(encoding="utf-8")
+        self.assertIn("tools/trueos_report.py", source)
+        self.assertIn("/usr/local/bin/trueos-report", source)
