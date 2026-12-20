@@ -423,3 +423,12 @@ Tối ưu sau ISO `bdf565f`, kiểm thử toàn bộ Web Preview và các app ch
   không ổn định (giá trị gửi đi vẫn bị coi là sai dù hiển thị đúng). Dừng, ghi nhận.
 - Bài học + chi tiết: mục 5–7 của `NOTES-vnc-harness-limits.md`.
 - Không đổi mã sản phẩm trong vòng này.
+
+## Phiên 2026-12-20 (sáng, tiếp 9) — Cài lại thành công với bản mới nhất
+
+- ISO `50550845168` (commit `acc222a`): cài trên đĩa mới → **"Cài đặt hoàn tất … Đã kiểm tra: os-release, initramfs, grub.cfg, fstab, efi-loader"**, **không có cảnh báo khả dụng** nào; qcow2 cuối 13.1 GiB.
+- Kỹ thuật điền form đáng tin: **không click**, dùng `Tab` lần lượt qua các trường (bỏ qua 2 checkbox) rồi `Tab` tới nút cài + `Enter` — chạy đúng ngay lần đầu. Ghi vào `NOTES-vnc-harness-limits.md`.
+- Boot bản cài: desktop + TrueOS Browser tự mở.
+- B1 vẫn chưa quan sát lại: sau khi boot, màn hình về desktop trống và WebKit trên TCG quá chậm để mở preview trong thời gian một vòng. B1 đã có fix + 7 contract test + kiểm trong ISO.
+- Đĩa `D:\TrueEdu-ISO\installer-test-acc222a.qcow2` (13.1 GiB) dùng lại được cho lần kiểm B1 sau, không cần cài lại.
+- Chi tiết: mục 31 của `FIX-2026-12-19.md`.
