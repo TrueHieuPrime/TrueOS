@@ -519,9 +519,20 @@ if [ "$TRUEOS_NO_DEBLOAT" != "1" ]; then
         _debloat_removed="$_debloat_removed $_pkg"
     done
     # Launchers and menu entries left behind by a half-removed package.
-    for _pat in game-center cloud-print cloud-scan contacts deepin-face deb-installer voice-note deepin-album deepin-ocr uengine sogou app-store appstore deepin-home gomoku lianliankan deepin-music deepin-movie deepin-reader uos-ai deepin-intro; do
+    for _pat in game-center cloud-print cloud-scan contacts deepin-face deb-installer voice-note deepin-album deepin-ocr uengine sogou app-store appstore gomoku lianliankan deepin-music deepin-movie deepin-reader uos-ai deepin-intro; do
         rm -f "$ROOTFS/usr/share/applications/"*"$_pat"*.desktop 2>/dev/null || true
     done
+    # Stale user configuration from apps the image no longer ships (found by the
+    # post-debloat audit): deepin-default-settings' launcher layout still named
+    # removed apps, and Sogou's config directory survived the package purge.
+    # dde-first-run.desktop is NOT touched: its binary belongs to
+    # deepin-default-settings, which stays installed.
+    rm -rf "$ROOTFS/etc/skel/.config/SogouPY"
+    if [ -f "$WORK_DIR/iso-builder/assets/clean_launcher_arrangement.py" ] && \
+       [ -f "$ROOTFS/etc/skel/.config/deepin/dde-launchpad/item-arrangement.ini" ]; then
+        python3 "$WORK_DIR/iso-builder/assets/clean_launcher_arrangement.py" \
+            "$ROOTFS/etc/skel/.config/deepin/dde-launchpad/item-arrangement.ini"
+    fi
     _debloat_after=$(du -sm "$ROOTFS" 2>/dev/null | cut -f1)
     echo "  debloat: xong (${_debloat_before} MB -> ${_debloat_after} MB); đã gỡ:${_debloat_removed:- không có gói nào}"
     # Refuse to ship a desktop whose shell went missing. Binaries and packages
