@@ -1,0 +1,24 @@
+# Gói thật trong image Deepin 23.1 (trích /var/lib/dpkg/status, ISO 50665103393)
+# name<TAB>installed-size-KB
+deepin-voice-note	18582
+deepin-album	8909
+deepin-deb-installer	3147
+deepin-home	5648
+deepin-camera	16608
+deepin-picker	14
+deepin-ocr	322
+deepin-face	203
+dde-manual-content	97847
+dde-desktop	2913
+dde-daemon	89212
+lastore-daemon	34176
+deepin-terminal	7054
+deepin-editor	17243
+deepin-music	10374
+deepin-movie	13293
+deepin-draw	30462
+deepin-screen-recorder	19885
+deepin-calculator	3594
+deepin-system-monitor	12220
+deepin-image-viewer	7267
+deepin-app-store	53893

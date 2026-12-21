@@ -456,6 +456,71 @@ rm -f \
     "$ROOTFS/usr/share/pixmaps/"eduos-*.png \
     "$ROOTFS/usr/share/backgrounds/deepin/"eduos-bloom-*.png || true
 
+# ---------------------------------------------------------------------------
+# 5.4 Debloat (idea #45): drop the inherited Deepin applications a school lab
+# never opens. The list is explicit — no "remove everything not in a list"
+# heuristics — every removal is guarded, and the build stops if an essential
+# desktop binary disappears. TRUEOS_NO_DEBLOAT=1 skips the whole step.
+# ---------------------------------------------------------------------------
+TRUEOS_NO_DEBLOAT="${TRUEOS_NO_DEBLOAT:-0}"
+# Verified against the Deepin 23.1 package list in this image: only packages that
+# really exist are listed, and only ones a school lab does not need. Media
+# players, the screen recorder, the drawing app and the calculator stay.
+DEBLOAT_PKGS="deepin-voice-note deepin-album deepin-deb-installer deepin-home deepin-camera deepin-picker deepin-ocr deepin-face dde-manual-content"
+DEBLOAT_CRITICAL="dde-desktop dde-daemon lastore-daemon"
+
+if [ "$TRUEOS_NO_DEBLOAT" != "1" ]; then
+    _debloat_before=$(du -sm "$ROOTFS" 2>/dev/null | cut -f1)
+    _debloat_removed=""
+    for _pkg in $DEBLOAT_PKGS; do
+        case " $DEBLOAT_CRITICAL " in
+            *" $_pkg "*)
+                echo "  debloat: giữ lại $_pkg (nằm trong danh sách thiết yếu)"
+                continue
+                ;;
+        esac
+        if ! chroot "$ROOTFS" dpkg-query -W -f='${Status}' "$_pkg" 2>/dev/null | grep -q "install ok installed"; then
+            continue
+        fi
+        echo "  debloat: gỡ $_pkg"
+        if ! chroot "$ROOTFS" env DEBIAN_FRONTEND=noninteractive dpkg --purge --force-all "$_pkg" >/dev/null 2>&1; then
+            # lastore's dpkg hooks can refuse; fall back to deleting the payload
+            # dpkg knows about, which is what a remaster needs anyway.
+            echo "  debloat: dpkg từ chối $_pkg, xoá tệp trực tiếp"
+            chroot "$ROOTFS" dpkg -L "$_pkg" 2>/dev/null | while IFS= read -r _entry; do
+                case "$_entry" in
+                    /|/etc|/usr|/usr/bin|/usr/lib|/usr/share|/var|/opt) continue ;;
+                esac
+                rm -rf "$ROOTFS$_entry" 2>/dev/null || true
+            done
+        fi
+        _debloat_removed="$_debloat_removed $_pkg"
+    done
+    # Launchers and menu entries left behind by a half-removed package.
+    for _pat in game-center cloud-print cloud-scan contacts deepin-face deb-installer voice-note deepin-album deepin-ocr uengine; do
+        rm -f "$ROOTFS/usr/share/applications/"*"$_pat"*.desktop 2>/dev/null || true
+    done
+    _debloat_after=$(du -sm "$ROOTFS" 2>/dev/null | cut -f1)
+    echo "  debloat: xong (${_debloat_before} MB -> ${_debloat_after} MB); đã gỡ:${_debloat_removed:- không có gói nào}"
+    # Refuse to ship a desktop whose shell went missing. Binaries and packages
+    # are checked separately because dde-desktop/dde-dock are packages here, not
+    # /usr/bin entries.
+    for _bin in startdde deepin-terminal deepin-editor; do
+        if [ ! -x "$ROOTFS/usr/bin/$_bin" ] && [ ! -x "$ROOTFS/usr/sbin/$_bin" ]; then
+            echo "  ERROR: $_bin biến mất sau khi debloat — dừng build" >&2
+            exit 1
+        fi
+    done
+    for _pkg in $DEBLOAT_CRITICAL; do
+        if ! chroot "$ROOTFS" dpkg-query -W -f='${Status}' "$_pkg" 2>/dev/null | grep -q "install ok installed"; then
+            echo "  ERROR: gói thiết yếu $_pkg biến mất sau khi debloat — dừng build" >&2
+            exit 1
+        fi
+    done
+else
+    echo "  debloat: bỏ qua (TRUEOS_NO_DEBLOAT=1)"
+fi
+
 cat > "$ROOTFS/etc/skel/.config/fcitx5/profile" <<'EOF'
 [Groups/0]
 Name=TrueOS
