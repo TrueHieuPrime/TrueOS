@@ -1275,3 +1275,29 @@ Cách kiểm này (trích từ ISO + chạy thẳng script) rẻ hơn một lầ
   mục đích trước khi tải, không dùng SHA nếu thiếu file sha, và nếu mismatch thì thử bỏ dần part cuối
   đến khi khớp); ISO tải về đã cắt đúng 5.647.896.576 B và **khớp sha `acd8af7b…`**.
   Lưu ý: workflow không được sửa nên các build sau cần kiểm chuyện part sót lại.
+
+
+## Phiên 2026-12-21 (20:50) — Ý tưởng #46: Debloat đợt 2 + chạy toàn bộ test
+
+- Mở rộng `DEBLOAT_PKGS` từ 9 lên 53 gói (chia nhóm trong builder: APPS, ENTERTAINMENT, INSTALLER, SOGOU,
+  STORE, EXTRAS, WEBENGINE, META). Đã đối chiếu **toàn bộ dpkg status thật** (1911 gói) và phân tích
+  phụ thuộc ngược trước khi chọn.
+- **Test phụ thuộc bắt được 2 vấn đề trước khi build**:
+  1. `deepin-default-settings` phụ thuộc `deepin-home` (đã bị gỡ ở đợt 1) → **giữ lại `deepin-home`**
+     trong image (bỏ khỏi danh sách gỡ).
+  2. `deepin-upgrade-manager` được `deepin-desktop-environment-core` yêu cầu → gỡ kèm meta `core` và
+     `extras` (extras cũng là meta của các app đã gỡ).
+- Guard mở rộng lên **22 gói thiết yếu** (shell, file manager, control center, launchpad, kwin, session,
+  startdde, lastore-daemon, appearance, api, tray, widgets, polkit-agent, authenticate…), vẫn kiểm
+  binary `startdde`, `deepin-terminal`, `deepin-editor`.
+- Fixture `deepin-231-packages.tsv` giờ là **toàn bộ 1911 gói** kèm dung lượng + phụ thuộc thật.
+- **Build `50810587849` thành công** (SHA ISO `11baf0fd…`, 5.072.191.488 B, 3 part — fetch script mới
+  tải khớp SHA ngay). Log: `debloat: xong (11354 MB -> 10082 MB)`; **54 gói đã gỡ** (8 gói đợt 1 + 46 gói đợt 2), không có gói nào
+  bị dpkg từ chối.
+- **Kiểm trong ISO mới** (`dpkg/status` trích từ squashfs): tổng 1866 gói (trước 1911);
+  **54/54 tên trong danh sách gỡ đều vắng mặt**, **22/22 gói thiết yếu còn**, các công cụ giảng dạy
+  (draw, screen-recorder, calculator, system-monitor, image-viewer, compressor) + deepin-terminal,
+  deepin-editor, deepin-home, fcitx5/unikey đều còn.
+- **Chạy test all**: iso-builder **210** (1 skip) · installer **105** · Rust `cargo +stable-x86_64-pc-windows-gnu test --workspace`
+  **21 passed** (toolchain msvc mặc định thiếu `link.exe` trên máy này; GNU toolchain đã cài sẵn chạy OK) ·
+  `server.py --check` OK · `node --check` OK · `bash -n` OK. Commit `5df6377` (code+tests), docs sau đó.
