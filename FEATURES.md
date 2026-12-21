@@ -8,7 +8,7 @@ và đã commit lên `main`. Nhật ký chi tiết theo từng phiên nằm tron
 
 ```bash
 # test tĩnh (không cần Linux)
-python -m unittest discover -s iso-builder/tests      # 210 test (1 skip tuỳ nền)
+python -m unittest discover -s iso-builder/tests      # 219 test (1 skip tuỳ nền)
 python -m unittest discover -s installer-ui/tests     # 105 test
 cargo test --workspace                                # Rust runner + focus-guard
 
@@ -87,6 +87,7 @@ python edu-store-web/server.py --check
 | 44 | In được trang Trợ giúp (nền trắng khi in + nút in) | Giáo viên dán trang trợ giúp ở phòng máy | ĐÃ LÀM (in ra PDF A4; nền chuyển trắng khi in; 1 test) |
 | 45 | Debloat Deepin: gỡ 9 ứng dụng thừa khỏi image (ghi chú giọng nói, album, trình cài .deb, deepin-home, camera, picker, OCR, face, nội dung hướng dẫn) | Máy trường không cần, tiết kiệm ~150 MB | ĐÃ LÀM + ĐÃ KIỂM TRONG ISO: log build 11354→11203 MB; dpkg/status của ISO mới: 9 gói đã gỡ, 14 gói thiết yếu/giảng dạy còn; 10 test |
 | 46 | Debloat đợt 2 — gỡ nốt phần mềm rác: game, nhạc/phim, installer Deepin, Sogou IME, Deepin App Store/ID/sync, giới thiệu, cooperation, uos-ai, reader+pandoc, log/font/device/disk manager, feedback, upgrade-manager, downloader, manual, WebEngine Qt5/Qt6 chỉ chúng dùng, meta extras/core | Image gọn hơn ~1,1 GB nữa, giữ trọn công cụ giảng dạy và shell | ĐÃ LÀM + ĐÃ KIỂM TRONG ISO: build 11203→10082 MB, dpkg ISO mới 1866 gói, 54/54 gói đích đã gỡ, 22/22 gói thiết yếu còn; 16 test debloat |
+| 47 | Dọn tàn dư cấu hình sau debloat: `item-arrangement.ini` của dde-launchpad còn 21 launcher của app đã gỡ; thư mục `~/.config/SogouPY` còn sót | Audit runtime ISO debloat phát hiện cấu hình người dùng vẫn trỏ app không còn tồn tại | ĐÃ LÀM + ĐÃ KIỂM TRONG ISO: `clean_launcher_arrangement.py` lọc đúng 21 mục, giữ 12 launcher hợp lệ; builder gọi script + xoá SogouPY; build `50843771751` log xác nhận; ISO mới khớp SHA, skel sạch, boot + launcher chạy; 9 test mới |
 
 ## Giới hạn đã biết
 

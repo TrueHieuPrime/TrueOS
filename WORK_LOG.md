@@ -1301,3 +1301,37 @@ Cách kiểm này (trích từ ISO + chạy thẳng script) rẻ hơn một lầ
 - **Chạy test all**: iso-builder **210** (1 skip) · installer **105** · Rust `cargo +stable-x86_64-pc-windows-gnu test --workspace`
   **21 passed** (toolchain msvc mặc định thiếu `link.exe` trên máy này; GNU toolchain đã cài sẵn chạy OK) ·
   `server.py --check` OK · `node --check` OK · `bash -n` OK. Commit `5df6377` (code+tests), docs sau đó.
+
+
+## Phiên 2026-12-21 (23:55) — Chạy test kĩ thuật, tìm lỗi phát sinh (idea #47)
+
+**Bộ test đã chạy lại trên HEAD `558ecff` trước khi sửa:**
+- iso-builder: **210** test (1 skip, skip do Windows không tạo được symlink) — OK; `-W error` cũng OK.
+- installer-ui: **105** test — OK; `-W error` cũng OK.
+- Rust: `cargo +stable-x86_64-pc-windows-gnu test --workspace` → **21 passed**, 0 failed.
+- `edu-store-web/server.py --check` → OK; `node --check store.js` OK; `py_compile` 35 tệp Python OK; `bash -n` 7 script sh OK.
+
+**Kiểm runtime trên live ISO debloat đợt 2 (`50810587849`), QEMU + VNC:**
+- Desktop lên, Store tự mở; mở launcher, khởi chạy **System Monitor** (hi CPU/RAM/process) và **Calculator** (hi bàn phím) — chạy bình thường sau khi gỡ 46 gói.
+- `systemctl --failed --no-pager` → 0 unit lỗi (OCR "loaded units listed").
+- Kiểm `dpkg/status` trích từ ISO mới: 1866 gói `install ok installed`, **0 gói còn phụ thuộc chưa thoả mãn** (tính cả virtual Provides).
+
+**LỖI PHÁT SINH tìm được (audit tĩnh skel + quan sát launcher):**
+1. `/etc/skel/.config/deepin/dde-launchpad/item-arrangement.ini` (của `deepin-default-settings`) vẫn liệt kê **21 launcher của app đã gỡ**: App Store, music, movie, album, reader, voice-note, camera, feedback, manual, games, deb-installer, device/disk/log/font manager, boot-maker, introduction, cooperation, downloader, mail, upgrade-manager, uos-ai. Launcher vẫn chạy (bỏ qua mục thiếu) nhưng bố cục cũ → có thể để lại khoảng trống khi sửa sau.
+2. `/etc/skel/.config/SogouPY/sogouEnv.ini` còn sót dù đã gỡ Sogou IME (TrueOS dùng fcitx5 + Unikey).
+3. `dde-first-run.desktop` trông như tàn dư của `dde-introduction` nhưng **không phải lỗi**: `/usr/libexec/dde-first-run` thuộc `deepin-default-settings` (còn cài) — giữ lại.
+4. Pattern `rm -f` của builder còn chứa `deepin-home` dù gói này được giữ — đã bỏ để không xoá nhầm launcher của app còn dùng.
+
+**Đã sửa:**
+- Thêm `iso-builder/assets/clean_launcher_arrangement.py`: lọc đúng các desktop ID đã gỡ khỏi các dòng `pageItems`, giữ nguyên thứ tự và mọi dòng khác, idempotent.
+- Builder gọi script sau khi purge và `rm -rf "$ROOTFS/etc/skel/.config/SogouPY"`.
+- Tests: `test_debloat_leftovers.py` **9 test** (fixture thật đúng là bẩn, gỡ 21 mục, giữ 12 app hợp lệ đúng thứ tự, dòng khác không đổi, idempotent, clean_file, thiếu file không lỗi, wiring builder, pattern không chứa deepin-home). Tổng iso-builder = **219** test (1 skip).
+
+**Kiểm trong ISO mới `50843771751` (SHA `01829d54…`, 5.072.191.488 B):**
+- Log CI: `launcher arrangement: removed 21 stale entries from item-arrangement.ini`; `debloat: xong (11353 MB -> 10082 MB)`.
+- Trích từ ISO: `item-arrangement.ini` còn **971 bytes** (trước 1498); 0/25 ID đã gỡ còn sót; 12/12 ID giữ lại còn đủ; `SogouPY` không còn; 1866 gói; `deepin-home` còn.
+- Boot live ISO mới: Store tự mở; mở launcher thấy app; ảnh `audit-final-boot.png`, `audit-final-launcher.png`; VM demo đang chạy ISO này (tunnel 200).
+
+**Phát hiện thêm (chưa sửa, ghi để làm tiếp):**
+- Deepin còn cài sẵn 3 app **Linglong** ngoài dpkg: `deepin-mail`, `dde-calendar`, `org.deepin.browser` với 6 layer trong `/var/lib/linglong/layers` (~2.9 GB uncompressed: browser 310 MB, mail 53 MB, calendar 13 MB, runtime webengine 881 MB, runtime dtk 616 MB, base 1013 MB). Launcher vẫn hiện **Mail / Lịch / Bộ duyệt Web** (Linglong) dù đã gỡ App Store/Debian apps. Muốn debloat tiếp cần test kỹ vì đây là định dạng app riêng Linglong; không nằm trong lần sửa này.
+- Các hạng mục lớn khác chưa đụng: ~8 bộ theme Deepin (~400 MB), kernel 6.12.20 + headers (~490 MB), wallpapers non-free 45 MB.
