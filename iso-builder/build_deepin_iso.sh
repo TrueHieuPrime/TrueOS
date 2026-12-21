@@ -463,11 +463,33 @@ rm -f \
 # desktop binary disappears. TRUEOS_NO_DEBLOAT=1 skips the whole step.
 # ---------------------------------------------------------------------------
 TRUEOS_NO_DEBLOAT="${TRUEOS_NO_DEBLOAT:-0}"
-# Verified against the Deepin 23.1 package list in this image: only packages that
-# really exist are listed, and only ones a school lab does not need. Media
-# players, the screen recorder, the drawing app and the calculator stay.
-DEBLOAT_PKGS="deepin-voice-note deepin-album deepin-deb-installer deepin-home deepin-camera deepin-picker deepin-ocr deepin-face dde-manual-content"
-DEBLOAT_CRITICAL="dde-desktop dde-daemon lastore-daemon"
+# Every name below was checked against the real /var/lib/dpkg/status of the
+# Deepin 23.1 image (tests/fixtures/deepin-231-packages.tsv). Groups are listed
+# dependents-first so dpkg can remove them cleanly.
+# deepin-home is intentionally NOT removed: deepin-default-settings depends on it,
+# and the dependency test in tests/test_debloat.py caught exactly that.
+DEBLOAT_APPS="deepin-voice-note deepin-album deepin-deb-installer deepin-camera deepin-picker deepin-ocr deepin-face dde-manual-content"
+# Entertainment for a school lab: two games, the music and the movie player.
+# deepin-draw, deepin-screen-recorder, deepin-calculator, deepin-system-monitor,
+# deepin-image-viewer and deepin-compressor stay — teachers use those in class.
+DEBLOAT_ENTERTAINMENT="deepin-music deepin-movie com.deepin.gomoku com.deepin.lianliankan"
+# Deepin's own OS installer (its launchers were already deleted earlier in the build).
+DEBLOAT_INSTALLER="deepin-installer"
+# Sogou Chinese input method leftovers. TrueOS types Vietnamese through fcitx5 + Unikey.
+DEBLOAT_SOGOU="com.sogou.ime.ng.fcitx5.deepin sogou-ime-ng-cpis-dict-keyboard-multilingual-pcen sogou-ime-ng-cpis-dict-keyboard-chs-pcpy sogou-ime-ng-cpis-dict-keyboard-chs-pcwb sogou-ime-ng-cpis-dict-handwriting-common sogou-ime-ng-cpis-dict-handwriting-chinese sogou-ime-ng-cpis-dict-handwriting-chinese-dict sogou-ime-ng-cpis-user-default-profile sogou-ime-ng cpis-base"
+# Deepin App Store, its daemon and Deepin ID / cloud sync account plumbing.
+# TrueOS Store replaces the store; a school lab does not sign in to Deepin accounts.
+DEBLOAT_STORE="deepin-app-store deepin-app-store-runtime deepin-home-appstore-daemon deepin-sync-daemon deepin-deepinid-client dcc-deepinid-plugin"
+# Introductions, cooperation/chat, AI assistant, PDF reader (and pandoc only it used),
+# device/disk/font managers, logs, feedback, upgrade manager, downloader, manual.
+DEBLOAT_EXTRAS="dde-introduction dde-cooperation uos-ai deepin-reader pandoc deepin-log-viewer deepin-font-manager deepin-devicemanager deepin-diskmanager deepin-feedback deepin-upgrade-manager deepin-boot-kit org.deepin.downloader deepin-manual fcitx5-pinyin-gui seetaface-models"
+# Chromium engines that only the removed App Store / Deepin ID / reader / AI used.
+# Verified by transitive dependency analysis: no kept or critical package needs them.
+DEBLOAT_WEBENGINE="libqt6webenginewidgets6 libqt6webenginecore6-bin libqt6webenginecore6 libqt6webengine6-data libqt5webenginewidgets5 libqt5webenginecore5 libqt5webengine-data"
+# Meta packages that listed the removed apps as hard dependencies.
+DEBLOAT_META="deepin-desktop-environment-extras deepin-desktop-environment-core"
+DEBLOAT_PKGS="$DEBLOAT_APPS $DEBLOAT_ENTERTAINMENT $DEBLOAT_INSTALLER $DEBLOAT_SOGOU $DEBLOAT_STORE $DEBLOAT_EXTRAS $DEBLOAT_WEBENGINE $DEBLOAT_META"
+DEBLOAT_CRITICAL="dde-desktop dde-daemon lastore-daemon dde-control-center dde-launchpad dde-session dde-session-shell dde-session-ui dde-file-manager deepin-kwin-x11 deepin-kwin-wayland startdde deepin-terminal deepin-editor dde-appearance dde-api dde-shell dde-tray-loader dde-widgets dde-polkit-agent deepin-authenticate dde-account-faces"
 
 if [ "$TRUEOS_NO_DEBLOAT" != "1" ]; then
     _debloat_before=$(du -sm "$ROOTFS" 2>/dev/null | cut -f1)
@@ -497,7 +519,7 @@ if [ "$TRUEOS_NO_DEBLOAT" != "1" ]; then
         _debloat_removed="$_debloat_removed $_pkg"
     done
     # Launchers and menu entries left behind by a half-removed package.
-    for _pat in game-center cloud-print cloud-scan contacts deepin-face deb-installer voice-note deepin-album deepin-ocr uengine; do
+    for _pat in game-center cloud-print cloud-scan contacts deepin-face deb-installer voice-note deepin-album deepin-ocr uengine sogou app-store appstore deepin-home gomoku lianliankan deepin-music deepin-movie deepin-reader uos-ai deepin-intro; do
         rm -f "$ROOTFS/usr/share/applications/"*"$_pat"*.desktop 2>/dev/null || true
     done
     _debloat_after=$(du -sm "$ROOTFS" 2>/dev/null | cut -f1)
