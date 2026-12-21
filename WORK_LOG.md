@@ -1247,3 +1247,31 @@ Cách kiểm này (trích từ ISO + chạy thẳng script) rẻ hơn một lầ
 - Kiểm trong Chromium: màn hình `rgb(23,24,27)` + có nút; khi `emulateMediaType('print')` →
   `rgb(255,255,255)`, chữ `rgb(17,17,17)`, nút không render; **xuất PDF A4 53 KB** làm bằng chứng.
 - Test: 1 test mới → iso-builder = **194** (1 skip); `--check` OK. Commit `ba8d62f`.
+
+
+## Phiên 2026-12-21 (20:20) — Ý tưởng #45: Debloat ứng dụng thừa của Deepin
+
+- Builder thêm bước **5.4 Debloat** (`TRUEOS_NO_DEBLOAT=1` để bỏ qua): danh sách gỡ tường minh,
+  `dpkg --purge --force-all` kèm đường lui xoá payload nếu hook lastore chặn, xoá thêm launcher `.desktop`.
+- **Kiểm tên gói thật** trước khi viết danh sách: trích `/var/lib/dpkg/status` từ ISO (1920 gói).
+  Bản nháp đầu của tôi liệt kê `deepin-game-center`, `deepin-cloud-print`, `deepin-contacts`, `uengine`…
+  — **không tồn tại** trong Deepin 23.1; nếu giữ sẽ "thành công" mà không gỡ được gì.
+  Danh sách cuối: `deepin-voice-note deepin-album deepin-deb-installer deepin-home deepin-camera
+  deepin-picker deepin-ocr deepin-face dde-manual-content`.
+- **Giữ lại cho giảng dạy**: music, movie, draw, screen-recorder, calculator.
+- Guard: `dde-desktop, dde-daemon, lastore-daemon` không bao giờ bị gỡ; sau bước này build kiểm
+  binary `startdde, deepin-terminal, deepin-editor` **và** 3 gói thiết yếu còn nguyên, thiếu là `exit 1`.
+  (Bản nháp đầu guard `dde-dock` ở `/usr/bin` — **không tồn tại**; đã sửa theo dữ liệu thật.)
+- **Build `50803110482` thành công**, log:
+  `debloat: gỡ …` ×9 rồi `debloat: xong (11354 MB -> 11203 MB)`. Rootfs giảm ~151 MB.
+- **Kiểm trong ISO mới** (`dpkg/status` trích từ squashfs): 1911 gói đã cài; **9/9 gói đích đã gỡ**,
+  **14/14 gói thiết yếu + giảng dạy còn nguyên**.
+- Test: `test_debloat.py` **10 test** dùng fixture danh sách gói thật → iso-builder = **204** (1 skip);
+  installer 105.
+- **Sự cố phát hiện khi tải ISO**: `fetch-iso.ps1` báo SHA256 mismatch. Nguyên nhân: build mới cần
+  **3 part** (tổng 5.647.896.576 B) nhưng release còn sót **part.03 cũ** (116.932.608 B từ 20/12) →
+  ghép thành 5.764.829.184 B sai. Đã xác minh: sha256 của 3 part mới = `acd8af7b…` khớp file sha
+  đã đăng. Xử lý: **xoá asset `part.03` cũ khỏi release**; sửa `fetch-iso.ps1` (xoá part cũ trong thư
+  mục đích trước khi tải, không dùng SHA nếu thiếu file sha, và nếu mismatch thì thử bỏ dần part cuối
+  đến khi khớp); ISO tải về đã cắt đúng 5.647.896.576 B và **khớp sha `acd8af7b…`**.
+  Lưu ý: workflow không được sửa nên các build sau cần kiểm chuyện part sót lại.

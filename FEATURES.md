@@ -8,7 +8,7 @@ và đã commit lên `main`. Nhật ký chi tiết theo từng phiên nằm tron
 
 ```bash
 # test tĩnh (không cần Linux)
-python -m unittest discover -s iso-builder/tests      # 194 test (1 skip tuỳ nền)
+python -m unittest discover -s iso-builder/tests      # 204 test (1 skip tuỳ nền)
 python -m unittest discover -s installer-ui/tests     # 105 test
 cargo test --workspace                                # Rust runner + focus-guard
 
@@ -85,6 +85,7 @@ python edu-store-web/server.py --check
 | 42 | Nhắc sao lưu bài học sinh mỗi thứ Hai (systemd user timer, chỉ nhắc không tự chép) | Giáo viên mất bài vì không ai nhắc | ĐÃ LÀM (12 test; `--mark` để tạm hoãn; mục 7 trong Trợ giúp) |
 | 43 | `trueos-report`: thu báo cáo từng máy ra USB + bảng tổng hợp cho tổ trưởng CNTT | Kiểm kê phòng máy không cần mạng | ĐÃ LÀM (9 test; chạy thật với store: 1 tệp + bảng tổng hợp) |
 | 44 | In được trang Trợ giúp (nền trắng khi in + nút in) | Giáo viên dán trang trợ giúp ở phòng máy | ĐÃ LÀM (in ra PDF A4; nền chuyển trắng khi in; 1 test) |
+| 45 | Debloat Deepin: gỡ 9 ứng dụng thừa khỏi image (ghi chú giọng nói, album, trình cài .deb, deepin-home, camera, picker, OCR, face, nội dung hướng dẫn) | Máy trường không cần, tiết kiệm ~150 MB | ĐÃ LÀM + ĐÃ KIỂM TRONG ISO: log build 11354→11203 MB; dpkg/status của ISO mới: 9 gói đã gỡ, 14 gói thiết yếu/giảng dạy còn; 10 test |
 
 ## Giới hạn đã biết
 
